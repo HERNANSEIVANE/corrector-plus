@@ -8,6 +8,7 @@ import { parseComas } from './comas';
 import { parseOpeners } from './openers';
 import { rewriteChecked, type Tone } from './ia';
 import { parseThesaurus, synonyms, type Thesaurus } from './sinonimos';
+import { translateLong } from './textos';
 
 async function load(): Promise<SpellEngine> {
   const [aff, dic] = await Promise.all([
@@ -130,6 +131,19 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       })
       .then(sendResponse)
       .catch((err: unknown) => sendResponse({ ok: false, error: 'fallo', detail: String(err) }));
+    return true;
+  }
+  if (msg.type === 'invented' && typeof msg.text === 'string') {
+    const base = msg.base === 'en' || msg.base === 'pt' ? msg.base : 'es';
+    const userWords = Array.isArray(msg.userWords) ? (msg.userWords as string[]) : [];
+    const text = msg.text;
+    void baseEngine(base)
+      .then((engine) => sendResponse({ ok: true, words: engine.check(text, userWords).filter((r) => !r.kind || r.kind === 'spell').map((r) => r.word) }))
+      .catch((err: unknown) => sendResponse({ ok: false, error: String(err) }));
+    return true;
+  }
+  if (msg.type === 'translate' && typeof msg.text === 'string' && typeof msg.to === 'string') {
+    void translateLong(msg.text, { from: 'auto', to: msg.to, fallbackFrom: LANGS[lang].bases[0] }).then(sendResponse);
     return true;
   }
   if (msg.type !== 'check' && msg.type !== 'suggest') return;

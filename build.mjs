@@ -10,6 +10,7 @@ await esbuild.build({
     offscreen: 'src/offscreen.ts',
     content: 'src/content.ts',
     options: 'src/options-page.ts',
+    herramientas: 'src/herramientas-page.ts',
   },
   bundle: true,
   outdir: 'dist',
@@ -25,6 +26,7 @@ await esbuild.build({
 cpSync('manifest.json', 'dist/manifest.json');
 cpSync('src/offscreen.html', 'dist/offscreen.html');
 cpSync('src/options.html', 'dist/options.html');
+cpSync('src/herramientas.html', 'dist/herramientas.html');
 cpSync('dict', 'dist/dict', { recursive: true });
 cpSync('model', 'dist/model', { recursive: true });
 cpSync('icons', 'dist/icons', { recursive: true, filter: (f) => !f.endsWith('.svg') });

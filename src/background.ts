@@ -1,5 +1,5 @@
 import { acceptPair, addBigrams, isMap, learnFix, learnTypo, parseLearned, type Learned } from './learned';
-import { cleanWords, IGNORED_KEY, LANG_KEY, LEARNED_KEY, RULES_OFF_KEY, WORDS_KEY } from './prefs';
+import { cleanWords, IGNORED_KEY, LANG_KEY, TOOL_KEY, LEARNED_KEY, RULES_OFF_KEY, WORDS_KEY } from './prefs';
 import { cleanLang, type Lang } from './idioma';
 import type { Range } from './check';
 import { openUserDict, type Storage } from './userDict';
@@ -141,6 +141,18 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     })().catch((err: unknown) => sendResponse({ ok: false, error: 'fallo', detail: String(err) }));
     return true;
   }
+  // Palabras inventadas (parafraseo de la página de herramientas) y traducción desde un campo.
+  if ((msg.type === 'invented' && typeof msg.text === 'string') || (msg.type === 'translate' && typeof msg.text === 'string')) {
+    void (async () => {
+      await ensureOffscreen();
+      sendResponse(await chrome.runtime.sendMessage({ target: 'offscreen', type: msg.type, text: msg.text, base: msg.base, to: msg.to, lang: await lang, userWords: await userWords }));
+    })().catch((err: unknown) => sendResponse({ ok: false, error: 'fallo', detail: String(err) }));
+    return true;
+  }
+  if (msg.type === 'openTools' && typeof msg.text === 'string') {
+    void openTools(msg.text, msg.mode === 'parafrasear' ? 'parafrasear' : 'traducir').then(() => sendResponse({ ok: true }));
+    return true;
+  }
   const { prev, word, choice } = msg;
   if (msg.type === 'learn' && typeof prev === 'string' && typeof word === 'string' && typeof choice === 'string') {
     void updateLearned((l) => {
@@ -183,11 +195,42 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
 });
 
+// Abre «Traducir y parafrasear» con un texto (o un link) ya cargado.
+async function openTools(texto: string, modo: 'traducir' | 'parafrasear'): Promise<void> {
+  await chrome.storage.local.set({ [TOOL_KEY]: { texto, modo } });
+  await chrome.tabs.create({ url: chrome.runtime.getURL(`herramientas.html#${modo}`) });
+}
+
+// Clic derecho: sobre lo seleccionado, un link o la página.
+const MENUS: Array<[string, string]> = [
+  ['cp-traducir', 'Traducir con Corrector Plus'],
+  ['cp-parafrasear', 'Parafrasear con Corrector Plus'],
+];
+function createMenus() {
+  if (!chrome.contextMenus) return;
+  void chrome.contextMenus.removeAll().then(() => {
+    for (const [id, title] of MENUS) chrome.contextMenus.create({ id, title, contexts: ['selection', 'link', 'page'] });
+  });
+}
+chrome.contextMenus?.onClicked.addListener((info, tab) => {
+  const modo = info.menuItemId === 'cp-parafrasear' ? 'parafrasear' : 'traducir';
+  void (async () => {
+    let texto = info.selectionText ?? '';
+    if (texto && tab?.id !== undefined) {
+      // El menú recorta los saltos de línea: se pide la selección completa a la pestaña.
+      const full = (await chrome.tabs.sendMessage(tab.id, { type: 'selection' }, { frameId: info.frameId ?? 0 }).catch(() => null)) as { text?: string } | null;
+      if (full?.text && full.text.trim().length >= texto.trim().length * 0.8) texto = full.text;
+    }
+    await openTools(texto || info.linkUrl || info.pageUrl || '', modo);
+  })();
+});
+
 chrome.action.onClicked.addListener(() => {
   void chrome.runtime.openOptionsPage();
 });
 
 chrome.runtime.onInstalled.addListener(() => {
+  createMenus();
   void ensureOffscreen();
 });
 chrome.runtime.onStartup.addListener(() => {

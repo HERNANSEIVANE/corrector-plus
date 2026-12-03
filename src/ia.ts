@@ -20,17 +20,17 @@ const ASK: Record<Tone, string> = {
   claro: 'más claro y fácil de entender, con oraciones simples y directas',
 };
 
-const VARIANT: Record<Base, string> = {
+const VARIANT: Record<string, string> = {
   es: 'Escribí en español rioplatense, con voseo (vos tenés, vos podés) si el texto lo usa.',
   en: 'Write in American English.',
   pt: 'Escreva em português do Brasil.',
 };
 
-export function systemPrompt(tone: Tone, lang: Base, strict?: Strict): string {
+export function systemPrompt(tone: Tone, lang: Base | string, strict?: Strict): string {
   return [
     `Sos un corrector de estilo. Reescribí el texto que te pasen ${ASK[tone]}.`,
     'Mantené el significado, los datos, los nombres y el mismo idioma del texto. Corregí ortografía y gramática.',
-    VARIANT[lang],
+    VARIANT[lang] ?? 'Escribí en el mismo idioma que el texto original.',
     'Usá solo palabras reales que estén en el diccionario. No inventes palabras, no mezcles dos palabras en una ni crees juegos de palabras.',
     'Si no sabés cómo mejorar una parte, dejala igual.',
     ...(strict?.avoid.length ? [`Estas palabras NO existen y no las podés usar: ${strict.avoid.join(', ')}.`] : []),
@@ -46,7 +46,7 @@ export function cleanOutput(out: string): string {
 }
 
 // La Prompt API todavía no acepta todos los idiomas declarados: si el nuestro no está, se pide sin declararlo.
-async function promptApi(LM: Factory, text: string, tone: Tone, lang: Base, strict?: Strict): Promise<RewriteResult | null> {
+async function promptApi(LM: Factory, text: string, tone: Tone, lang: string, strict?: Strict): Promise<RewriteResult | null> {
   const typed = { expectedInputs: [{ type: 'text', languages: [lang] }], expectedOutputs: [{ type: 'text', languages: [lang] }] };
   let opts: object = typed;
   let a = await LM.availability(typed).catch(() => 'unavailable' as Avail);
@@ -68,7 +68,7 @@ async function promptApi(LM: Factory, text: string, tone: Tone, lang: Base, stri
   }
 }
 
-async function rewriterApi(RW: NonNullable<AIGlobals['Rewriter']>, text: string, tone: Tone, lang: Base, strict?: Strict): Promise<RewriteResult | null> {
+async function rewriterApi(RW: NonNullable<AIGlobals['Rewriter']>, text: string, tone: Tone, lang: string, strict?: Strict): Promise<RewriteResult | null> {
   const opts = {
     tone: tone === 'formal' ? 'more-formal' : tone === 'natural' ? 'more-casual' : 'as-is',
     format: 'plain-text',
@@ -88,7 +88,7 @@ async function rewriterApi(RW: NonNullable<AIGlobals['Rewriter']>, text: string,
   }
 }
 
-export async function rewrite(text: string, tone: Tone, lang: Base, g: AIGlobals = globalThis as AIGlobals, strict?: Strict): Promise<RewriteResult> {
+export async function rewrite(text: string, tone: Tone, lang: Base | string, g: AIGlobals = globalThis as AIGlobals, strict?: Strict): Promise<RewriteResult> {
   try {
     if (g.LanguageModel) {
       const r = await promptApi(g.LanguageModel, text, tone, lang, strict);
@@ -129,8 +129,8 @@ export async function downloadModel(onProgress: (pct: number) => void, g: AIGlob
 export async function rewriteChecked(
   text: string,
   tone: Tone,
-  lang: Base,
-  invented: (out: string) => string[],
+  lang: Base | string,
+  invented: (out: string) => string[] | Promise<string[]>,
   g: AIGlobals = globalThis as AIGlobals,
   tries = 3,
 ): Promise<RewriteResult> {
@@ -139,7 +139,7 @@ export async function rewriteChecked(
   for (let i = 0; i < tries; i++) {
     const res = await rewrite(text, tone, lang, g, i ? { avoid: [...avoid] } : undefined);
     if (!res.ok) return res;
-    const bad = invented(res.text).filter((w) => !before.has(w.toLowerCase()));
+    const bad = (await invented(res.text)).filter((w) => !before.has(w.toLowerCase()));
     if (!bad.length) return res;
     bad.forEach((w) => avoid.add(w));
   }

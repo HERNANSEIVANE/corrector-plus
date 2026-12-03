@@ -27,6 +27,9 @@ export type Ports = {
   // Sinónimos agrupados por sentido y reescritura con la IA del navegador.
   synonyms?(word: string): Promise<string[][]>;
   rewrite?(text: string, tone: Tone): Promise<RewriteResult>;
+  // Traducir lo seleccionado (IA de Chrome) y abrir la página «Traducir y parafrasear» con un texto.
+  translate?(text: string, to: string): Promise<{ ok: true; text: string } | { ok: false; message: string }>;
+  openTools?(text: string, mode: 'traducir' | 'parafrasear'): Promise<void>;
 };
 
 const LETTER = /[\p{L}\p{M}]/u;
@@ -371,15 +374,40 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
               const why = res.error === 'inventa' && res.detail ? ` (inventó: ${res.detail})` : '';
               c.note(REWRITE_ERRORS[res.error] + why, { color: '#b3261e' });
               for (const [t, label] of tones) c.chip(label, () => run(t), true);
+              extras();
               return;
             }
             c.note(res.text, { background: '#f8f9fa', borderLeft: '3px solid #7b1fa2', margin: '4px 12px', padding: '6px 8px' });
             c.chip('Reemplazar', () => replaceSpan(el, start, original, res.text));
             c.chip('Otra versión', () => run(tone), true);
             for (const [t, label] of tones) if (t !== tone) c.chip(label, () => run(t), true);
+            extras();
           });
         };
+        const translate = (to: string) => {
+          c.clear();
+          c.note('Traduciendo…', { color: '#80868b', fontStyle: 'italic' });
+          void ports.translate!(original, to).then((res) => {
+            c.clear();
+            if (!res.ok) c.note(res.message, { color: '#b3261e' });
+            else {
+              c.note(res.text, { background: '#f8f9fa', borderLeft: '3px solid #7b1fa2', margin: '4px 12px', padding: '6px 8px' });
+              c.chip('Reemplazar', () => replaceSpan(el, start, original, res.text));
+            }
+            for (const [t, label] of tones) c.chip(label, () => run(t), true);
+            extras();
+          });
+        };
+        // Traducir y la página completa (para textos largos), debajo de los tonos.
+        function extras() {
+          if (ports.translate) {
+            c.heading('Traducir');
+            for (const [to, label] of [['en', 'Al inglés'], ['es', 'Al español'], ['pt', 'Al portugués']] as const) c.chip(label, () => translate(to), true);
+          }
+          if (ports.openTools) c.chip('Abrir en «Traducir y parafrasear»', () => void ports.openTools!(original, 'parafrasear'), true);
+        }
         for (const [t, label] of tones) c.chip(label, () => run(t), true);
+        extras();
       },
     });
   };

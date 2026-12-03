@@ -284,6 +284,7 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
   doc.body.replaceChildren(
     h('main', {},
       h('h1', { textContent: 'Corrector Plus' }),
+      h('p', { className: 'fila' }, h('a', { className: 'boton', id: 'abrir-herramientas', href: 'herramientas.html', target: '_blank', textContent: '🌐 Traducir y parafrasear textos largos o links' })),
       status,
       section('palabras', wordTitle, addForm, filter, bulk, wordList, pager),
       section('idioma-sec', h('h2', { textContent: 'Idioma' }),

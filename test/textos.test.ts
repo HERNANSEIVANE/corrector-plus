@@ -1,0 +1,164 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest';
+import { asUrl, decodeHtml, extractReadable, joinPieces, splitChunks, translateLong, type TranslatorGlobals } from '../src/textos';
+import { startTools } from '../src/herramientas';
+
+const LONG = Array.from({ length: 40 }, (_, i) => `Esta es la oración número ${i + 1} del texto largo.`).join(' ');
+
+describe('splitChunks', () => {
+  it('unir los tramos devuelve el texto original, con saltos y espacios', () => {
+    const text = `  Título\n\nPrimer párrafo.\nSegunda línea.\n\n\n${LONG}\n\nFin.  \n`;
+    const pieces = splitChunks(text, 200);
+    expect(joinPieces(pieces, pieces.map((p) => p.body))).toBe(text);
+  });
+
+  it('ningún tramo pasa del máximo y los párrafos largos se cortan por oraciones', () => {
+    const pieces = splitChunks(LONG, 200);
+    expect(pieces.length).toBeGreaterThan(5);
+    for (const p of pieces) {
+      expect(p.body.length).toBeLessThanOrEqual(200);
+      expect(p.body).toMatch(/\.$/);
+    }
+  });
+
+  it('un texto sin puntos más largo que el máximo se corta por espacios', () => {
+    const text = Array.from({ length: 300 }, () => 'palabra').join(' ');
+    const pieces = splitChunks(text, 100);
+    expect(pieces.every((p) => p.body.length <= 100)).toBe(true);
+    expect(joinPieces(pieces, pieces.map((p) => p.body))).toBe(text);
+  });
+});
+
+describe('links y páginas', () => {
+  it('reconoce un link solo, no un texto con un link adentro', () => {
+    expect(asUrl('  https://ejemplo.com/nota?id=3 ')?.hostname).toBe('ejemplo.com');
+    expect(asUrl('mirá https://ejemplo.com')).toBeNull();
+    expect(asUrl('ftp://ejemplo.com')).toBeNull();
+  });
+
+  it('saca el artículo sin menú, pie, scripts ni publicidad', () => {
+    const doc = new DOMParser().parseFromString(
+      `<html><head><title>Nota de prueba</title><script>var x = 1</script></head><body>
+        <nav><a>Inicio</a><a>Política</a></nav>
+        <article><h1>Nota de prueba</h1><p>Este es el primer párrafo de la nota con contenido.</p>
+        <div class="ads"><p>Comprá ya este producto increíble hoy mismo.</p></div>
+        <ul><li>Un punto</li><li>Otro punto</li></ul><p>Segundo párrafo con más texto del artículo.</p></article>
+        <footer><p>Todos los derechos reservados a la empresa editora.</p></footer></body></html>`,
+      'text/html',
+    );
+    const { title, text } = extractReadable(doc);
+    expect(title).toBe('Nota de prueba');
+    expect(text).toBe('Nota de prueba\n\nEste es el primer párrafo de la nota con contenido.\n\n• Un punto\n\n• Otro punto\n\nSegundo párrafo con más texto del artículo.');
+  });
+
+  it('respeta la codificación de la página', () => {
+    const latin1 = new Uint8Array([0x63, 0x61, 0x6d, 0x69, 0xf3, 0x6e]); // «camión» en latin1
+    expect(decodeHtml(latin1, 'text/html; charset=ISO-8859-1')).toBe('camión');
+    expect(decodeHtml(new TextEncoder().encode('camión'), null)).toBe('camión');
+  });
+});
+
+function fakeTranslator(opts: { avail?: string; lang?: string } = {}) {
+  const translate = vi.fn(async (t: string) => `[${t}]`);
+  const create = vi.fn(async () => ({ translate, destroy() {} }));
+  const g: TranslatorGlobals = {
+    Translator: { availability: vi.fn(async () => (opts.avail ?? 'available') as 'available'), create },
+    LanguageDetector: {
+      availability: async () => 'available',
+      create: async () => ({ detect: async () => [{ detectedLanguage: opts.lang ?? 'en', confidence: 0.9 }], destroy() {} }),
+    },
+  };
+  return { g, translate, create };
+}
+
+describe('translateLong', () => {
+  it('traduce un texto largo por tramos y conserva los saltos de línea', async () => {
+    const { g, translate } = fakeTranslator();
+    const progress: number[] = [];
+    const res = await translateLong('Hello.\n\nWorld.', { from: 'auto', to: 'es', g, onProgress: (d) => progress.push(d) });
+    expect(res).toEqual({ ok: true, text: '[Hello.]\n\n[World.]', from: 'en' });
+    expect(translate).toHaveBeenCalledTimes(2);
+    expect(progress).toEqual([1, 2]);
+  });
+
+  it('avisa si el texto ya está en el idioma de destino', async () => {
+    const { g } = fakeTranslator({ lang: 'es' });
+    expect(await translateLong('Hola', { from: 'auto', to: 'es', g })).toEqual({ ok: false, error: 'mismo' });
+  });
+
+  it('sin clic (desde un campo) no baja idiomas: avisa que falta descargarlo', async () => {
+    const { g, create } = fakeTranslator({ avail: 'downloadable' });
+    expect(await translateLong('Hello', { from: 'en', to: 'es', g })).toEqual({ ok: false, error: 'descargar' });
+    expect(create).not.toHaveBeenCalled();
+    expect((await translateLong('Hello', { from: 'en', to: 'es', g, allowDownload: true })).ok).toBe(true);
+  });
+
+  it('sin la API (Brave) lo dice en claro, y se puede detener a mitad', async () => {
+    expect(await translateLong('Hello', { from: 'en', to: 'es', g: {} })).toEqual({ ok: false, error: 'sin-ia' });
+    const { g } = fakeTranslator();
+    const signal = { aborted: false };
+    const res = await translateLong('Uno.\nDos.\nTres.', { from: 'en', to: 'es', g, signal, onProgress: () => (signal.aborted = true) });
+    expect(res).toEqual({ ok: false, error: 'cancelado' });
+  });
+});
+
+describe('página «Traducir y parafrasear»', () => {
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  async function setup(extra: Partial<Parameters<typeof startTools>[1]> = {}, g: object = {}) {
+    document.body.replaceChildren();
+    const store: Record<string, unknown> = { herramienta: { texto: 'Hello big world.\n\nSecond paragraph here.', modo: 'traducir' } };
+    const { g: tg } = fakeTranslator();
+    await startTools(document, {
+      storage: { get: async (k) => ({ [k]: store[k] }), set: async (i) => void Object.assign(store, i), remove: async (k) => void delete store[k] },
+      invented: async () => [],
+      fetchPage: async () => 'sin-permiso',
+      copy: async () => {},
+      g: { ...tg, ...g },
+      ...extra,
+    });
+    return { store, $: <T extends HTMLElement>(s: string) => document.querySelector(s) as T };
+  }
+
+  it('carga el texto mandado desde el clic derecho y lo traduce', async () => {
+    const { store, $ } = await setup();
+    expect($<HTMLTextAreaElement>('#entrada').value).toBe('Hello big world.\n\nSecond paragraph here.');
+    expect(store.herramienta).toBeUndefined();
+    $('#ejecutar').click();
+    for (let i = 0; i < 10; i++) await tick();
+    expect($<HTMLTextAreaElement>('#salida').value).toBe('[Hello big world.]\n\n[Second paragraph here.]');
+    expect($('#estado').textContent).toContain('Traducido de inglés a español');
+  });
+
+  it('parafrasea por partes con la IA y deja igual la parte en la que inventa palabras', async () => {
+    const prompt = vi.fn(async (t: string) => (t.startsWith('Hello') ? 'Hi there world.' : 'Second buenónimo paragraph.'));
+    const LanguageModel = { availability: async () => 'available', create: async () => ({ prompt, destroy() {} }) };
+    const { $ } = await setup({ invented: async (t) => (t.includes('buenónimo') ? ['buenónimo'] : []) }, { LanguageModel });
+    $('#modo-parafrasear').click();
+    $('#ejecutar').click();
+    for (let i = 0; i < 20; i++) await tick();
+    expect($<HTMLTextAreaElement>('#salida').value).toBe('Hi there world.\n\nSecond paragraph here.');
+    expect($('#estado').textContent).toContain('1 parte quedó como estaba');
+  });
+
+  it('con un link pide permiso; si no lo dan, lo explica', async () => {
+    const { $ } = await setup();
+    const input = $<HTMLTextAreaElement>('#entrada');
+    input.value = 'https://ejemplo.com/nota';
+    input.dispatchEvent(new Event('input'));
+    expect($('#traer').hidden).toBe(false);
+    $('#traer').click();
+    for (let i = 0; i < 5; i++) await tick();
+    expect($('#estado').textContent).toContain('Sin permiso');
+  });
+
+  it('con permiso trae el texto de la página', async () => {
+    const html = '<html><body><article><p>Texto principal de la página que quiero traducir.</p></article></body></html>';
+    const { $ } = await setup({ fetchPage: async () => ({ bytes: new TextEncoder().encode(html), contentType: 'text/html; charset=utf-8' }) });
+    const input = $<HTMLTextAreaElement>('#entrada');
+    input.value = 'https://ejemplo.com/nota';
+    input.dispatchEvent(new Event('input'));
+    $('#traer').click();
+    for (let i = 0; i < 5; i++) await tick();
+    expect(input.value).toBe('Texto principal de la página que quiero traducir.');
+  });
+});

@@ -11,6 +11,8 @@ export const LEARNED_KEY = 'learned';
 export const RULES_OFF_KEY = 'reglasApagadas';
 export const IGNORED_KEY = 'reglasIgnoradas';
 export const LANG_KEY = 'idioma';
+// Texto pendiente para la página «Traducir y parafrasear».
+export const TOOL_KEY = 'herramienta';
 export const FORMAT_VERSION = 2;
 const VERSIONS = new Set([undefined, 1, 2]);
 

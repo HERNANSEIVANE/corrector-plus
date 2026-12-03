@@ -1,6 +1,7 @@
 import { startCorrector, type Ports } from './controller';
 import type { Response } from './engine';
 import type { RewriteResult } from './ia';
+import { TRANSLATE_ERRORS, type TranslateError, type TranslateResult } from './textos';
 
 async function ask(msg: object): Promise<Response | { ok: boolean }> {
   try {
@@ -49,6 +50,31 @@ const ports: Ports = {
     const error = !res.ok && (known as readonly string[]).includes(res.error) ? (res.error as (typeof known)[number]) : 'fallo';
     return { ok: false, error, detail: 'detail' in res ? res.detail : undefined };
   },
+  async translate(text, to) {
+    const res = (await ask({ type: 'translate', text, to })) as TranslateResult | { ok: false; error: string };
+    if (res.ok && 'text' in res) return { ok: true, text: res.text };
+    const err = !res.ok && res.error in TRANSLATE_ERRORS ? (res.error as TranslateError) : 'fallo';
+    return { ok: false, message: TRANSLATE_ERRORS[err] };
+  },
+  async openTools(text, mode) {
+    await ask({ type: 'openTools', text, mode });
+  },
 };
+
+// Para el menú del clic derecho: la selección completa, con saltos de línea (también dentro de campos).
+let lastSelection = '';
+document.addEventListener(
+  'contextmenu',
+  () => {
+    const a = document.activeElement;
+    if ((a instanceof HTMLTextAreaElement || a instanceof HTMLInputElement) && a.selectionStart !== null && a.selectionEnd !== null) {
+      lastSelection = a.value.slice(a.selectionStart, a.selectionEnd);
+    } else lastSelection = document.getSelection()?.toString() ?? '';
+  },
+  true,
+);
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg?.type === 'selection') sendResponse({ text: lastSelection });
+});
 
 startCorrector(document, ports, undefined, true);
