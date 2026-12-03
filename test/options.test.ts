@@ -48,7 +48,7 @@ describe('página de opciones', () => {
   it('borrar una corrección o un par aceptado escribe lo aprendido', async () => {
     document.querySelector<HTMLButtonElement>('#correcciones button[aria-label="Borrar «que pazo → pasó»"]')!.click();
     await tick();
-    document.querySelector<HTMLButtonElement>('#aceptados button')!.click();
+    document.querySelector<HTMLButtonElement>('#aceptados button[aria-label="Borrar «el pazo»"]')!.click();
     await tick();
     expect(store.data.learned).toEqual({ fixes: { '<s> ola': 'hola' }, accepted: [], typos: {}, bigrams: {} });
     expect(texts('#correcciones')).toEqual(['inicio de oración ola → hola']);
@@ -226,5 +226,53 @@ describe('borrar varias palabras a la vez', () => {
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('¿Borrar 11 palabras'));
     expect(store.userWords).toEqual(['palabral', 'palabram', 'palabran', 'palabrao']);
     expect(document.querySelector('.estado')!.textContent).toBe('Borradas 11 palabras.');
+  });
+});
+
+describe('aprendido por contexto: buscar, editar y borrar varias', () => {
+  const q = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
+
+  it('el buscador achica la lista de correcciones', () => {
+    const f = q<HTMLInputElement>('#correcciones .filtro');
+    f.value = 'pazo';
+    f.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(texts('#correcciones')).toEqual(['que pazo → pasó']);
+  });
+
+  it('editar una corrección cambia la palabra que se ofrece', async () => {
+    q<HTMLButtonElement>('#correcciones button[aria-label="Editar «que pazo → pasó»"]').click();
+    const input = q<HTMLInputElement>('#correcciones .edicion');
+    expect(input.value).toBe('pasó');
+    input.value = 'paso';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await tick();
+    expect((store.data.learned as { fixes: Record<string, string> }).fixes['que pazo']).toBe('paso');
+    expect(texts('#correcciones')).toContain('que pazo → paso');
+  });
+
+  it('editar una combinación valida que sean dos palabras', async () => {
+    q<HTMLButtonElement>('#aceptados button[aria-label="Editar «el pazo»"]').click();
+    const input = q<HTMLInputElement>('#aceptados .edicion');
+    input.value = 'una sola palabra mal';
+    q<HTMLButtonElement>('#aceptados .acciones button').click();
+    await tick();
+    expect(status()).toContain('tiene que ser dos palabras');
+    input.value = 'el paso';
+    q<HTMLButtonElement>('#aceptados .acciones button').click();
+    await tick();
+    expect((store.data.learned as { accepted: string[] }).accepted).toEqual(['el paso']);
+  });
+
+  it('seleccionar todas y borrar las seleccionadas, con confirmación', async () => {
+    const all = q<HTMLInputElement>('#correcciones .todas');
+    all.checked = true;
+    all.dispatchEvent(new Event('change'));
+    const del = q<HTMLButtonElement>('#correcciones .borrar-seleccionadas');
+    expect(del.textContent).toBe('Borrar seleccionadas (2)');
+    del.click();
+    await tick();
+    expect(deps.confirm).toHaveBeenCalledWith(expect.stringContaining('¿Borrar 2 correcciones?'));
+    expect((store.data.learned as { fixes: object }).fixes).toEqual({});
+    expect(texts('#correcciones')).toEqual([]);
   });
 });

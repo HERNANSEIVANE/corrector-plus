@@ -1,5 +1,5 @@
 // Página de opciones: mis palabras y lo aprendido por contexto, con exportar e importar.
-import { emptyLearned, parseLearned, type Learned } from './learned';
+import { emptyLearned, parseLearned, SENTENCE_START, type Learned } from './learned';
 import {
   cleanWords, describeFix, describePair, exportData, LEARNED_KEY, listWords, mergeImport, parseImport,
   IGNORED_KEY, LANG_KEY, removeAccepted, removeFix, removeWord, RULES_OFF_KEY, WORDS_KEY,
@@ -218,9 +218,185 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
   const rulesOffList = h('ul');
   const ignoredList = h('ul');
 
+
+  // Lista con buscador, de a 10 por página, selección para borrar varias y edición en el lugar.
+  type Entry = { key: string; label: string };
+  type Managed = {
+    search: string;
+    noun: [string, string];
+    entries: () => Entry[];
+    remove: (keys: string[]) => Promise<void>;
+    edit?: { value: (key: string) => string; save: (key: string, next: string) => Promise<string | null> };
+  };
+  const folded = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const managedList = (o: Managed) => {
+    const sel = new Set<string>();
+    let pg = 0;
+    let shownNow: Entry[] = [];
+    const search = h('input', { type: 'search', className: 'filtro', placeholder: `🔍 ${o.search}` });
+    search.setAttribute('aria-label', o.search);
+    const list = h('ul');
+    const all = h('input', { type: 'checkbox', className: 'todas' });
+    const del = h('button', { type: 'button', className: 'peligro borrar-seleccionadas' });
+    const clear = h('button', { type: 'button', className: 'deseleccionar', textContent: 'Deseleccionar' });
+    const bulkRow = h('div', { className: 'fila' }, h('label', { className: 'palabra' }, all, 'Seleccionar todas (esta página)'), del, clear);
+    const prev = h('button', { type: 'button', className: 'anterior', textContent: '← Anterior' });
+    const next = h('button', { type: 'button', className: 'siguiente', textContent: 'Siguiente →' });
+    const info = h('span', { className: 'ayuda pagina' });
+    const pagerRow = h('div', { className: 'fila paginas' }, prev, info, next);
+    const count = (n: number) => `${n} ${n === 1 ? o.noun[0] : o.noun[1]}`;
+
+    const row = (e: Entry) => {
+      const box = h('input', { type: 'checkbox', className: 'marca', checked: sel.has(e.key) });
+      box.setAttribute('aria-label', `Seleccionar «${e.label}»`);
+      box.addEventListener('change', () => {
+        if (box.checked) sel.add(e.key);
+        else sel.delete(e.key);
+        update();
+      });
+      const rm = h('button', { type: 'button', textContent: 'Borrar', className: 'borrar' });
+      rm.setAttribute('aria-label', `Borrar «${e.label}»`);
+      rm.addEventListener('click', () => void o.remove([e.key]).then(() => say(`Borrado: ${e.label}.`)));
+      const li = h('li', {}, h('label', { className: 'palabra' }, box, h('span', { className: 'texto', textContent: e.label })));
+      const actions = h('span', { className: 'acciones' });
+      if (o.edit) {
+        const edit = o.edit;
+        const ed = h('button', { type: 'button', textContent: 'Editar', className: 'borrar editar' });
+        ed.setAttribute('aria-label', `Editar «${e.label}»`);
+        ed.addEventListener('click', () => {
+          const input = h('input', { type: 'text', value: edit.value(e.key), className: 'edicion', autocomplete: 'off' });
+          input.setAttribute('aria-label', `Nuevo valor para «${e.label}»`);
+          const ok = h('button', { type: 'button', textContent: 'Guardar', className: 'borrar' });
+          const cancel = h('button', { type: 'button', textContent: 'Cancelar', className: 'borrar' });
+          const save = () =>
+            void (async () => {
+              const err = await edit.save(e.key, input.value.trim());
+              if (err) return say(err, true);
+              sel.delete(e.key);
+              render();
+            })();
+          ok.addEventListener('click', save);
+          cancel.addEventListener('click', () => render());
+          input.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter') save();
+            if (ev.key === 'Escape') render();
+          });
+          li.replaceChildren(input, h('span', { className: 'acciones' }, ok, cancel));
+          input.focus();
+          input.select();
+        });
+        actions.append(ed);
+      }
+      actions.append(rm);
+      li.append(actions);
+      return li;
+    };
+
+    function update() {
+      const keys = new Set(o.entries().map((e) => e.key));
+      for (const k of sel) if (!keys.has(k)) sel.delete(k);
+      del.textContent = `Borrar seleccionadas (${sel.size})`;
+      del.disabled = sel.size === 0;
+      clear.hidden = sel.size === 0;
+      all.checked = shownNow.length > 0 && shownNow.every((e) => sel.has(e.key));
+      all.indeterminate = !all.checked && shownNow.some((e) => sel.has(e.key));
+    }
+    function draw() {
+      const entries = o.entries();
+      const q = folded(search.value.trim());
+      const shown = q ? entries.filter((e) => folded(e.label).includes(q)) : entries;
+      const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
+      pg = Math.min(Math.max(pg, 0), pages - 1);
+      const start = pg * PER_PAGE;
+      shownNow = shown.slice(start, start + PER_PAGE);
+      list.replaceChildren(...shownNow.map(row));
+      if (!shown.length && q) list.replaceChildren(h('li', {}, h('span', { className: 'ayuda', textContent: `No hay nada con «${search.value.trim()}».` })));
+      search.hidden = entries.length === 0;
+      bulkRow.hidden = shown.length === 0;
+      pagerRow.hidden = shown.length <= PER_PAGE;
+      prev.disabled = pg === 0;
+      next.disabled = pg >= pages - 1;
+      info.textContent = shown.length ? `${start + 1}–${Math.min(start + PER_PAGE, shown.length)} de ${shown.length} · página ${pg + 1} de ${pages}` : '';
+      update();
+    }
+    search.addEventListener('input', () => {
+      pg = 0;
+      draw();
+    });
+    prev.addEventListener('click', () => {
+      pg--;
+      draw();
+    });
+    next.addEventListener('click', () => {
+      pg++;
+      draw();
+    });
+    all.addEventListener('change', () => {
+      for (const e of shownNow) {
+        if (all.checked) sel.add(e.key);
+        else sel.delete(e.key);
+      }
+      draw();
+    });
+    clear.addEventListener('click', () => {
+      sel.clear();
+      draw();
+    });
+    del.addEventListener('click', () => {
+      const keys = [...sel];
+      if (!keys.length) return;
+      const labels = new Map(o.entries().map((e) => [e.key, e.label]));
+      const names = keys.slice(0, 5).map((k) => `«${labels.get(k) ?? k}»`).join(', ') + (keys.length > 5 ? ` y ${keys.length - 5} más` : '');
+      if (!deps.confirm(`¿Borrar ${count(keys.length)}? ${names}`)) return;
+      void o.remove(keys).then(() => {
+        sel.clear();
+        render();
+        say(`Borradas ${count(keys.length)}.`);
+      });
+    });
+    return { nodes: [search, bulkRow, list, pagerRow], draw };
+  };
+
   // Aprendido por contexto
-  const fixList = h('ul');
-  const acceptedList = h('ul');
+  const pairKey = (text: string): string | null => {
+    const t = text.trim().toLowerCase().replace(/\s+/g, ' ');
+    const start = 'inicio de oración ';
+    const [a, b, extra] = t.startsWith(start) ? [SENTENCE_START, t.slice(start.length)] : t.split(' ');
+    if (!a || !b || extra !== undefined || b.includes(' ') || (a !== SENTENCE_START && !VALID.test(a)) || !VALID.test(b)) return null;
+    return `${a} ${b}`;
+  };
+  const fixes = managedList({
+    search: 'Buscar corrección…',
+    noun: ['corrección', 'correcciones'],
+    entries: () => Object.entries(learned.fixes).map(([k, c]) => ({ key: k, label: describeFix(k, c) })).sort((a, b) => a.label.localeCompare(b.label, 'es')),
+    remove: (keys) => saveLearned((l) => keys.reduce(removeFix, l)),
+    edit: {
+      value: (k) => learned.fixes[k] ?? '',
+      async save(k, next) {
+        if (!VALID.test(next)) return `«${next}» no es una palabra (solo letras, sin espacios).`;
+        await saveLearned((l) => ({ ...l, fixes: { ...l.fixes, [k]: next.toLowerCase() } }));
+        say(`Ahora: ${describeFix(k, next.toLowerCase())}.`);
+        return null;
+      },
+    },
+  });
+  const acceptedPairs = managedList({
+    search: 'Buscar combinación…',
+    noun: ['combinación', 'combinaciones'],
+    entries: () => learned.accepted.map((k) => ({ key: k, label: describePair(k) })).sort((a, b) => a.label.localeCompare(b.label, 'es')),
+    remove: (keys) => saveLearned((l) => keys.reduce(removeAccepted, l)),
+    edit: {
+      value: (k) => describePair(k),
+      async save(k, next) {
+        const key = pairKey(next);
+        if (!key) return `«${next}» tiene que ser dos palabras: la de antes y la que no hay que marcar (por ejemplo «el pazo»).`;
+        if (key !== k && (await readLearned()).accepted.includes(key)) return `«${describePair(key)}» ya está en la lista.`;
+        await saveLearned((l) => ({ ...l, accepted: l.accepted.map((x) => (x === k ? key : x)) }));
+        say(`Ahora: ${describePair(key)}.`);
+        return null;
+      },
+    },
+  });
 
   // Aprendido mientras escribís: solo conteos, con borrado por sección.
   const typoCount = h('p', { id: 'typos', className: 'ayuda' });
@@ -296,8 +472,13 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
       ),
       h('section', { id: 'aprendido' },
         h('h2', { textContent: 'Aprendido por contexto' }),
-        section('correcciones', h('h3', { textContent: 'Correcciones' }), h('p', { className: 'ayuda', textContent: 'Se marcan siempre con tu corrección primero.' }), fixList),
-        section('aceptados', h('h3', { textContent: 'No marcar acá' }), h('p', { className: 'ayuda', textContent: 'No se marcan después de esa palabra.' }), acceptedList),
+        h('p', { className: 'ayuda', textContent: 'Se llena sola mientras escribís: no tenés que hacer nada. Entrá solo si querés borrar o corregir algo que aprendió mal.' }),
+        section('correcciones', h('h3', { textContent: 'Correcciones' }),
+          h('p', { className: 'ayuda', textContent: 'Cuando corregiste una palabra según la anterior, la recuerda. Por ejemplo, después de «igual» elegiste «ahí» para «ahi»: la próxima vez te ofrece primero esa corrección. Con «Editar» cambiás la corrección.' }),
+          ...fixes.nodes),
+        section('aceptados', h('h3', { textContent: 'No marcar acá' }),
+          h('p', { className: 'ayuda', textContent: 'Cuando le dijiste que una combinación estaba bien, deja de marcar esa palabra después de la anterior. Con «Editar» cambiás las dos palabras.' }),
+          ...acceptedPairs.nodes),
       ),
       h('section', { id: 'reglas' },
         h('h2', { textContent: 'Reglas de gramática y estilo' }),
@@ -332,14 +513,12 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
       ? `${from + 1}–${Math.min(from + PER_PAGE, shown.length)} de ${shown.length}${filter.value.trim() ? ' encontradas' : ''} · página ${page + 1} de ${pages}`
       : '';
     if (!shown.length && filter.value.trim()) wordList.replaceChildren(h('li', {}, h('span', { className: 'ayuda', textContent: `No hay palabras con «${filter.value.trim()}».` })));
-    const fixes = Object.entries(learned.fixes).map(([k, c]) => [k, describeFix(k, c)] as const).sort((a, b) => a[1].localeCompare(b[1], 'es'));
-    fixList.replaceChildren(...fixes.map(([k, text]) => item(text, () => void saveLearned((l) => removeFix(l, k)))));
-    const accepted = [...learned.accepted].sort((a, b) => describePair(a).localeCompare(describePair(b), 'es'));
+    fixes.draw();
+    acceptedPairs.draw();
     typoCount.textContent = `Typos frecuentes: ${Object.keys(learned.typos ?? {}).length}`;
     bigramCount.textContent = `Bigramas locales: ${Object.keys(learned.bigrams ?? {}).length}`;
     rulesOffList.replaceChildren(...[...rulesOff].sort().map((r) => item(`${r}: ${ruleMessage(r) ?? ''}`, () => void saveList(RULES_OFF_KEY, r))));
     ignoredList.replaceChildren(...[...ignored].sort().map((k) => item(k.replace('|', ': «') + '»', () => void saveList(IGNORED_KEY, k))));
-    acceptedList.replaceChildren(...accepted.map((k) => item(describePair(k), () => void saveLearned((l) => removeAccepted(l, k)))));
   }
   render();
 }
