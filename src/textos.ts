@@ -113,24 +113,11 @@ export function decodeHtml(bytes: Uint8Array, contentType: string | null): strin
 
 // ---- Traducción con la IA del navegador ----
 
+// Los mismos tres idiomas (y nombres) que el corrector.
 export const TRANSLATE_LANGS: Array<[string, string]> = [
-  ['es', 'Español'],
-  ['en', 'Inglés'],
-  ['pt', 'Portugués'],
-  ['fr', 'Francés'],
-  ['it', 'Italiano'],
-  ['de', 'Alemán'],
-  ['nl', 'Neerlandés'],
-  ['pl', 'Polaco'],
-  ['ru', 'Ruso'],
-  ['uk', 'Ucraniano'],
-  ['tr', 'Turco'],
-  ['ar', 'Árabe'],
-  ['he', 'Hebreo'],
-  ['hi', 'Hindi'],
-  ['zh', 'Chino'],
-  ['ja', 'Japonés'],
-  ['ko', 'Coreano'],
+  ['es', 'Español (Rioplatense)'],
+  ['pt', 'Portugués (Brasil)'],
+  ['en', 'Inglés (Estados Unidos)'],
 ];
 export const langName = (code: string) => TRANSLATE_LANGS.find(([c]) => c === code)?.[1] ?? code;
 

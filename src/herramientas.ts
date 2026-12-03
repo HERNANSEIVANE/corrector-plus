@@ -149,7 +149,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     });
     if (res.ok) {
       output.value = res.text;
-      setStatus(`Traducido de ${langName(res.from).toLowerCase()} a ${langName(to.value).toLowerCase()}.`);
+      setStatus(`Traducido de ${langName(res.from)} a ${langName(to.value)}.`);
     } else setStatus(TRANSLATE_ERRORS[res.error] + (res.detail ? ` (${res.detail})` : ''), res.error !== 'cancelado');
   }
 
@@ -213,6 +213,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     H(
       'main',
       {},
+      H('p', { className: 'volver' }, H('a', { href: 'options.html', id: 'volver', textContent: '← Volver a Corrector Plus' })),
       H('h1', { textContent: 'Traducir y parafrasear' }),
       H('p', { className: 'ayuda', textContent: 'Textos largos o links a páginas web. Usa la IA integrada de Google Chrome: corre en tu compu y el texto no sale del navegador.' }),
       H('div', { className: 'pestanas', role: 'group' }, tabT, tabP),

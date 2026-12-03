@@ -126,7 +126,7 @@ describe('página «Traducir y parafrasear»', () => {
     $('#ejecutar').click();
     for (let i = 0; i < 10; i++) await tick();
     expect($<HTMLTextAreaElement>('#salida').value).toBe('[Hello big world.]\n\n[Second paragraph here.]');
-    expect($('#estado').textContent).toContain('Traducido de inglés a español');
+    expect($('#estado').textContent).toContain('Traducido de Inglés (Estados Unidos) a Español (Rioplatense)');
   });
 
   it('parafrasea por partes con la IA y deja igual la parte en la que inventa palabras', async () => {
