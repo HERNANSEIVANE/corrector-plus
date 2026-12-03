@@ -283,7 +283,7 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
   const section = (id: string, ...kids: Array<Node | string>) => h('section', { id }, ...kids);
   doc.body.replaceChildren(
     h('main', {},
-      h('h1', { textContent: 'Correctorcillo' }),
+      h('h1', { textContent: 'Corrector Plus' }),
       status,
       section('palabras', wordTitle, addForm, filter, bulk, wordList, pager),
       section('idioma-sec', h('h2', { textContent: 'Idioma' }),

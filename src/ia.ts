@@ -149,6 +149,6 @@ export async function rewriteChecked(
 export const REWRITE_ERRORS: Record<RewriteError, string> = {
   inventa: 'La IA propuso palabras que no existen, así que no la muestro. Probá con otro tono.',
   'sin-ia': 'Este navegador no trae IA integrada. Reescribir funciona en Google Chrome 138 o más nuevo (Brave no la incluye).',
-  descargar: 'Falta descargar el modelo de IA: abrí las opciones de Correctorcillo y tocá «Descargar modelo».',
+  descargar: 'Falta descargar el modelo de IA: abrí las opciones de Corrector Plus y tocá «Descargar modelo».',
   fallo: 'No se pudo reescribir el texto.',
 };

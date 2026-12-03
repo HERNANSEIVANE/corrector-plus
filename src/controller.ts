@@ -401,7 +401,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
       b.type = 'button';
       b.className = 'correctorcillo-reescribir';
       b.textContent = '✎ Reescribir';
-      b.title = 'Correctorcillo: reescribir con IA';
+      b.title = 'Corrector Plus: reescribir con IA';
       Object.assign(b.style, {
         position: 'fixed', left: `${me.clientX + 8}px`, top: `${me.clientY + 12}px`, zIndex: '2147483646', border: '0', borderRadius: '14px',
         background: '#7b1fa2', color: '#fff', font: '600 12px/1 system-ui,sans-serif', padding: '6px 10px', cursor: 'pointer', boxShadow: '0 2px 6px rgba(0,0,0,.25)',

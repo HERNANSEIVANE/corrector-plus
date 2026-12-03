@@ -46,7 +46,7 @@ export const exportData = (userWords: readonly string[], learned: Learned) => ({
 // Valida un archivo importado; cualquier cosa fuera de forma se rechaza con un mensaje legible.
 export function parseImport(raw: unknown): Prefs {
   if (!isMap(raw) || (!('userWords' in raw) && !('learned' in raw))) {
-    throw new Error('El archivo no es una exportación de Correctorcillo.');
+    throw new Error('El archivo no es una exportación de Corrector Plus.');
   }
   if (!VERSIONS.has(raw.version as number | undefined)) throw new Error(`Versión de archivo no soportada: ${JSON.stringify(raw.version)}`);
   const userWords = raw.userWords ?? [];
