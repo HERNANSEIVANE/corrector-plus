@@ -368,7 +368,7 @@ describe('contexto y aprendizaje desde el menú', () => {
   it('un error de contexto ofrece sus propias sugerencias, sin pedir otras al corrector', async () => {
     const { ta, p, c } = await setup('y que pazo con', [ctx]);
     const items = await openAt(ta, 8);
-    expect(items.map((b) => b.textContent)).toEqual(['pasó', 'paso', 'No marcar acá']);
+    expect(items.map((b) => b.textContent)).toEqual(['pasó', 'paso', 'No marcar acá', 'Desactivar esta regla']);
     expect(p.suggest).not.toHaveBeenCalled();
     c.stop();
   });
@@ -394,7 +394,7 @@ describe('contexto y aprendizaje desde el menú', () => {
     const { ta, p, c } = await setup('y que pazo con', [ctx]);
     const items = await openAt(ta, 8);
     p.check.mockClear();
-    items.at(-1)!.click();
+    items.find((b) => b.textContent === 'No marcar acá')!.click();
     await vi.advanceTimersByTimeAsync(300);
     expect(p.accept).toHaveBeenCalledWith('que', 'pazo');
     expect(p.addWord).not.toHaveBeenCalled();
@@ -406,7 +406,7 @@ describe('contexto y aprendizaje desde el menú', () => {
     const punct: Range = { word: '?', start: 16, end: 17, kind: 'punct', suggestions: ['¿'], at: 6 };
     const { ta, p, c } = await setup('Hola. Cómo estás?', [punct]);
     const items = await openAt(ta, 17);
-    expect(items.map((b) => b.textContent)).toEqual(['Abrir la pregunta con «¿»']);
+    expect(items.map((b) => b.textContent)).toEqual(['Abrir la pregunta con «¿»', 'Ignorar acá', 'Desactivar esta regla']);
     expect(p.suggest).not.toHaveBeenCalled();
     items[0].click();
     expect(ta.value).toBe('Hola. ¿Cómo estás?');
@@ -418,7 +418,7 @@ describe('contexto y aprendizaje desde el menú', () => {
     const missing: Range = { word: ' ', start: 15, end: 16, kind: 'coma', suggestions: [', '] };
     const { ta, p, c } = await setup('Fui a la tienda pero no.', [missing]);
     const items = await openAt(ta, 16);
-    expect(items.map((b) => b.textContent)).toEqual(['Agregar coma']);
+    expect(items.map((b) => b.textContent)).toEqual(['Agregar coma', 'Ignorar acá', 'Desactivar esta regla']);
     items[0].click();
     expect(ta.value).toBe('Fui a la tienda, pero no.');
     expect(p.suggest).not.toHaveBeenCalled();
@@ -428,7 +428,7 @@ describe('contexto y aprendizaje desde el menú', () => {
     const extra: Range = { word: ', ', start: 2, end: 4, kind: 'coma', suggestions: [' '] };
     const s2 = await setup('El, perro come.', [extra]);
     const items2 = await openAt(s2.ta, 3);
-    expect(items2.map((b) => b.textContent)).toEqual(['Quitar coma']);
+    expect(items2.map((b) => b.textContent)).toEqual(['Quitar coma', 'Ignorar acá', 'Desactivar esta regla']);
     items2[0].click();
     expect(s2.ta.value).toBe('El perro come.');
     expect(s2.p.suggest).not.toHaveBeenCalled();
@@ -572,5 +572,15 @@ describe('aprendizaje de typos y bigramas desde el campo', () => {
     [...document.querySelectorAll<HTMLButtonElement>('.correctorcillo-menu button')].find((b) => b.textContent === 'pasó')!.click();
     expect(p.learn).toHaveBeenCalledWith('que', 'pazo', 'pasó', 'context');
     c.stop();
+  });
+});
+
+describe('ignorar y desactivar también contexto, signos y comas', () => {
+  it('«Desactivar esta regla» en una coma apaga las comas y las saca de la vista', async () => {
+    const { KIND_RULES, ruleOf } = await import('../src/reglas');
+    expect(ruleOf({ kind: 'coma' })).toBe(KIND_RULES.coma!.id);
+    expect(ruleOf({ kind: 'context' })).toBe('CONTEXTO');
+    expect(ruleOf({ kind: 'spell' })).toBeUndefined();
+    expect(ruleOf({ kind: 'grammar', rule: 'HABER_SI' })).toBe('HABER_SI');
   });
 });

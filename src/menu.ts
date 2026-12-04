@@ -147,14 +147,12 @@ export function openMenu(opts: MenuOpts): boolean {
   Object.assign(hr.style, { borderTop: '1px solid #e8eaed', margin: '6px 0 2px' });
   el.append(hr);
   // Un signo (¿, ¡ o coma) no se agrega al diccionario ni se acepta: solo se ofrece corregirlo.
-  if (err.kind === 'grammar' || err.kind === 'style') {
-    if (opts.onIgnore) addBtn('Ignorar acá', opts.onIgnore, false);
-    if (opts.onDisableRule) addBtn('Desactivar esta regla', opts.onDisableRule, false);
-  } else if (err.kind !== 'punct' && err.kind !== 'coma') {
-    addBtn(err.kind === 'context' ? 'No marcar acá' : 'Agregar al diccionario', () => opts.onAdd(), false);
-  } else {
-    hr.remove();
-  }
+  // Ortografía: al diccionario. Contexto: «No marcar acá» (aprende el par). El resto: ignorar este caso.
+  // Todo lo que no es ortografía se puede apagar entero con «Desactivar esta regla».
+  if (!err.kind || err.kind === 'spell' || err.kind === 'context') addBtn(err.kind === 'context' ? 'No marcar acá' : 'Agregar al diccionario', () => opts.onAdd(), false);
+  else if (opts.onIgnore) addBtn('Ignorar acá', opts.onIgnore, false);
+  if (opts.onDisableRule) addBtn('Desactivar esta regla', opts.onDisableRule, false);
+  if (el.lastElementChild === hr) hr.remove();
   doc.body.append(el);
   keepInView(el, opts.event.clientY);
 

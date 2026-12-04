@@ -255,7 +255,15 @@ const RULES: Rule[] = [
 ];
 
 export const RULE_IDS = RULES.map((r) => r.id);
-export const ruleMessage = (id: string) => RULES.find((r) => r.id === id)?.message;
+// Las marcas que no salen de una regla escrita (contexto, signos de apertura, comas) también se pueden
+// ignorar o apagar: cada tipo cuenta como una regla propia.
+export const KIND_RULES: Record<string, { id: string; message: string }> = {
+  context: { id: 'CONTEXTO', message: 'Palabra que existe pero no suele ir después de la anterior (revisión por contexto).' },
+  punct: { id: 'SIGNOS_APERTURA', message: 'Falta el signo de apertura ¿ o ¡.' },
+  coma: { id: 'COMAS', message: 'Coma que falta o sobra.' },
+};
+export const ruleOf = (r: { rule?: string; kind?: string }) => r.rule ?? (r.kind ? KIND_RULES[r.kind]?.id : undefined);
+export const ruleMessage = (id: string) => RULES.find((r) => r.id === id)?.message ?? Object.values(KIND_RULES).find((k) => k.id === id)?.message;
 
 export function findRules(text: string, lang: Base = 'es'): RuleRange[] {
   const prose = mask(text);

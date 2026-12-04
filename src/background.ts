@@ -1,6 +1,7 @@
 import { acceptPair, addBigrams, isMap, learnFix, learnTypo, parseLearned, type Learned } from './learned';
 import { cleanWords, IGNORED_KEY, LANG_KEY, TOOL_KEY, LEARNED_KEY, RULES_OFF_KEY, WORDS_KEY } from './prefs';
 import { cleanLang, type Lang } from './idioma';
+import { ruleOf } from './reglas';
 import type { Range } from './check';
 import { openUserDict, type Storage } from './userDict';
 
@@ -41,7 +42,13 @@ async function visible(res: unknown): Promise<unknown> {
   if (!r?.ok || r.type !== 'check' || !Array.isArray(r.ranges)) return res;
   const off = await rulesOff;
   const ign = await ignored;
-  return { ...r, ranges: r.ranges.filter((x) => !x.rule || (!off.has(x.rule) && !ign.has(ignoreKey(x.rule, x.word)))) };
+  return {
+    ...r,
+    ranges: r.ranges.filter((x) => {
+      const rule = ruleOf(x);
+      return !rule || (!off.has(rule) && !ign.has(ignoreKey(rule, x.word)));
+    }),
+  };
 }
 
 // En cadena, para que dos aprendizajes seguidos no se pisen.

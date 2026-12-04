@@ -3,6 +3,7 @@ import { prevWord, textPairs } from './context';
 import { deltaCounts, peakCounts } from './learned';
 import { editableHost, readField } from './field';
 import { createBadge, type Badge } from './badge';
+import { ruleOf } from './reglas';
 import { REWRITE_ERRORS, type RewriteResult, type Tone } from './ia';
 import { closeMenu, errorAt, openCard, openMenu } from './menu';
 import { caretOffset, mapEditable } from './offsets';
@@ -247,7 +248,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
       })
       .then((more) => {
         if (host !== el) return;
-        const rule = err.rule;
+        const rule = ruleOf(err);
         // Saca hallazgos de la vista ya, sin esperar la próxima revisión.
         const drop = (keep: (r: Range) => boolean) => {
           if (host !== el) return;
@@ -273,7 +274,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
             : undefined,
           onDisableRule: rule
             ? () => {
-                drop((r) => r.rule !== rule);
+                drop((r) => ruleOf(r) !== rule);
                 void ports.disableRule?.(rule);
               }
             : undefined,
