@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { findRules } from '../src/reglas';
+import { applyLevel, atSentenceStart, findRules } from '../src/reglas';
+import type { Range } from '../src/check';
 
 const hits = (t: string) => findRules(t).map((r) => [r.rule, r.word, r.suggestions[0]]);
 const first = (t: string) => findRules(t)[0];
@@ -72,5 +73,39 @@ describe('reglas de gramática', () => {
     'Y bueno... vamos',
   ])('no marca: %s', (text) => {
     expect(hits(text)).toEqual([]);
+  });
+});
+
+describe('mayúscula al empezar y nivel de corrección', () => {
+  const caps = (t: string) => findRules(t).filter((r) => r.rule === 'MAYUSCULA_INICIO').map((r) => `${r.word}→${r.suggestions[0]}`);
+  it('al principio del texto, de un párrafo o después de un punto', () => {
+    expect(caps('hola. que tal\nbien, gracias')).toEqual(['hola→Hola', 'que→Que', 'bien→Bien']);
+    expect(caps('  ahi voy')).toEqual(['ahi→Ahi']);
+  });
+  it('no marca links, emails, «iPhone» ni lo que va después de una abreviatura', () => {
+    expect(caps('www.google.com es el sitio')).toEqual([]);
+    expect(caps('juan@acme.com me escribió')).toEqual([]);
+    expect(caps('iPhone nuevo')).toEqual([]);
+    expect(caps('Vino el Dr. pérez')).toEqual([]);
+  });
+  it('la palabra mal escrita al empezar sugiere con mayúscula; en suave no', () => {
+    expect(atSentenceStart('ahi', 0)).toBe(true);
+    expect(atSentenceStart('Hola.\n  ahi', 8)).toBe(true);
+    expect(atSentenceStart('Hola. ahi', 6)).toBe(true);
+    expect(atSentenceStart('Hola ahi', 5)).toBe(false);
+    expect(atSentenceStart('etc. ahi', 5)).toBe(false);
+    const ranges: Range[] = [
+      { word: 'ahi', start: 0, end: 3, cap: true, suggestions: ['Ahí', 'Ah'] },
+      ...findRules('hola  que tal'),
+    ];
+    expect(applyLevel(ranges, 'estricto')).toBe(ranges);
+    const soft = applyLevel(ranges, 'suave');
+    expect(soft.map((r) => r.rule ?? r.word)).toEqual(['ahi']);
+    expect(soft[0]!.suggestions).toEqual(['ahí', 'ah']);
+  });
+  it('un texto larguísimo de espacios no se traba', () => {
+    const t0 = performance.now();
+    findRules('cmo' + ' '.repeat(50_000) + 'x');
+    expect(performance.now() - t0).toBeLessThan(2000);
   });
 });

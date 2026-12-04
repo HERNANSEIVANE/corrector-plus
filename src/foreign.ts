@@ -7,7 +7,7 @@ import type { SpellEngine } from './engine';
 import type { Base } from './idioma';
 import { expandWords, fold } from './inflect';
 import { MAX_SUGGESTIONS, MAX_WORD, typoChoices, emptyLearned } from './learned';
-import { findRules } from './reglas';
+import { atSentenceStart, findRules } from './reglas';
 
 export type Speller = { spell(word: string): boolean; suggest(word: string): string[] };
 
@@ -20,9 +20,11 @@ export function createForeignEngine(speller: Speller, lang: Exclude<Base, 'es'>)
     check(text, userWords = []) {
       if (text.length > 50_000) return [];
       const spell = findErrors(text, dict, expandWords(userWords), { apostrophe: true });
-      const rules = findRules(text, lang);
+      // Como en español: si la palabra que abre la oración está mal escrita, va la ortografía (con mayúscula).
+      const rules = findRules(text, lang).filter((g) => g.rule !== 'MAYUSCULA_INICIO' || !spell.some((r) => r.start < g.end && r.end > g.start));
       const free = (r: Range) => !rules.some((g) => r.start < g.end && r.end > g.start);
-      return [...spell.filter(free), ...rules].sort((a, b) => a.start - b.start);
+      const capped = spell.filter(free).map((r) => (/^\p{Ll}/u.test(r.word) && atSentenceStart(text, r.start) ? { ...r, cap: true } : r));
+      return [...capped, ...rules].sort((a, b) => a.start - b.start);
     },
     suggest(word, userWords = [], learned = emptyLearned()) {
       if (fold(word).length > MAX_WORD) return [];

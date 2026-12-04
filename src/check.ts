@@ -16,7 +16,14 @@ export type Range = {
   // Reglas de gramática y estilo: qué regla lo marcó y por qué.
   rule?: string;
   message?: string;
+  // Va al principio de una oración o párrafo: las sugerencias van con mayúscula.
+  cap?: boolean;
 };
+
+const upperFirst = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
+export const lowerFirst = (s: string) => s.charAt(0).toLocaleLowerCase() + s.slice(1);
+// Sugerencias para la palabra que abre una oración: «ahi» → «Ahí».
+export const capSuggestions = (r: Pick<Range, 'cap'>, list: readonly string[]) => (r.cap ? [...new Set(list.map(upperFirst))] : [...list]);
 
 export function findErrors(text: string, dict: Dictionary, userWords: ReadonlySet<string>, opts: { apostrophe?: boolean } = {}): Range[] {
   const known = (w: string) => userWords.has(w) || dict.correct(w);

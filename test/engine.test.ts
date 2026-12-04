@@ -5,7 +5,13 @@ import { readModel } from '../src/bigram';
 import { parseOpeners } from '../src/openers';
 import { parseComas } from '../src/comas';
 import { gunzipSync } from 'node:zlib';
-import { createEngine, handleRequest, MAX_CHECK_LEN, type SpellEngine } from '../src/engine';
+import { createEngine as rawEngine, handleRequest, MAX_CHECK_LEN, type SpellEngine } from '../src/engine';
+
+// Estas pruebas escriben frases sueltas en minúscula: la mayúscula al principio del texto se prueba aparte.
+const createEngine = (aff: string, dic: string): SpellEngine => {
+  const e = rawEngine(aff, dic);
+  return { ...e, check: (text, ...rest) => e.check(text, ...rest).filter((r) => !(r.rule === 'MAYUSCULA_INICIO' && /^\s*$/.test(text.slice(0, r.start)))) };
+};
 import { emptyLearned, type Learned } from '../src/learned';
 
 const aff = readFileSync(join(import.meta.dirname, '../dict/es_AR.aff'), 'utf8');

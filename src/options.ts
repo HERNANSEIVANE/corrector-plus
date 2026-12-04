@@ -2,7 +2,7 @@
 import { emptyLearned, parseLearned, SENTENCE_START, type Learned } from './learned';
 import {
   cleanWords, describeFix, describePair, exportData, LEARNED_KEY, listWords, mergeImport, parseImport,
-  LANG_KEY, removeAccepted, removeFix, removeWord, RULES_OFF_KEY, WORDS_KEY,
+  cleanLevel, LANG_KEY, LEVEL_KEY, removeAccepted, removeFix, removeWord, RULES_OFF_KEY, WORDS_KEY,
 } from './prefs';
 import { ruleMessage } from './reglas';
 import { cleanLang, LANGS, type Lang } from './idioma';
@@ -190,6 +190,15 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
   langSelect.addEventListener('change', () => {
     const next: Lang = cleanLang(langSelect.value);
     void area.set({ [LANG_KEY]: next }).then(() => say(`Idioma: ${LANGS[next].label}.`));
+  });
+
+  // Nivel de corrección: estricto (todo) o suave (sin mayúscula obligatoria al empezar ni estilo).
+  const levelSelect = h('select', { id: 'nivel' }, h('option', { value: 'estricto', textContent: 'Estricto: marca todo' }), h('option', { value: 'suave', textContent: 'Suave: sin mayúscula obligatoria al empezar ni detalles de estilo' }));
+  levelSelect.setAttribute('aria-label', 'Nivel de corrección');
+  levelSelect.value = cleanLevel((await area.get(LEVEL_KEY))[LEVEL_KEY]);
+  levelSelect.addEventListener('change', () => {
+    const next = cleanLevel(levelSelect.value);
+    void area.set({ [LEVEL_KEY]: next }).then(() => say(next === 'suave' ? 'Corrección suave.' : 'Corrección estricta.'));
   });
 
   // IA para reescribir: estado del modelo integrado del navegador y su descarga (necesita este clic).
@@ -464,6 +473,10 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
       section('idioma-sec', h('h2', { textContent: 'Idioma' }),
         h('div', { className: 'fila' }, langSelect),
         h('p', { className: 'ayuda', textContent: 'Español (Rioplatense) es el completo: ortografía, contexto, signos, comas y gramática. Inglés y portugués revisan ortografía, espacios y puntuación. Con «+ Inglés (Estados Unidos)» las palabras en inglés no se marcan como error.' }),
+      ),
+      section('nivel-sec', h('h2', { textContent: 'Nivel de corrección' }),
+        h('div', { className: 'fila' }, levelSelect),
+        h('p', { className: 'ayuda', textContent: 'Estricto marca todo, incluida la mayúscula al empezar un texto, un párrafo o después de un punto. Suave es para chats y mensajes informales: no exige esa mayúscula (ni la pone en las sugerencias) y no marca detalles de estilo como espacios dobles. La ortografía, los acentos y la gramática se revisan igual.' }),
       ),
       section('ia', h('h2', { textContent: 'Reescribir con IA' }), aiState, h('div', { className: 'fila' }, aiBtn),
         h('p', { className: 'ayuda', textContent: 'Usa la IA que trae el navegador y corre en tu compu: el texto no se manda a ningún servidor. Sinónimos: doble clic sobre una palabra.' }),

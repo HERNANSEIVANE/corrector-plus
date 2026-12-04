@@ -1,14 +1,14 @@
 import nspell from 'nspell';
 import { wordCount, type Bigram } from './bigram';
 import type { Lang } from './idioma';
-import { findErrors, type Range } from './check';
+import { capSuggestions, findErrors, type Range } from './check';
 import { findComas, type Comas } from './comas';
 import { findContext } from './context';
 import { expandWords, fold } from './inflect';
 import { emptyLearned, MAX_SUGGESTIONS, MAX_WORD, typoChoices, type Learned } from './learned';
 import type { Openers } from './openers';
 import { findOpeners } from './punct';
-import { findRules } from './reglas';
+import { atSentenceStart, findRules } from './reglas';
 import { spanishVariants } from './variants';
 import { isVoseo, voseoFix } from './voseo';
 
@@ -116,7 +116,13 @@ export function createEngine(aff: string, dic: string): SpellEngine {
       const rules = findRules(text).filter((g) => g.rule !== 'MAYUSCULA_INICIO' || !spell.some((r) => r.start < g.end && r.end > g.start));
       const free = (r: Range) => !rules.some((g) => r.start < g.end && r.end > g.start);
       const rest = [...merged, ...at.values(), ...findOpeners(text, openers), ...findComas(text, comas)].filter(free);
-      return [...rest, ...rules].sort((a, b) => a.start - b.start);
+      // La palabra mal escrita que abre una oración ofrece las correcciones con mayúscula.
+      const capped = rest.map((r) =>
+        (!r.kind || r.kind === 'spell' || r.kind === 'context') && /^\p{Ll}/u.test(r.word) && atSentenceStart(text, r.start)
+          ? { ...r, cap: true, suggestions: r.suggestions && capSuggestions({ cap: true }, r.suggestions) }
+          : r,
+      );
+      return [...capped, ...rules].sort((a, b) => a.start - b.start);
     },
     setModel(m) {
       model = m;

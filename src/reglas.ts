@@ -68,8 +68,10 @@ const RULES: Rule[] = [
     re: re('(?<![.])(?<x>\\.\\.)(?![.])'), fix: to('.', '...'),
   },
   {
-    id: 'MAYUSCULA_INICIO', kind: 'grammar', message: 'La oración empieza con mayúscula.',
-    re: re('(?<=(?:^|[^.])[.!?]\\s+)(?<x>\\p{Ll}[\\p{L}]*)', ''),
+    // Al principio del texto, de un párrafo (después de un salto de línea) o después de . ! ?
+    // Solo palabras todas en minúscula (no «iPhone») y que no sean el comienzo de un link o un email.
+    id: 'MAYUSCULA_INICIO', kind: 'grammar', message: 'La oración o el párrafo empieza con mayúscula.',
+    re: re('(?<=^[ \\t]{0,20}|\\n[ \\t]{0,20}|(?:^|[^.])[.!?]\\s{1,20})(?<x>\\p{Ll}+)(?![\\p{L}\\p{N}_]|[.@/:][^\\s])', ''),
     fix: (s) => [s.charAt(0).toUpperCase() + s.slice(1)],
     keep: (t, start) => {
       const before = t.slice(0, start).replace(/\s+$/, '');
@@ -267,6 +269,24 @@ export const ruleOf = (r: { rule?: string; kind?: string }) => r.rule ?? KIND_RU
 // La ortografía no se apaga entera: solo se ignora un caso (o se agrega la palabra al diccionario).
 export const canDisable = (rule: string | undefined) => !!rule && rule !== KIND_RULES.spell!.id;
 export const ruleMessage = (id: string) => RULES.find((r) => r.id === id)?.message ?? Object.values(KIND_RULES).find((k) => k.id === id)?.message;
+
+// ¿La palabra que empieza en start abre una oración o un párrafo?
+export function atSentenceStart(text: string, start: number): boolean {
+  const before = text.slice(0, start);
+  if (/^[ \t]*$/.test(before) || /\n[ \t]*$/.test(before)) return true;
+  const m = /([\p{L}.]*)[.!?]\s+$/u.exec(before);
+  if (!m || /\.\.\s+$/.test(before)) return false;
+  const last = m[1]!.replace(/\.$/, '').toLowerCase();
+  return !(before.trimEnd().endsWith('.') && ABBR.has(last));
+}
+
+// Corrección suave: sin exigir mayúscula al empezar (ni en las sugerencias) y sin las marcas de estilo.
+export function applyLevel<T extends Range>(ranges: T[], level: 'estricto' | 'suave'): T[] {
+  if (level === 'estricto') return ranges;
+  return ranges
+    .filter((r) => r.rule !== 'MAYUSCULA_INICIO' && r.kind !== 'style')
+    .map((r) => (r.cap ? { ...r, cap: false, suggestions: r.suggestions?.map((s) => s.charAt(0).toLocaleLowerCase() + s.slice(1)) } : r));
+}
 
 export function findRules(text: string, lang: Base = 'es'): RuleRange[] {
   const prose = mask(text);

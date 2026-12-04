@@ -1,4 +1,4 @@
-import type { Range } from './check';
+import { capSuggestions, lowerFirst, type Range } from './check';
 import { prevWord, textPairs } from './context';
 import { deltaCounts, peakCounts } from './learned';
 import { editableHost, readField } from './field';
@@ -243,8 +243,10 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
     const prev = prevWord(readField(el).text, err.start);
     const plain = !err.kind || err.kind === 'spell' || err.kind === 'context';
     if (replaceInField(el, err.start, err.word, word, err.at) && plain) {
-      if (err.kind === 'context') void ports.learn?.(prev, err.word, word, 'context');
-      else void ports.learn?.(prev, err.word, word);
+      // Lo aprendido se guarda en minúscula: la mayúscula era por ir al principio.
+      const choice = err.cap ? lowerFirst(word) : word;
+      if (err.kind === 'context') void ports.learn?.(prev, err.word, choice, 'context');
+      else void ports.learn?.(prev, err.word, choice);
     }
     scheduler.touch();
   };
@@ -274,7 +276,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
           event: me,
           error: err,
           below,
-          suggestions: [...new Set([...known, ...more])],
+          suggestions: capSuggestions(err, [...known, ...more]),
           onSuggest: (word) => apply(el, err, word),
           onAdd: () => {
             if (host !== el) return;
@@ -471,7 +473,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
 
   if (withBadge) {
     badge = createBadge(doc, {
-      suggest: (r) => ports.suggest(r.word),
+      suggest: (r) => ports.suggest(r.word).then((list) => capSuggestions(r, list)),
       apply: (r, s) => {
         if (host) apply(host, r, s);
       },

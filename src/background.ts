@@ -1,7 +1,7 @@
 import { acceptPair, addBigrams, isMap, learnFix, learnTypo, parseLearned, type Learned } from './learned';
-import { cleanWords, IGNORED_KEY, LANG_KEY, TOOL_KEY, LEARNED_KEY, RULES_OFF_KEY, WORDS_KEY } from './prefs';
+import { cleanLevel, cleanWords, IGNORED_KEY, LANG_KEY, LEVEL_KEY, TOOL_KEY, LEARNED_KEY, RULES_OFF_KEY, WORDS_KEY } from './prefs';
 import { cleanLang, type Lang } from './idioma';
-import { ruleOf } from './reglas';
+import { applyLevel, ruleOf } from './reglas';
 import type { Range } from './check';
 import { openUserDict, type Storage } from './userDict';
 
@@ -28,6 +28,7 @@ let learned: Promise<Learned> = readLearned();
 const readList = async (key: string) => new Set(cleanWords((await chrome.storage.local.get(key))[key]));
 let lang: Promise<Lang> = chrome.storage.local.get(LANG_KEY).then((r) => cleanLang(r[LANG_KEY]));
 let rulesOff: Promise<Set<string>> = readList(RULES_OFF_KEY);
+let level = chrome.storage.local.get(LEVEL_KEY).then((r) => cleanLevel(r[LEVEL_KEY]));
 
 async function addToList(key: string, value: string): Promise<void> {
   const list = await readList(key);
@@ -41,10 +42,13 @@ async function visible(res: unknown): Promise<unknown> {
   const off = await rulesOff;
   return {
     ...r,
-    ranges: r.ranges.filter((x) => {
-      const rule = ruleOf(x);
-      return !rule || !off.has(rule);
-    }),
+    ranges: applyLevel(
+      r.ranges.filter((x) => {
+        const rule = ruleOf(x);
+        return !rule || !off.has(rule);
+      }),
+      await level,
+    ),
   };
 }
 
@@ -72,6 +76,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
   if (changes[LEARNED_KEY]) learned = Promise.resolve(parseLearned(changes[LEARNED_KEY].newValue));
   if (changes[LANG_KEY]) lang = Promise.resolve(cleanLang(changes[LANG_KEY].newValue));
+  if (changes[LEVEL_KEY]) level = Promise.resolve(cleanLevel(changes[LEVEL_KEY].newValue));
   if (changes[RULES_OFF_KEY]) rulesOff = Promise.resolve(new Set(cleanWords(changes[RULES_OFF_KEY].newValue)));
 });
 
