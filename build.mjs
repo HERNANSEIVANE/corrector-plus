@@ -10,7 +10,6 @@ await esbuild.build({
     offscreen: 'src/offscreen.ts',
     content: 'src/content.ts',
     options: 'src/options-page.ts',
-    herramientas: 'src/herramientas-page.ts',
   },
   bundle: true,
   outdir: 'dist',
@@ -22,6 +21,22 @@ await esbuild.build({
   mainFields: ['browser', 'main'],
   logLevel: 'info',
 });
+
+// La página de herramientas va como módulo: pdf.js usa import dinámico y su propio worker.
+await esbuild.build({
+  entryPoints: { herramientas: 'src/herramientas-page.ts' },
+  bundle: true,
+  outdir: 'dist',
+  format: 'esm',
+  splitting: true,
+  chunkNames: 'chunks/[name]-[hash]',
+  target: 'chrome120',
+  platform: 'browser',
+  legalComments: 'none',
+  mainFields: ['browser', 'module', 'main'],
+  logLevel: 'info',
+});
+cpSync('node_modules/pdfjs-dist/build/pdf.worker.min.mjs', 'dist/pdf.worker.min.mjs');
 
 cpSync('manifest.json', 'dist/manifest.json');
 cpSync('src/offscreen.html', 'dist/offscreen.html');

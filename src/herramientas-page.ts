@@ -1,4 +1,5 @@
 import { startTools } from './herramientas';
+import { downloadBlob, exportPdf, readFile } from './archivos';
 
 void startTools(document, {
   storage: chrome.storage.local,
@@ -16,4 +17,8 @@ void startTools(document, {
     return { bytes: new Uint8Array(await r.arrayBuffer()), contentType: r.headers.get('content-type') };
   },
   copy: (text) => navigator.clipboard.writeText(text),
+  readFile: (file) => readFile(file, { pdfWorker: chrome.runtime.getURL('pdf.worker.min.mjs') }),
+  async exportPdf(text, fileName) {
+    await exportPdf(text, { fileName, save: downloadBlob(document) });
+  },
 });

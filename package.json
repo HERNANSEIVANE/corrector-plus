@@ -23,6 +23,10 @@
   },
   "dependencies": {
     "hunspell-asm": "4.0.2",
-    "nspell": "^2.1.5"
+    "jspdf": "4.2.1",
+    "jszip": "3.10.2",
+    "mammoth": "1.13.0",
+    "nspell": "^2.1.5",
+    "pdfjs-dist": "6.5.438"
   }
 }

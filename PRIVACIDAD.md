@@ -19,6 +19,8 @@ La traducción y el parafraseo de textos largos usan la IA integrada de Chrome (
 
 Si pegás un link, la extensión te pide permiso para ese sitio y baja la página directamente desde ese sitio, igual que si la abrieras, para sacarle el texto. No guarda la página ni la manda a ningún otro lado. Ese permiso lo podés quitar cuando quieras desde la configuración de extensiones del navegador.
 
+Los archivos que abrís (PDF, Word, TXT y otros) se leen dentro del navegador y no se suben a ningún lado. «Exportar a PDF» arma el PDF en tu computadora y lo guarda en tu carpeta de Descargas.
+
 El menú del clic derecho («Traducir / Parafrasear con Corrector Plus») solo pasa el texto seleccionado, o la dirección del link o de la página, a esa misma pantalla de la extensión.
 
 ## Lo que la extensión no hace

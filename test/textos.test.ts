@@ -113,6 +113,8 @@ describe('página «Traducir y parafrasear»', () => {
       invented: async () => [],
       fetchPage: async () => 'sin-permiso',
       copy: async () => {},
+      readFile: async (f) => ({ text: `contenido de ${f.name}`, name: f.name }),
+      exportPdf: async () => {},
       g: { ...tg, ...g },
       ...extra,
     });
@@ -160,5 +162,36 @@ describe('página «Traducir y parafrasear»', () => {
     $('#traer').click();
     for (let i = 0; i < 5; i++) await tick();
     expect(input.value).toBe('Texto principal de la página que quiero traducir.');
+  });
+});
+
+describe('página: archivos y PDF', () => {
+  it('abrir un archivo carga su texto y exportar arma el nombre del PDF', async () => {
+    document.body.replaceChildren();
+    const saved: string[] = [];
+    const { g } = fakeTranslator();
+    await startTools(document, {
+      storage: { get: async () => ({}), set: async () => {} },
+      invented: async () => [],
+      fetchPage: async () => 'sin-permiso',
+      copy: async () => {},
+      readFile: async (f) => ({ text: 'Hello from the file.', name: f.name }),
+      exportPdf: async (_t, name) => void saved.push(name),
+      g,
+    });
+    const input = document.querySelector<HTMLInputElement>('#archivo')!;
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'informe.docx')], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    expect(document.querySelector<HTMLTextAreaElement>('#entrada')!.value).toBe('Hello from the file.');
+    expect(document.querySelector('#estado')!.textContent).toContain('Abierto «informe.docx»: 4 palabras');
+    document.querySelector<HTMLButtonElement>('#exportar-pdf')!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.querySelector('#estado')!.textContent).toContain('Todavía no hay resultado');
+    document.querySelector<HTMLButtonElement>('#ejecutar')!.click();
+    for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
+    document.querySelector<HTMLButtonElement>('#exportar-pdf')!.click();
+    for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 0));
+    expect(saved).toEqual(['informe-traducido-es.pdf']);
   });
 });

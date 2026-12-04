@@ -3,6 +3,7 @@ import { aiStatus, downloadModel, REWRITE_ERRORS, rewriteChecked, type AIGlobals
 import { asUrl, decodeHtml, detectLanguage, extractReadable, joinPieces, langName, splitChunks, translateLong, TRANSLATE_ERRORS, TRANSLATE_LANGS, type TranslatorGlobals } from './textos';
 
 import { TOOL_KEY } from './prefs';
+import { ACCEPT } from './archivos';
 export type Mode = 'traducir' | 'parafrasear';
 export type ToolDeps = {
   storage: { get(key: string): Promise<Record<string, unknown>>; set(items: Record<string, unknown>): Promise<void>; remove?(key: string): Promise<void> };
@@ -11,6 +12,9 @@ export type ToolDeps = {
   // Pide permiso para leer ese sitio y trae la página.
   fetchPage(url: URL): Promise<{ bytes: Uint8Array; contentType: string | null } | 'sin-permiso'>;
   copy(text: string): Promise<void>;
+  // Abrir un archivo (PDF, Word, texto…) y guardar el resultado como PDF.
+  readFile(file: File): Promise<{ text: string; name: string }>;
+  exportPdf(text: string, fileName: string): Promise<void>;
   g?: AIGlobals & TranslatorGlobals;
   hash?: string;
 };
@@ -37,7 +41,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   const tabT = H('button', { type: 'button', id: 'modo-traducir', textContent: 'Traducir' });
   const tabP = H('button', { type: 'button', id: 'modo-parafrasear', textContent: 'Parafrasear' });
 
-  const input = H('textarea', { id: 'entrada', rows: 12, placeholder: 'Pegá acá el texto (puede ser largo) o un link a una página web: https://…' });
+  const input = H('textarea', { id: 'entrada', rows: 12, placeholder: 'Pegá acá el texto (puede ser largo), un link a una página web (https://…) o abrí un archivo PDF, Word o TXT.' });
   input.setAttribute('aria-label', 'Texto o link');
   input.spellcheck = false;
   const count = H('span', { className: 'ayuda', id: 'contador' });
@@ -65,6 +69,11 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   const output = H('textarea', { id: 'salida', rows: 14, placeholder: 'Acá aparece el resultado.' });
   output.setAttribute('aria-label', 'Resultado');
   const copyBtn = H('button', { type: 'button', id: 'copiar', textContent: 'Copiar resultado' });
+  const pdfBtn = H('button', { type: 'button', id: 'exportar-pdf', textContent: '📄 Exportar a PDF' });
+  const fileInput = H('input', { type: 'file', id: 'archivo', accept: ACCEPT, hidden: true });
+  const fileBtn = H('button', { type: 'button', id: 'abrir-archivo', textContent: '📂 Abrir archivo (PDF, Word, TXT…)' });
+  fileInput.setAttribute('aria-label', 'Archivo para abrir');
+  let sourceName = '';
   const useBtn = H('button', { type: 'button', id: 'usar', textContent: 'Usar como texto nuevo' });
 
   const setStatus = (text: string, error = false) => {
@@ -200,6 +209,49 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
       }
     })();
   });
+  // Archivos: con el botón o arrastrándolos sobre el cuadro de texto.
+  async function openFile(file: File) {
+    setStatus(`Leyendo «${file.name}»…`);
+    try {
+      const { text, name } = await deps.readFile(file);
+      if (!text.trim()) return setStatus(`No encontré texto en «${name}». Si es un PDF escaneado (una foto), no tiene texto para leer.`, true);
+      input.value = text;
+      sourceName = name;
+      output.value = '';
+      refreshInput();
+      setStatus(`Abierto «${name}»: ${text.trim().split(/\s+/).length} palabras.`);
+    } catch (err) {
+      setStatus(`No pude leer «${file.name}»: ${err instanceof Error ? err.message : String(err)}.`, true);
+    }
+  }
+  fileBtn.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    const f = fileInput.files?.[0];
+    fileInput.value = '';
+    if (f) void openFile(f);
+  });
+  input.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    input.classList.add('soltar');
+  });
+  input.addEventListener('dragleave', () => input.classList.remove('soltar'));
+  input.addEventListener('drop', (e) => {
+    const f = e.dataTransfer?.files?.[0];
+    input.classList.remove('soltar');
+    if (!f) return;
+    e.preventDefault();
+    void openFile(f);
+  });
+  pdfBtn.addEventListener('click', () => {
+    if (!output.value.trim()) return setStatus('Todavía no hay resultado para exportar.', true);
+    const base = (sourceName.replace(/\.[^.]+$/, '') || 'corrector-plus').replace(/[\\/:*?"<>|]+/g, '-');
+    const name = `${base}-${mode === 'traducir' ? `traducido-${to.value}` : 'parafraseado'}.pdf`;
+    void deps
+      .exportPdf(output.value, name)
+      .then(() => setStatus(`Guardado «${name}» en Descargas.`))
+      .catch((err: unknown) => setStatus(`No se pudo crear el PDF: ${err instanceof Error ? err.message : String(err)}.`, true));
+  });
+
   copyBtn.addEventListener('click', () => {
     void deps.copy(output.value).then(() => setStatus('Copiado.'));
   });
@@ -217,6 +269,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
       H('h1', { textContent: 'Traducir y parafrasear' }),
       H('p', { className: 'ayuda', textContent: 'Textos largos o links a páginas web. Usa la IA integrada de Google Chrome: corre en tu compu y el texto no sale del navegador.' }),
       H('div', { className: 'pestanas', role: 'group' }, tabT, tabP),
+      H('div', { className: 'fila' }, fileBtn, fileInput, H('span', { className: 'ayuda', textContent: 'o arrastrá el archivo sobre el cuadro' })),
       input,
       H('div', { className: 'fila' }, fetchBtn, count),
       transRow,
@@ -224,7 +277,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
       H('div', { className: 'fila' }, run, stop),
       status,
       output,
-      H('div', { className: 'fila' }, copyBtn, useBtn),
+      H('div', { className: 'fila' }, copyBtn, pdfBtn, useBtn),
     ),
   );
   refreshMode();
