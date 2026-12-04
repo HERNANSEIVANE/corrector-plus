@@ -3,7 +3,7 @@
 import type { BookEntry } from './contactos';
 import { phoneKey } from './contactos';
 
-export const CLIENT_ID = '__CLIENT_ID__';
+export const CLIENT_ID = '330287733461-4r77740h95lnukgs8sq0hhipaec9bt8n.apps.googleusercontent.com';
 export const SCOPE_LOGIN = ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/drive.appdata', 'https://www.googleapis.com/auth/contacts.readonly'];
 export const SCOPE_CONTACTS = ['openid', 'email', 'https://www.googleapis.com/auth/contacts.readonly'];
 export const BACKUP_FILE = 'corrector-plus.json';

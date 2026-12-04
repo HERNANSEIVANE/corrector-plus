@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Corrector Plus",
   "version": "1.2.0",
-  "description": "Ortografía, gramática y estilo en español, inglés y portugués, y plantillas de mensajes. No envía lo que escribís. Copia en tu Drive.",
+  "description": "Ortografía, gramática y estilo en español, inglés y portugués, y plantillas de mensajes. No envía lo que escribís. Copia en Drive.",
   "permissions": [
     "storage",
     "offscreen",
