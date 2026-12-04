@@ -25,15 +25,25 @@ El menú del clic derecho («Traducir / Parafrasear con Corrector Plus») solo p
 
 ## Plantillas
 
-Las plantillas de mensajes, sus carpetas, tus datos («mi nombre») y cuántas veces usaste cada plantilla se guardan en el almacenamiento local de la extensión, en tu computadora. No salen de ahí, salvo que uses «Exportar».
+Las plantillas de mensajes, sus carpetas, tus datos («mi nombre») y cuántas veces usaste cada plantilla se guardan en el almacenamiento local de la extensión, en tu computadora. Si entraste con Google, también se copian a tu propio Google Drive (ver «Cuenta de Google»).
 
 Cuando abrís el panel de plantillas en un campo, la extensión lee de esa misma página el nombre, el cargo y la empresa de la persona a la que le estás escribiendo (por ejemplo, del perfil de LinkedIn, del destinatario en Gmail o del nombre del chat en WhatsApp), solo para completar la plantilla. Esos datos no se guardan ni se envían a ningún lado.
 
-Si importás tus contactos de Google (un archivo CSV que exportás vos desde contacts.google.com), se guardan en el almacenamiento local de la extensión, en tu computadora, y solo se usan para completar esos datos en las plantillas. No se envían a ningún lado y los podés borrar cuando quieras desde la página de Plantillas.
+## Cuenta de Google (opcional)
+
+Si elegís «Entrar con Google», la extensión usa el inicio de sesión de Google y pide permiso para:
+
+- **Ver tu email** (para saber con qué cuenta entraste).
+- **Guardar una copia en tu Google Drive**, en la carpeta privada de la aplicación (`appDataFolder`): un archivo `corrector-plus.json` con tu diccionario, lo aprendido, tus ajustes, tus plantillas, los feriados que marcaste y la lista de cuentas de contactos conectadas. Esa carpeta solo la ve esta extensión; no tiene acceso al resto de tus archivos de Drive. Sirve para tener tus datos en cualquier computadora donde entres con la misma cuenta.
+- **Leer tus contactos de Google** (solo lectura), de una o varias cuentas que conectás vos. Se guardan nombre, cargo, empresa, emails y teléfonos en el almacenamiento local de la extensión, y solo se usan para completar las plantillas. La extensión nunca cambia ni borra nada en tus contactos.
+
+Todo eso va directo entre tu navegador y Google: no pasa por ningún servidor nuestro ni de terceros. El texto que escribís en las páginas no se envía. Podés salir cuando quieras («Salir» en Opciones), quitar una cuenta de contactos desde Plantillas, y revocar el acceso en https://myaccount.google.com/permissions.
+
+El uso de la información recibida de las APIs de Google cumple la [Política de datos de usuario de los servicios de API de Google](https://developers.google.com/terms/api-services-user-data-policy), incluidos los requisitos de uso limitado.
 
 ## Lo que la extensión no hace
 
-- No envía lo que escribís a servidores propios ni de terceros. La única conexión que hace es bajar la página de un link que vos pegaste, con tu permiso.
+- No envía lo que escribís a servidores propios ni de terceros. Las únicas conexiones que hace son bajar la página de un link que vos pegaste, con tu permiso, y, si entraste con Google, la copia en tu Drive y la lectura de tus contactos.
 - No usa analíticas, cookies ni rastreadores.
 - No vende ni transfiere datos a terceros.
 - No usa los datos para publicidad, para evaluar créditos ni para ningún fin ajeno a corregir el texto.
@@ -44,6 +54,10 @@ Si importás tus contactos de Google (un archivo CSV que exportás vos desde con
 - **storage:** para guardar tus preferencias y tu diccionario en tu computadora.
 - **offscreen:** para cargar los diccionarios y los modelos de corrección en segundo plano, sin trabar la página.
 - **contextMenus:** para las opciones «Traducir» y «Parafrasear» del clic derecho.
+- **identity:** para «Entrar con Google» y conectar cuentas de contactos.
+- **alarms:** para hacer la copia en Drive y actualizar los contactos cada tanto, sin que tengas que hacer nada.
+- **unlimitedStorage:** para guardar contactos de varias cuentas sin quedarse sin lugar.
+- **Acceso a googleapis.com:** solo para tu copia en Drive y tus contactos.
 - **Acceso opcional a sitios:** se pide sitio por sitio, solo cuando pegás un link, para leer esa página.
 
 ## Contacto

@@ -2,6 +2,7 @@ import { acceptPair, addBigrams, isMap, learnFix, learnTypo, parseLearned, type 
 import { cleanLevel, cleanWords, IGNORED_KEY, LANG_KEY, LEVEL_KEY, TOOL_KEY, LEARNED_KEY, RULES_OFF_KEY, WORDS_KEY } from './prefs';
 import { cleanLang, type Lang } from './idioma';
 import { applyLevel, ruleOf } from './reglas';
+import { handleGoogle, startSync } from './sync-bg';
 import type { Range } from './check';
 import { openUserDict, type Storage } from './userDict';
 
@@ -157,6 +158,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     })().catch((err: unknown) => sendResponse({ ok: false, error: 'fallo', detail: String(err) }));
     return true;
   }
+  if (handleGoogle(msg, sendResponse)) return true;
   if (msg.type === 'openTemplates') {
     void chrome.tabs.create({ url: chrome.runtime.getURL('plantillas.html') }).then(() => sendResponse({ ok: true }));
     return true;
@@ -242,3 +244,6 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.runtime.onStartup.addListener(() => {
   void ensureOffscreen();
 });
+
+// Copia en Google Drive y contactos de Google (si el usuario entró con su cuenta).
+startSync();

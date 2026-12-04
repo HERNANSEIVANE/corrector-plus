@@ -2,6 +2,7 @@ import { startTemplatesAdmin } from './plantillas-admin';
 
 void startTemplatesAdmin(document, chrome.storage.local, {
   confirm: (msg) => window.confirm(msg),
+  google: (msg) => chrome.runtime.sendMessage(msg),
   prompt: (msg, value) => window.prompt(msg, value),
   download(name, json) {
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));

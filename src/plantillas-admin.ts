@@ -1,5 +1,7 @@
 // Página «Plantillas»: carpetas, buscador, editor con variables, mis datos, importar y exportar.
-import { BOOK_KEY, parseBook, parseGoogleContacts } from './contactos';
+import { BOOK_KEY, parseAccounts } from './contactos';
+import { cleanWords } from './prefs';
+import { CONTACT_ACCOUNTS_KEY } from './respaldo';
 import { FERIADOS_KEY, holidayName, isoDate, parseOverrides, toggleHoliday, type Overrides } from './feriados';
 import {
   addDays, BUTTON_KEY, formatDate, exportTemplates, mergeTemplates, moveTemplates, newId, parseButtonSites, parseProfile, parseStore, parseTemplatesImport,
@@ -13,6 +15,8 @@ export type AdminDeps = {
   prompt(msg: string, value?: string): string | null;
   download(name: string, json: string): void;
   now?: () => Date;
+  // Habla con el segundo plano de la extensión (cuentas de Google).
+  google?: (msg: object) => Promise<unknown>;
 };
 
 const NO_FOLDER = '\u0000sin-carpeta';
@@ -394,39 +398,50 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
   }
   const holidaysCal = calendar(() => null);
 
-  // ---- Contactos de Google (CSV) ----
-  const bookState = h('p', { className: 'ayuda contactos-estado' });
-  const bookIn = h('input', { type: 'file', accept: '.csv,text/csv', className: 'archivo-contactos' });
-  const bookDel = btn('Borrar contactos importados', 'peligro borrar-contactos', () => {
-    if (!deps.confirm('¿Borrar los contactos importados? Las plantillas no se tocan.')) return;
-    void area.set({ [BOOK_KEY]: null }).then(() => {
-      showBook(null);
-      say('Contactos borrados.');
-    });
-  });
-  const showBook = (b: ReturnType<typeof parseBook>) => {
-    bookState.textContent = b
-      ? `${b.items.length.toLocaleString('es-AR')} contactos importados el ${new Date(b.imported).toLocaleDateString('es-AR')}. Para actualizarlos, importá un archivo nuevo.`
-      : 'Todavía no importaste contactos.';
-    bookDel.hidden = !b;
+  // ---- Contactos de Google: varias cuentas, conexión directa ----
+  type Reply = { ok?: boolean; error?: string; email?: string; count?: number };
+  const google = (msg: object): Promise<Reply> => (deps.google ? (deps.google(msg) as Promise<Reply>) : Promise.resolve({ ok: false, error: 'Sin conexión con la extensión.' }));
+  const accountsList = h('ul', { className: 'cuentas' });
+  const drawAccounts = async () => {
+    const book = parseAccounts((await area.get(BOOK_KEY))[BOOK_KEY]);
+    const emails = cleanWords((await area.get(CONTACT_ACCOUNTS_KEY))[CONTACT_ACCOUNTS_KEY]);
+    accountsList.replaceChildren(
+      ...emails.map((email) => {
+        const a = book[email];
+        const info = a?.error
+          ? `⚠ ${a.error}`
+          : a
+            ? `${a.items.length.toLocaleString('es-AR')} contactos · actualizado ${new Date(a.imported).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}`
+            : 'Trayendo contactos…';
+        const refresh = btn(a?.error ? 'Volver a conectar' : 'Actualizar', 'actualizar-cuenta', () =>
+          void (async () => {
+            say(`Trayendo los contactos de ${email}…`);
+            const r = await google({ type: 'contactsRefresh', email, interactive: true });
+            say(r.ok ? `${email}: ${(r.count ?? 0).toLocaleString('es-AR')} contactos.` : (r.error ?? 'No se pudo.'), !r.ok);
+            await drawAccounts();
+          })(),
+        );
+        const remove = btn('Quitar', 'peligro quitar-cuenta', () =>
+          void (async () => {
+            if (!deps.confirm(`¿Quitar ${email}? Se borran de esta extensión los contactos de esa cuenta (en Google no se toca nada).`)) return;
+            await google({ type: 'contactsRemove', email });
+            await drawAccounts();
+            say(`Quitada ${email}.`);
+          })(),
+        );
+        return h('li', {}, h('span', { className: 'texto' }, h('b', { textContent: email }), h('br'), h('small', { className: a?.error ? 'error' : '', textContent: info })), h('span', { className: 'acciones' }, refresh, remove));
+      }),
+    );
   };
-  showBook(parseBook((await area.get(BOOK_KEY))[BOOK_KEY]));
-  bookIn.addEventListener('change', () =>
+  const addAccount = btn('+ Conectar cuenta de Google', 'principal conectar-cuenta', () =>
     void (async () => {
-      const f = bookIn.files?.[0];
-      bookIn.value = '';
-      if (!f) return;
-      try {
-        const book = parseGoogleContacts(await f.text());
-        await area.set({ [BOOK_KEY]: book });
-        showBook(book);
-        say(`Importados ${book.items.length.toLocaleString('es-AR')} contactos.`);
-      } catch (err) {
-        say((err as Error).message, true);
-      }
+      say('Elegí la cuenta en la ventana de Google…');
+      const r = await google({ type: 'contactsAdd' });
+      say(r.ok ? `Conectada ${r.email}: ${(r.count ?? 0).toLocaleString('es-AR')} contactos.` : (r.error ?? 'No se pudo conectar.'), !r.ok);
+      await drawAccounts();
     })(),
   );
-  const bookLabel = h('label', { className: 'boton' }, 'Importar contactos (CSV)…', bookIn);
+  await drawAccounts();
 
   // ---- Importar / exportar ----
   const fileIn = h('input', { type: 'file', accept: '.json,application/json', className: 'archivo' });
@@ -595,15 +610,12 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
           h('h2', { textContent: 'Contactos de Google' }),
           h(
             'p',
-            { className: 'ayuda' },
-            'Completan nombre, cargo y empresa cuando la página no los muestra: un número sin agendar en WhatsApp, un email en Gmail o un perfil de LinkedIn sin cargo. También entienden tus nombres agendados como «Nombre Apellido - Cargo - Empresa - UNEPP - PYMES» y «fecha - EMPRESA - Nombre - Cargo - CLIENTE». Para traerlos: entrá a ',
-            h('a', { href: 'https://contacts.google.com/', target: '_blank', rel: 'noopener', textContent: 'contacts.google.com' }),
-            ', tocá «Exportar», elegí «CSV de Google» e importá ese archivo acá. Quedan guardados solo en esta computadora.',
+            { className: 'ayuda', textContent: 'Completan nombre, cargo y empresa cuando la página no los muestra: un número sin agendar en WhatsApp, un email en Gmail o un perfil de LinkedIn sin cargo. También entienden tus nombres agendados como «Nombre Apellido - Cargo - Empresa - UNEPP - PYMES» y «fecha - EMPRESA - Nombre - Cargo - CLIENTE». Podés conectar varias cuentas; se actualizan solas dos veces por día. Solo se leen: la extensión nunca cambia nada en tus contactos.' },
           ),
-          bookState,
-          h('div', { className: 'fila' }, bookLabel, bookDel),
+          accountsList,
+          h('div', { className: 'fila' }, addAccount),
           h('h2', { textContent: 'Copia de seguridad' }),
-          h('p', { className: 'ayuda', textContent: 'Las plantillas se guardan solo en esta computadora. Exportalas para tener una copia o pasarlas a otra compu.' }),
+          h('p', { className: 'ayuda', textContent: 'Si entraste con Google (en las Opciones de Corrector Plus), las plantillas se copian solas a tu Google Drive. También podés exportarlas a un archivo.' }),
           h('div', { className: 'fila' }, exportBtn, importLabel),
         ),
       ),

@@ -21,6 +21,7 @@ const fakeChrome = {
     openOptionsPage,
   },
   offscreen: { createDocument: async () => {} },
+  alarms: { create: () => {}, onAlarm: { addListener: () => {} } },
   action: { onClicked: { addListener: (cb: Listener) => onClicked.push(cb) } },
   storage: {
     local: {

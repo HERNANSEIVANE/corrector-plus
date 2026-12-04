@@ -2,11 +2,18 @@
   "manifest_version": 3,
   "name": "Corrector Plus",
   "version": "1.2.0",
-  "description": "Ortografía, gramática y estilo en español, inglés y portugués, y plantillas de mensajes. Todo en tu compu: no envía lo que escribís.",
+  "description": "Ortografía, gramática y estilo en español, inglés y portugués, y plantillas de mensajes. No envía lo que escribís. Copia en tu Drive.",
   "permissions": [
     "storage",
     "offscreen",
-    "contextMenus"
+    "contextMenus",
+    "identity",
+    "alarms",
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "https://www.googleapis.com/*",
+    "https://people.googleapis.com/*"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"

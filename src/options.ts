@@ -1,5 +1,6 @@
 // Página de opciones: mis palabras y lo aprendido por contexto, con exportar e importar.
 import { emptyLearned, parseLearned, SENTENCE_START, type Learned } from './learned';
+import { ACCOUNT_KEY, SYNC_STATE_KEY, type SyncState } from './respaldo';
 import {
   cleanWords, describeFix, describePair, exportData, LEARNED_KEY, listWords, mergeImport, parseImport,
   cleanLevel, LANG_KEY, LEVEL_KEY, removeAccepted, removeFix, removeWord, RULES_OFF_KEY, WORDS_KEY,
@@ -10,7 +11,13 @@ import { aiStatus, downloadModel } from './ia';
 import { openUserDict, VALID } from './userDict';
 
 export type Area = { get(key: string): Promise<Record<string, unknown>>; set(items: Record<string, unknown>): Promise<void> };
-export type Deps = { confirm(msg: string): boolean; download(name: string, json: string): void };
+export type Deps = {
+  confirm(msg: string): boolean;
+  download(name: string, json: string): void;
+  // Habla con el segundo plano (entrar con Google, copia en Drive).
+  google?: (msg: object) => Promise<unknown>;
+  reload?: () => void;
+};
 
 export async function startOptions(doc: Document, area: Area, deps: Deps = browserDeps(doc)): Promise<void> {
   const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: Array<Node | string>) => {
@@ -462,6 +469,60 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
     })();
   });
 
+  // ---- Cuenta de Google: entrar y copia automática en tu Drive ----
+  type Reply = { ok?: boolean; error?: string; email?: string; state?: SyncState };
+  const google = (msg: object): Promise<Reply> => (deps.google ? (deps.google(msg) as Promise<Reply>) : Promise.resolve({ ok: false, error: 'Sin conexión con la extensión.' }));
+  const accountBox = h('div', { className: 'cuenta' });
+  const drawAccount = async () => {
+    const acc = (await area.get(ACCOUNT_KEY))[ACCOUNT_KEY] as { email?: string } | null | undefined;
+    const st = ((await area.get(SYNC_STATE_KEY))[SYNC_STATE_KEY] ?? { last: 0, error: '' }) as SyncState;
+    if (!acc?.email) {
+      const login = h('button', { type: 'button', className: 'principal', id: 'entrar-google', textContent: 'Entrar con Google' });
+      login.addEventListener('click', () =>
+        void (async () => {
+          say('Elegí tu cuenta en la ventana de Google…');
+          const r = await google({ type: 'googleLogin' });
+          if (!r.ok) return say(r.error ?? 'No se pudo entrar.', true);
+          say(r.state?.error ? r.state.error : `Listo: entraste como ${r.email}. Tus datos quedan copiados en tu Google Drive.`, !!r.state?.error);
+          // Lo que vino de Drive (palabras, ajustes) se ve recargando.
+          if (deps.reload) setTimeout(deps.reload, 1500);
+          else await drawAccount();
+        })(),
+      );
+      accountBox.replaceChildren(
+        h('div', { className: 'fila' }, login),
+        h('p', { className: 'ayuda', textContent: 'Entrá con tu cuenta de Google y todo (tu diccionario, lo aprendido, ajustes, plantillas, feriados y cuentas de contactos) se guarda solo en tu propio Google Drive, en una carpeta privada de la extensión. En otra compu entrás con la misma cuenta y aparece todo. Nadie más ve esos datos: no pasan por ningún servidor nuestro.' }),
+      );
+      return;
+    }
+    const when = st.last ? new Date(st.last).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : 'todavía no';
+    const syncBtn = h('button', { type: 'button', id: 'copiar-ahora', textContent: 'Hacer copia ahora' });
+    syncBtn.addEventListener('click', () =>
+      void (async () => {
+        say('Copiando a tu Google Drive…');
+        const r = await google({ type: 'syncNow', interactive: true });
+        const e = r.state?.error || (!r.ok ? (r.error ?? 'No se pudo.') : '');
+        say(e || 'Copia hecha.', !!e);
+        await drawAccount();
+      })(),
+    );
+    const logout = h('button', { type: 'button', className: 'peligro', id: 'salir-google', textContent: 'Salir' });
+    logout.addEventListener('click', () =>
+      void (async () => {
+        if (!deps.confirm('¿Salir de Google? Tus datos quedan en esta compu y en tu Drive; solo deja de copiarse.')) return;
+        await google({ type: 'googleLogout' });
+        say('Saliste de Google.');
+        await drawAccount();
+      })(),
+    );
+    accountBox.replaceChildren(
+      h('p', {}, 'Entraste como ', h('b', { textContent: acc.email })),
+      h('p', { className: st.error ? 'ayuda error' : 'ayuda', textContent: st.error ? `⚠ ${st.error}` : `Última copia en tu Google Drive: ${when}. Se copia sola cada vez que cambiás algo.` }),
+      h('div', { className: 'fila' }, syncBtn, logout),
+    );
+  };
+  await drawAccount();
+
   const section = (id: string, ...kids: Array<Node | string>) => h('section', { id }, ...kids);
   doc.body.replaceChildren(
     h('main', {},
@@ -469,6 +530,7 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
       h('p', { className: 'fila' }, h('a', { className: 'boton', id: 'abrir-herramientas', href: 'herramientas.html', target: '_blank', textContent: '🌐 Traducir y parafrasear textos largos o links' })),
       h('p', { className: 'fila' }, h('a', { className: 'boton', id: 'abrir-plantillas', href: 'plantillas.html', target: '_blank', textContent: '📋 Plantillas de mensajes (LinkedIn, Gmail, WhatsApp)' })),
       status,
+      section('google', h('h2', { textContent: 'Cuenta de Google' }), accountBox),
       section('palabras', wordTitle, addForm, filter, bulk, wordList, pager),
       section('idioma-sec', h('h2', { textContent: 'Idioma' }),
         h('div', { className: 'fila' }, langSelect),
@@ -499,7 +561,7 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
         h('div', { className: 'fila' }, typoCount, clearTypos),
         h('div', { className: 'fila' }, bigramCount, clearBigrams),
       ),
-      section('archivo', h('h2', { textContent: 'Copia de seguridad' }),
+      section('archivo', h('h2', { textContent: 'Copia en archivo' }),
         h('div', { className: 'fila' }, exportBtn, h('label', { className: 'boton' }, 'Importar JSON', importInput), clearBtn),
         h('p', { className: 'ayuda', textContent: 'Importar suma lo del archivo a lo que ya tenés; no reemplaza nada.' }),
       ),
@@ -535,6 +597,8 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
 function browserDeps(doc: Document): Deps {
   return {
     confirm: (msg) => doc.defaultView?.confirm(msg) ?? false,
+    google: (msg) => chrome.runtime.sendMessage(msg),
+    reload: () => doc.defaultView?.location.reload(),
     download(name, json) {
       const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
       const a = Object.assign(doc.createElement('a'), { href: url, download: name });

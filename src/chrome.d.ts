@@ -9,7 +9,7 @@ declare const chrome: {
         cb: (
           message: {
             type?: string; target?: string; text?: string; word?: string; prev?: string; choice?: string; kind?: string; additions?: unknown;
-            rule?: string; lang?: string; tone?: string; userWords?: unknown; base?: string; to?: string; mode?: string;
+            rule?: string; lang?: string; tone?: string; userWords?: unknown; base?: string; to?: string; mode?: string; email?: string; interactive?: boolean;
           },
           sender: unknown,
           sendResponse: (response?: unknown) => void,
@@ -37,12 +37,20 @@ declare const chrome: {
     create(o: { url: string }): Promise<unknown>;
     sendMessage(tabId: number, message: unknown, options?: { frameId?: number }): Promise<unknown>;
   };
+  identity: {
+    getRedirectURL(path?: string): string;
+    launchWebAuthFlow(o: { url: string; interactive: boolean }): Promise<string | undefined>;
+  };
+  alarms: {
+    create(name: string, info: { delayInMinutes?: number; periodInMinutes?: number }): void;
+    onAlarm: { addListener(cb: (a: { name: string }) => void): void };
+  };
   permissions: {
     request(p: { origins: string[] }): Promise<boolean>;
   };
   storage: {
     local: {
-      get(key: string): Promise<Record<string, unknown>>;
+      get(key: string | null): Promise<Record<string, unknown>>;
       set(items: Record<string, unknown>): Promise<void>;
       remove(key: string): Promise<void>;
     };

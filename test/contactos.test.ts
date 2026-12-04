@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { lookup, mergeContact, parseAgendaName, parseCsv, parseGoogleContacts, phoneKey } from '../src/contactos';
+import { lookup, mergeContact, parseAccounts, parseAgendaName, parseBook, phoneKey } from '../src/contactos';
+import { personToEntry } from '../src/google';
 import { detect } from '../src/contacto';
 
 describe('nombres agendados', () => {
@@ -19,28 +20,39 @@ describe('nombres agendados', () => {
   });
 });
 
-describe('contactos de Google (CSV)', () => {
-  const csv = [
-    'First Name,Middle Name,Last Name,Organization Name,Organization Title,E-mail 1 - Label,E-mail 1 - Value,Phone 1 - Label,Phone 1 - Value,Phone 2 - Value',
-    '"Gaston Ferretti - Socio - Ferretti ABC - UNEPP - PYMES",,,,,* Other,gaston@ferretti.com,Mobile,+54 9 11 5555-1234,',
-    'Lucía,,Martínez,Tecno SRL,Gerente Comercial,,lucia@tecno.com ::: lu@gmail.com,Mobile,011 15 4444-5678,"+54 9 351 222-3333"',
-    ',,,,,,,,,',
-  ].join('\r\n');
+describe('contactos de Google (varias cuentas)', () => {
+  const p1 = personToEntry({
+    names: [{ displayName: 'Gaston Ferretti - Socio - Ferretti ABC - UNEPP - PYMES' }],
+    emailAddresses: [{ value: 'Gaston@Ferretti.com' }],
+    phoneNumbers: [{ value: '11 5555-1234', canonicalForm: '+5491155551234' }],
+  })!;
+  const p2 = personToEntry({
+    names: [{ unstructuredName: 'Lucía Martínez', displayName: 'Lucía Martínez' }],
+    organizations: [{ name: 'Tecno SRL', title: 'Gerente Comercial' }],
+    emailAddresses: [{ value: 'lucia@tecno.com' }, { value: 'lu@gmail.com' }],
+    phoneNumbers: [{ value: '011 15 4444-5678' }],
+  })!;
+  const raw = { cuentas: { 'a@gmail.com': { imported: 1, items: [p1] }, 'b@empresa.com': { imported: 2, items: [p2], error: 'x' }, malo: 5 } };
 
-  it('lee el CSV con comillas, varios emails y teléfonos', () => {
-    expect(parseCsv('a,"b ""c"", d"\nx,y')).toEqual([['a', 'b "c", d'], ['x', 'y']]);
+  it('convierte las personas de Google y descarta las sin nombre', () => {
     expect(phoneKey('+54 9 11 5555-1234')).toBe('1155551234');
     expect(phoneKey('011 15 4444-5678')).toBe('1144445678');
-    const b = parseGoogleContacts(csv, 1);
-    expect(b.items).toEqual([
-      { n: 'Gaston Ferretti - Socio - Ferretti ABC - UNEPP - PYMES', t: '', e: '', ph: ['1155551234'], em: ['gaston@ferretti.com'] },
-      { n: 'Lucía Martínez', t: 'Gerente Comercial', e: 'Tecno SRL', ph: ['1144445678', '5193512223333'.slice(-10)], em: ['lucia@tecno.com', 'lu@gmail.com'] },
-    ]);
-    expect(() => parseGoogleContacts('foo,bar\n1,2')).toThrow(/Google Contacts/);
+    expect(p1).toEqual({ n: 'Gaston Ferretti - Socio - Ferretti ABC - UNEPP - PYMES', t: '', e: '', ph: ['1155551234'], em: ['gaston@ferretti.com'] });
+    expect(p2).toEqual({ n: 'Lucía Martínez', t: 'Gerente Comercial', e: 'Tecno SRL', ph: ['1144445678'], em: ['lucia@tecno.com', 'lu@gmail.com'] });
+    expect(personToEntry({ emailAddresses: [{ value: 'x@y.com' }] })).toBeNull();
   });
 
-  it('busca por email, teléfono o nombre', () => {
-    const b = parseGoogleContacts(csv, 1);
+  it('lee las cuentas y junta sus contactos', () => {
+    const acc = parseAccounts(raw);
+    expect(Object.keys(acc)).toEqual(['a@gmail.com', 'b@empresa.com']);
+    expect(acc['b@empresa.com']!.error).toBe('x');
+    expect(parseAccounts('basura')).toEqual({});
+    expect(parseBook(raw)!.items).toHaveLength(2);
+    expect(parseBook({ cuentas: {} })).toBeNull();
+  });
+
+  it('busca por email, teléfono o nombre en todas las cuentas', () => {
+    const b = parseBook(raw);
     expect(lookup(b, { phone: '+54 9 11 5555 1234' })).toEqual({ nombre: 'Gaston', apellido: 'Ferretti', cargo: 'Socio', empresa: 'Ferretti ABC' });
     expect(lookup(b, { email: 'LU@gmail.com' })).toEqual({ nombre: 'Lucía', apellido: 'Martínez', cargo: 'Gerente Comercial', empresa: 'Tecno SRL' });
     expect(lookup(b, { name: 'Lucia Martinez' })?.empresa).toBe('Tecno SRL');
