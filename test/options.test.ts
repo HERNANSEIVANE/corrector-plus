@@ -28,7 +28,7 @@ describe('página de opciones', () => {
   it('muestra mis palabras ordenadas y lo aprendido legible', () => {
     expect(texts('#palabras')).toEqual(['Árbol', 'bitcoin', 'sats']);
     expect(texts('#correcciones')).toEqual(['inicio de oración ola → hola', 'que pazo → pasó']);
-    expect(texts('#aceptados')).toEqual(['el pazo']);
+    expect(document.querySelector('#aceptados')).toBeNull();
   });
 
   it('el filtro achica la lista mientras escribís', () => {
@@ -45,14 +45,11 @@ describe('página de opciones', () => {
     expect(store.data.userWords).toEqual(['Árbol', 'bitcoin']);
   });
 
-  it('borrar una corrección o un par aceptado escribe lo aprendido', async () => {
+  it('borrar una corrección escribe lo aprendido', async () => {
     document.querySelector<HTMLButtonElement>('#correcciones button[aria-label="Borrar «que pazo → pasó»"]')!.click();
     await tick();
-    document.querySelector<HTMLButtonElement>('#aceptados button[aria-label="Borrar «el pazo»"]')!.click();
-    await tick();
-    expect(store.data.learned).toEqual({ fixes: { '<s> ola': 'hola' }, accepted: [], typos: {}, bigrams: {} });
+    expect(store.data.learned).toEqual({ fixes: { '<s> ola': 'hola' }, accepted: ['el pazo'], typos: {}, bigrams: {} });
     expect(texts('#correcciones')).toEqual(['inicio de oración ola → hola']);
-    expect(texts('#aceptados')).toEqual([]);
   });
 
   it('agregar a mano: suma una palabra válida y avisa si no vale', async () => {
@@ -248,19 +245,6 @@ describe('aprendido por contexto: buscar, editar y borrar varias', () => {
     await tick();
     expect((store.data.learned as { fixes: Record<string, string> }).fixes['que pazo']).toBe('paso');
     expect(texts('#correcciones')).toContain('que pazo → paso');
-  });
-
-  it('editar una combinación valida que sean dos palabras', async () => {
-    q<HTMLButtonElement>('#aceptados button[aria-label="Editar «el pazo»"]').click();
-    const input = q<HTMLInputElement>('#aceptados .edicion');
-    input.value = 'una sola palabra mal';
-    q<HTMLButtonElement>('#aceptados .acciones button').click();
-    await tick();
-    expect(status()).toContain('tiene que ser dos palabras');
-    input.value = 'el paso';
-    q<HTMLButtonElement>('#aceptados .acciones button').click();
-    await tick();
-    expect((store.data.learned as { accepted: string[] }).accepted).toEqual(['el paso']);
   });
 
   it('seleccionar todas y borrar las seleccionadas, con confirmación', async () => {

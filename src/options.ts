@@ -1,9 +1,9 @@
 // Página de opciones: mis palabras y lo aprendido por contexto, con exportar e importar.
-import { emptyLearned, parseLearned, SENTENCE_START, type Learned } from './learned';
+import { emptyLearned, parseLearned, type Learned } from './learned';
 import { ACCOUNT_KEY, SYNC_STATE_KEY, type SyncState } from './respaldo';
 import {
-  cleanWords, describeFix, describePair, exportData, LEARNED_KEY, listWords, mergeImport, parseImport,
-  cleanLevel, LANG_KEY, LEVEL_KEY, removeAccepted, removeFix, removeWord, RULES_OFF_KEY, WORDS_KEY,
+  cleanWords, describeFix, exportData, LEARNED_KEY, listWords, mergeImport, parseImport,
+  cleanLevel, LANG_KEY, LEVEL_KEY, removeFix, removeWord, RULES_OFF_KEY, WORDS_KEY,
 } from './prefs';
 import { ruleMessage } from './reglas';
 import { cleanLang, LANGS, type Lang } from './idioma';
@@ -371,13 +371,6 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
   };
 
   // Aprendido por contexto
-  const pairKey = (text: string): string | null => {
-    const t = text.trim().toLowerCase().replace(/\s+/g, ' ');
-    const start = 'inicio de oración ';
-    const [a, b, extra] = t.startsWith(start) ? [SENTENCE_START, t.slice(start.length)] : t.split(' ');
-    if (!a || !b || extra !== undefined || b.includes(' ') || (a !== SENTENCE_START && !VALID.test(a)) || !VALID.test(b)) return null;
-    return `${a} ${b}`;
-  };
   const fixes = managedList({
     search: 'Buscar corrección…',
     noun: ['corrección', 'correcciones'],
@@ -393,24 +386,6 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
       },
     },
   });
-  const acceptedPairs = managedList({
-    search: 'Buscar combinación…',
-    noun: ['combinación', 'combinaciones'],
-    entries: () => learned.accepted.map((k) => ({ key: k, label: describePair(k) })).sort((a, b) => a.label.localeCompare(b.label, 'es')),
-    remove: (keys) => saveLearned((l) => keys.reduce(removeAccepted, l)),
-    edit: {
-      value: (k) => describePair(k),
-      async save(k, next) {
-        const key = pairKey(next);
-        if (!key) return `«${next}» tiene que ser dos palabras: la de antes y la que no hay que marcar (por ejemplo «el pazo»).`;
-        if (key !== k && (await readLearned()).accepted.includes(key)) return `«${describePair(key)}» ya está en la lista.`;
-        await saveLearned((l) => ({ ...l, accepted: l.accepted.map((x) => (x === k ? key : x)) }));
-        say(`Ahora: ${describePair(key)}.`);
-        return null;
-      },
-    },
-  });
-
   // Aprendido mientras escribís: solo conteos, con borrado por sección.
   const typoCount = h('p', { id: 'typos', className: 'ayuda' });
   const bigramCount = h('p', { id: 'bigramas', className: 'ayuda' });
@@ -549,9 +524,6 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
         section('correcciones', h('h3', { textContent: 'Correcciones' }),
           h('p', { className: 'ayuda', textContent: 'Cuando corregiste una palabra según la anterior, la recuerda. Por ejemplo, después de «igual» elegiste «ahí» para «ahi»: la próxima vez te ofrece primero esa corrección. Con «Editar» cambiás la corrección.' }),
           ...fixes.nodes),
-        section('aceptados', h('h3', { textContent: 'No marcar acá' }),
-          h('p', { className: 'ayuda', textContent: 'Cuando le dijiste que una combinación estaba bien, deja de marcar esa palabra después de la anterior. Con «Editar» cambiás las dos palabras.' }),
-          ...acceptedPairs.nodes),
       ),
       h('section', { id: 'reglas' },
         h('h2', { textContent: 'Reglas de gramática y estilo' }),
@@ -586,7 +558,6 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
       : '';
     if (!shown.length && filter.value.trim()) wordList.replaceChildren(h('li', {}, h('span', { className: 'ayuda', textContent: `No hay palabras con «${filter.value.trim()}».` })));
     fixes.draw();
-    acceptedPairs.draw();
     typoCount.textContent = `Typos frecuentes: ${Object.keys(learned.typos ?? {}).length}`;
     bigramCount.textContent = `Bigramas locales: ${Object.keys(learned.bigrams ?? {}).length}`;
     rulesOffList.replaceChildren(...[...rulesOff].sort().map((r) => item(`${r}: ${ruleMessage(r) ?? ''}`, () => void saveList(RULES_OFF_KEY, r))));
