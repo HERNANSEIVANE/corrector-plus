@@ -149,8 +149,9 @@ export function openMenu(opts: MenuOpts): boolean {
   // Un signo (¿, ¡ o coma) no se agrega al diccionario ni se acepta: solo se ofrece corregirlo.
   // Ortografía: al diccionario. Contexto: «No marcar acá» (aprende el par). El resto: ignorar este caso.
   // Todo lo que no es ortografía se puede apagar entero con «Desactivar esta regla».
-  if (!err.kind || err.kind === 'spell' || err.kind === 'context') addBtn(err.kind === 'context' ? 'No marcar acá' : 'Agregar al diccionario', () => opts.onAdd(), false);
-  else if (opts.onIgnore) addBtn('Ignorar acá', opts.onIgnore, false);
+  const spell = !err.kind || err.kind === 'spell';
+  if (spell || err.kind === 'context') addBtn(err.kind === 'context' ? 'No marcar acá' : 'Agregar al diccionario', () => opts.onAdd(), false);
+  if (err.kind !== 'context' && opts.onIgnore) addBtn('Ignorar acá', opts.onIgnore, false);
   if (opts.onDisableRule) addBtn('Desactivar esta regla', opts.onDisableRule, false);
   if (el.lastElementChild === hr) hr.remove();
   doc.body.append(el);

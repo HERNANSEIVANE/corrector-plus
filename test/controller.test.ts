@@ -439,7 +439,7 @@ describe('contexto y aprendizaje desde el menú', () => {
   it('un error común con sugerencia aprendida la muestra primero, antes que las del corrector', async () => {
     const { ta, c } = await setup('la cmo', [{ word: 'cmo', start: 3, end: 6, suggestions: ['como'] }]);
     const items = await openAt(ta, 4);
-    expect(items.map((b) => b.textContent)).toEqual(['como', 'cómo', 'Agregar al diccionario']);
+    expect(items.map((b) => b.textContent)).toEqual(['como', 'cómo', 'Agregar al diccionario', 'Ignorar acá']);
     c.stop();
   });
 });
@@ -577,10 +577,12 @@ describe('aprendizaje de typos y bigramas desde el campo', () => {
 
 describe('ignorar y desactivar también contexto, signos y comas', () => {
   it('«Desactivar esta regla» en una coma apaga las comas y las saca de la vista', async () => {
-    const { KIND_RULES, ruleOf } = await import('../src/reglas');
+    const { KIND_RULES, canDisable, ruleOf } = await import('../src/reglas');
     expect(ruleOf({ kind: 'coma' })).toBe(KIND_RULES.coma!.id);
     expect(ruleOf({ kind: 'context' })).toBe('CONTEXTO');
-    expect(ruleOf({ kind: 'spell' })).toBeUndefined();
+    expect(ruleOf({ kind: 'spell' })).toBe('ORTOGRAFIA');
+    expect(canDisable('ORTOGRAFIA')).toBe(false);
+    expect(canDisable('COMAS')).toBe(true);
     expect(ruleOf({ kind: 'grammar', rule: 'HABER_SI' })).toBe('HABER_SI');
   });
 });

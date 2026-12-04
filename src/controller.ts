@@ -3,7 +3,7 @@ import { prevWord, textPairs } from './context';
 import { deltaCounts, peakCounts } from './learned';
 import { editableHost, readField } from './field';
 import { createBadge, type Badge } from './badge';
-import { ruleOf } from './reglas';
+import { canDisable, ruleOf } from './reglas';
 import { REWRITE_ERRORS, type RewriteResult, type Tone } from './ia';
 import { closeMenu, errorAt, openCard, openMenu } from './menu';
 import { caretOffset, mapEditable } from './offsets';
@@ -272,7 +272,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
                 void ports.ignore?.(rule, err.word);
               }
             : undefined,
-          onDisableRule: rule
+          onDisableRule: rule && canDisable(rule)
             ? () => {
                 drop((r) => ruleOf(r) !== rule);
                 void ports.disableRule?.(rule);
