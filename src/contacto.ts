@@ -1,5 +1,6 @@
 // A quién le estás escribiendo: se lee de la página (LinkedIn, Gmail, WhatsApp).
 // Lo que no se encuentra queda vacío y se puede completar a mano antes de pegar.
+import { parseAgendaName, type Keys } from './contactos';
 import { emptyContact, splitName, type Contact } from './plantillas';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -60,45 +61,61 @@ function linkedin(field: Element, doc: Document, loc: { pathname: string }): Con
   return emptyContact();
 }
 
-function gmail(field: Element, doc: Document): Contact {
+export type Detected = { contact: Contact; keys: Keys };
+const none = (): Detected => ({ contact: emptyContact(), keys: {} });
+// Un nombre agendado puede traer cargo y empresa: «Gaston Ferretti - Socio - Ferretti ABC - UNEPP - PYMES».
+const agenda = (name: string, keys: Keys): Detected => ({ contact: parseAgendaName(name), keys: { ...keys, name } });
+
+function gmail(field: Element, doc: Document): Detected {
   const compose = field.closest('[role="dialog"], .M9, .AD, .ip, .aoI, form') ?? field.closest('table') ?? doc;
   const chips = [...compose.querySelectorAll('[email], [data-hovercard-id*="@"]')];
   for (const chip of chips) {
+    const email = chip.getAttribute('email') ?? chip.getAttribute('data-hovercard-id') ?? '';
     const name = chip.getAttribute('name') ?? chip.getAttribute('data-name') ?? text(chip);
-    if (name && !name.includes('@')) return fromName(name);
+    if (name && !name.includes('@')) return agenda(name, { email });
+    if (email.includes('@')) return { contact: emptyContact(), keys: { email } };
   }
   // Respuesta dentro del hilo: el último que escribió.
   const senders = [...doc.querySelectorAll('h3 .gD[name], .gD[email]')];
   const last = senders[senders.length - 1];
   const name = last?.getAttribute('name') ?? text(last);
-  return name && !name.includes('@') ? fromName(name) : emptyContact();
+  const email = last?.getAttribute('email') ?? '';
+  if (name && !name.includes('@')) return agenda(name, { email });
+  return email ? { contact: emptyContact(), keys: { email } } : none();
 }
 
-function whatsapp(doc: Document): Contact {
+function whatsapp(doc: Document): Detected {
   const header = doc.querySelector('#main header');
-  if (!header) return emptyContact();
+  if (!header) return none();
   const title = first(header, ['[data-testid="conversation-info-header-chat-title"]', 'span[dir="auto"][title]', 'span[dir="auto"]']);
   const name = title?.getAttribute('title') || text(title);
-  return fromName(name);
+  // Número sin agendar: sirve para buscarlo en los contactos de Google.
+  if (/^\+?[\d\s()-]{6,}$/.test(name)) return { contact: emptyContact(), keys: { phone: name } };
+  return agenda(name, {});
 }
 
-export function detectContact(field: Element, loc: { hostname: string; pathname: string } = field.ownerDocument.location): Contact {
+// Lo que se lee de la página, más las claves (nombre, teléfono, email) para buscar en los contactos importados.
+export function detect(field: Element, loc: { hostname: string; pathname: string } = field.ownerDocument.location): Detected {
   const doc = field.ownerDocument;
   try {
     switch (siteOf(loc.hostname)) {
-      case 'linkedin':
-        return linkedin(field, doc, loc);
+      case 'linkedin': {
+        const contact = linkedin(field, doc, loc);
+        return { contact, keys: { name: `${contact.nombre} ${contact.apellido}`.trim() } };
+      }
       case 'gmail':
         return gmail(field, doc);
       case 'whatsapp':
         return whatsapp(doc);
       default:
-        return emptyContact();
+        return none();
     }
   } catch {
-    return emptyContact();
+    return none();
   }
 }
+
+export const detectContact = (field: Element, loc?: { hostname: string; pathname: string }): Contact => detect(field, loc).contact;
 
 // Gmail: el asunto del mismo borrador, si está vacío.
 export function subjectField(field: Element): HTMLInputElement | null {

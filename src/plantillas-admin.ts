@@ -1,4 +1,5 @@
 // Página «Plantillas»: carpetas, buscador, editor con variables, mis datos, importar y exportar.
+import { BOOK_KEY, parseBook, parseGoogleContacts } from './contactos';
 import { FERIADOS_KEY, holidayName, isoDate, parseOverrides, toggleHoliday, type Overrides } from './feriados';
 import {
   addDays, BUTTON_KEY, formatDate, exportTemplates, mergeTemplates, moveTemplates, newId, parseButtonSites, parseProfile, parseStore, parseTemplatesImport,
@@ -393,6 +394,40 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
   }
   const holidaysCal = calendar(() => null);
 
+  // ---- Contactos de Google (CSV) ----
+  const bookState = h('p', { className: 'ayuda contactos-estado' });
+  const bookIn = h('input', { type: 'file', accept: '.csv,text/csv', className: 'archivo-contactos' });
+  const bookDel = btn('Borrar contactos importados', 'peligro borrar-contactos', () => {
+    if (!deps.confirm('¿Borrar los contactos importados? Las plantillas no se tocan.')) return;
+    void area.set({ [BOOK_KEY]: null }).then(() => {
+      showBook(null);
+      say('Contactos borrados.');
+    });
+  });
+  const showBook = (b: ReturnType<typeof parseBook>) => {
+    bookState.textContent = b
+      ? `${b.items.length.toLocaleString('es-AR')} contactos importados el ${new Date(b.imported).toLocaleDateString('es-AR')}. Para actualizarlos, importá un archivo nuevo.`
+      : 'Todavía no importaste contactos.';
+    bookDel.hidden = !b;
+  };
+  showBook(parseBook((await area.get(BOOK_KEY))[BOOK_KEY]));
+  bookIn.addEventListener('change', () =>
+    void (async () => {
+      const f = bookIn.files?.[0];
+      bookIn.value = '';
+      if (!f) return;
+      try {
+        const book = parseGoogleContacts(await f.text());
+        await area.set({ [BOOK_KEY]: book });
+        showBook(book);
+        say(`Importados ${book.items.length.toLocaleString('es-AR')} contactos.`);
+      } catch (err) {
+        say((err as Error).message, true);
+      }
+    })(),
+  );
+  const bookLabel = h('label', { className: 'boton' }, 'Importar contactos (CSV)…', bookIn);
+
   // ---- Importar / exportar ----
   const fileIn = h('input', { type: 'file', accept: '.json,application/json', className: 'archivo' });
   fileIn.addEventListener('change', () =>
@@ -557,6 +592,16 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
           h('h2', { textContent: 'Feriados' }),
           h('p', { className: 'ayuda', textContent: 'Se usan para contar días hábiles en las fechas. Vienen los feriados nacionales de Argentina; tocá un día para marcarlo o desmarcarlo.' }),
           holidaysCal.el,
+          h('h2', { textContent: 'Contactos de Google' }),
+          h(
+            'p',
+            { className: 'ayuda' },
+            'Completan nombre, cargo y empresa cuando la página no los muestra: un número sin agendar en WhatsApp, un email en Gmail o un perfil de LinkedIn sin cargo. También entienden tus nombres agendados como «Nombre Apellido - Cargo - Empresa - UNEPP - PYMES» y «fecha - EMPRESA - Nombre - Cargo - CLIENTE». Para traerlos: entrá a ',
+            h('a', { href: 'https://contacts.google.com/', target: '_blank', rel: 'noopener', textContent: 'contacts.google.com' }),
+            ', tocá «Exportar», elegí «CSV de Google» e importá ese archivo acá. Quedan guardados solo en esta computadora.',
+          ),
+          bookState,
+          h('div', { className: 'fila' }, bookLabel, bookDel),
           h('h2', { textContent: 'Copia de seguridad' }),
           h('p', { className: 'ayuda', textContent: 'Las plantillas se guardan solo en esta computadora. Exportalas para tener una copia o pasarlas a otra compu.' }),
           h('div', { className: 'fila' }, exportBtn, importLabel),

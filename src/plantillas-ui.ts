@@ -1,5 +1,6 @@
 // Botón de plantillas en el campo donde escribís: elegís una, se completa con los datos del contacto y se pega.
-import { detectContact, siteOf, subjectField } from './contacto';
+import { detect, siteOf, subjectField } from './contacto';
+import { BOOK_KEY, lookup, mergeContact, parseBook } from './contactos';
 import { editableHost } from './field';
 import { FERIADOS_KEY, parseOverrides } from './feriados';
 import {
@@ -215,7 +216,9 @@ export function startTemplates(doc: Document, deps: TemplateDeps) {
     const usage = parseUsage((await deps.storage.get(USAGE_KEY))[USAGE_KEY]);
     const me = parseProfile((await deps.storage.get(PROFILE_KEY))[PROFILE_KEY]);
     const holidays = parseOverrides((await deps.storage.get(FERIADOS_KEY))[FERIADOS_KEY]);
-    const contact: Contact = detectContact(target);
+    const found = detect(target);
+    // Lo que falta se completa con los contactos de Google importados (si los hay).
+    const contact: Contact = mergeContact(found.contact, lookup(parseBook((await deps.storage.get(BOOK_KEY))[BOOK_KEY]), found.keys));
     if (field !== target) return;
 
     const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: Array<Node | string>) => {

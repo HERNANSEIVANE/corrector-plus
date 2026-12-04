@@ -29,6 +29,8 @@ Las plantillas de mensajes, sus carpetas, tus datos («mi nombre») y cuántas v
 
 Cuando abrís el panel de plantillas en un campo, la extensión lee de esa misma página el nombre, el cargo y la empresa de la persona a la que le estás escribiendo (por ejemplo, del perfil de LinkedIn, del destinatario en Gmail o del nombre del chat en WhatsApp), solo para completar la plantilla. Esos datos no se guardan ni se envían a ningún lado.
 
+Si importás tus contactos de Google (un archivo CSV que exportás vos desde contacts.google.com), se guardan en el almacenamiento local de la extensión, en tu computadora, y solo se usan para completar esos datos en las plantillas. No se envían a ningún lado y los podés borrar cuando quieras desde la página de Plantillas.
+
 ## Lo que la extensión no hace
 
 - No envía lo que escribís a servidores propios ni de terceros. La única conexión que hace es bajar la página de un link que vos pegaste, con tu permiso.
