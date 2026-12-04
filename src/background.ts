@@ -24,12 +24,10 @@ let userWords: Promise<string[]> = storage.load();
 const readLearned = async () => parseLearned((await chrome.storage.local.get(LEARNED_KEY))[LEARNED_KEY]);
 let learned: Promise<Learned> = readLearned();
 
-// Reglas apagadas y casos ignorados («REGLA|texto»): se filtran antes de devolver el chequeo.
+// Reglas apagadas: se filtran antes de devolver el chequeo. («Ignorar acá» no pasa por acá: es de una sola vez.)
 const readList = async (key: string) => new Set(cleanWords((await chrome.storage.local.get(key))[key]));
 let lang: Promise<Lang> = chrome.storage.local.get(LANG_KEY).then((r) => cleanLang(r[LANG_KEY]));
 let rulesOff: Promise<Set<string>> = readList(RULES_OFF_KEY);
-let ignored: Promise<Set<string>> = readList(IGNORED_KEY);
-export const ignoreKey = (rule: string, word: string) => `${rule}|${word.toLowerCase()}`;
 
 async function addToList(key: string, value: string): Promise<void> {
   const list = await readList(key);
@@ -41,12 +39,11 @@ async function visible(res: unknown): Promise<unknown> {
   const r = res as { ok?: boolean; type?: string; ranges?: Range[] };
   if (!r?.ok || r.type !== 'check' || !Array.isArray(r.ranges)) return res;
   const off = await rulesOff;
-  const ign = await ignored;
   return {
     ...r,
     ranges: r.ranges.filter((x) => {
       const rule = ruleOf(x);
-      return !rule || (!off.has(rule) && !ign.has(ignoreKey(rule, x.word)));
+      return !rule || !off.has(rule);
     }),
   };
 }
@@ -76,7 +73,6 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes[LEARNED_KEY]) learned = Promise.resolve(parseLearned(changes[LEARNED_KEY].newValue));
   if (changes[LANG_KEY]) lang = Promise.resolve(cleanLang(changes[LANG_KEY].newValue));
   if (changes[RULES_OFF_KEY]) rulesOff = Promise.resolve(new Set(cleanWords(changes[RULES_OFF_KEY].newValue)));
-  if (changes[IGNORED_KEY]) ignored = Promise.resolve(new Set(cleanWords(changes[IGNORED_KEY].newValue)));
 });
 
 async function ensureOffscreen(): Promise<void> {
@@ -177,14 +173,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     void updateLearned((l) => acceptPair(l, prev, word)).then(() => sendResponse({ ok: true }));
     return true;
   }
-  if (msg.type === 'ignore' && typeof msg.rule === 'string' && typeof msg.word === 'string') {
-    const key = ignoreKey(msg.rule, msg.word);
-    void addToList(IGNORED_KEY, key).then(() => {
-      ignored = readList(IGNORED_KEY);
-      sendResponse({ ok: true });
-    });
-    return true;
-  }
   if (msg.type === 'disableRule' && typeof msg.rule === 'string') {
     void addToList(RULES_OFF_KEY, msg.rule).then(() => {
       rulesOff = readList(RULES_OFF_KEY);
@@ -238,6 +226,8 @@ chrome.action.onClicked.addListener(() => {
 
 chrome.runtime.onInstalled.addListener(() => {
   createMenus();
+  // Versiones anteriores guardaban «Ignorar acá» para siempre: se limpia.
+  void chrome.storage.local.remove(IGNORED_KEY);
   void ensureOffscreen();
 });
 chrome.runtime.onStartup.addListener(() => {

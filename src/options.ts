@@ -2,7 +2,7 @@
 import { emptyLearned, parseLearned, SENTENCE_START, type Learned } from './learned';
 import {
   cleanWords, describeFix, describePair, exportData, LEARNED_KEY, listWords, mergeImport, parseImport,
-  IGNORED_KEY, LANG_KEY, removeAccepted, removeFix, removeWord, RULES_OFF_KEY, WORDS_KEY,
+  LANG_KEY, removeAccepted, removeFix, removeWord, RULES_OFF_KEY, WORDS_KEY,
 } from './prefs';
 import { ruleMessage } from './reglas';
 import { cleanLang, LANGS, type Lang } from './idioma';
@@ -24,15 +24,13 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
   const readLearned = async () => parseLearned((await area.get(LEARNED_KEY))[LEARNED_KEY]);
   let words = await readWords();
   let learned = await readLearned();
-  // Reglas de gramática apagadas y casos ignorados desde la tarjeta.
+  // Reglas de gramática apagadas desde la tarjeta.
   const readList = async (key: string) => cleanWords((await area.get(key))[key]);
   let rulesOff = await readList(RULES_OFF_KEY);
-  let ignored = await readList(IGNORED_KEY);
   const saveList = async (key: string, value: string) => {
     const next = (await readList(key)).filter((v) => v !== value);
     await area.set({ [key]: next });
-    if (key === RULES_OFF_KEY) rulesOff = next;
-    else ignored = next;
+    rulesOff = next;
     render();
   };
 
@@ -216,7 +214,6 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
   void showAi().catch(() => undefined);
 
   const rulesOffList = h('ul');
-  const ignoredList = h('ul');
 
 
   // Lista con buscador, de a 10 por página, selección para borrar varias y edición en el lugar.
@@ -483,7 +480,6 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
       h('section', { id: 'reglas' },
         h('h2', { textContent: 'Reglas de gramática y estilo' }),
         section('reglas-apagadas', h('h3', { textContent: 'Reglas desactivadas' }), h('p', { className: 'ayuda', textContent: 'Borrala de la lista para que vuelva a revisar.' }), rulesOffList),
-        section('ignorados', h('h3', { textContent: 'Casos ignorados' }), h('p', { className: 'ayuda', textContent: 'Lo que marcaste con «Ignorar acá».' }), ignoredList),
       ),
       section('uso', h('h2', { textContent: 'Aprendido mientras escribís' }),
         h('div', { className: 'fila' }, typoCount, clearTypos),
@@ -518,7 +514,6 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
     typoCount.textContent = `Typos frecuentes: ${Object.keys(learned.typos ?? {}).length}`;
     bigramCount.textContent = `Bigramas locales: ${Object.keys(learned.bigrams ?? {}).length}`;
     rulesOffList.replaceChildren(...[...rulesOff].sort().map((r) => item(`${r}: ${ruleMessage(r) ?? ''}`, () => void saveList(RULES_OFF_KEY, r))));
-    ignoredList.replaceChildren(...[...ignored].sort().map((k) => item(k.replace('|', ': «') + '»', () => void saveList(IGNORED_KEY, k))));
   }
   render();
 }

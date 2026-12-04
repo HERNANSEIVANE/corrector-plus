@@ -7,7 +7,7 @@ import { VALID } from './userDict';
 
 export const WORDS_KEY = 'userWords';
 export const LEARNED_KEY = 'learned';
-// Reglas de gramática apagadas y casos ignorados («REGLA|texto»).
+// Reglas de gramática apagadas. IGNORED_KEY: clave vieja de «Ignorar acá» (ya no se usa; se borra al actualizar).
 export const RULES_OFF_KEY = 'reglasApagadas';
 export const IGNORED_KEY = 'reglasIgnoradas';
 export const LANG_KEY = 'idioma';

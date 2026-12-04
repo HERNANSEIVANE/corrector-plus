@@ -23,7 +23,6 @@ export type Ports = {
   // Delta de bigramas locales (solo pares nuevos respecto al último texto de este campo).
   observe?(additions: Record<string, number>): Promise<void>;
   // Reglas de gramática y estilo: ignorar un caso o apagar la regla.
-  ignore?(rule: string, word: string): Promise<void>;
   disableRule?(rule: string): Promise<void>;
   // Sinónimos agrupados por sentido y reescritura con la IA del navegador.
   synonyms?(word: string): Promise<string[][]>;
@@ -74,6 +73,22 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
   let host: Element | null = null;
   let ranges: Range[] = [];
   let lastText = '';
+  // «Ignorar acá»: solo esa aparición, en ese campo, mientras esté el texto. No se guarda en ningún lado.
+  // Se corre con las ediciones (como los subrayados); si se edita esa palabra, vuelve a revisarse.
+  const skipped = new WeakMap<Element, { text: string; list: Range[] }>();
+  const skippedFor = (el: Element, text: string): Range[] => {
+    const s = skipped.get(el);
+    if (!s) return [];
+    if (s.text !== text) {
+      s.list = shiftRanges(s.text, text, s.list);
+      s.text = text;
+    }
+    return s.list;
+  };
+  const notSkipped = (el: Element, text: string, found: Range[]) => {
+    const list = skippedFor(el, text);
+    return list.length ? found.filter((r) => !list.some((s) => s.start === r.start && s.word === r.word && ruleOf(s) === ruleOf(r))) : found;
+  };
   let observer: MutationObserver | null = null;
   let seq = 0;
   let scheduler: ReturnType<typeof createScheduler>;
@@ -125,7 +140,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
       return;
     }
     try {
-      const found = await ports.check(text);
+      const found = notSkipped(el, text, await ports.check(text));
       if (my !== seq || host !== el) return;
       ranges = found;
       lastText = text;
@@ -268,8 +283,12 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
           },
           onIgnore: rule
             ? () => {
+                if (host !== el) return;
+                const s = skipped.get(el) ?? { text: lastText, list: [] };
+                skippedFor(el, lastText);
+                s.list.push(err);
+                skipped.set(el, s);
                 drop((r) => r !== err);
-                void ports.ignore?.(rule, err.word);
               }
             : undefined,
           onDisableRule: rule && canDisable(rule)
