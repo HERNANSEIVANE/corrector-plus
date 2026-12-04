@@ -152,6 +152,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     })().catch((err: unknown) => sendResponse({ ok: false, error: 'fallo', detail: String(err) }));
     return true;
   }
+  if (msg.type === 'openTemplates') {
+    void chrome.tabs.create({ url: chrome.runtime.getURL('plantillas.html') }).then(() => sendResponse({ ok: true }));
+    return true;
+  }
   if (msg.type === 'openTools' && typeof msg.text === 'string') {
     void openTools(msg.text, msg.mode === 'parafrasear' ? 'parafrasear' : 'traducir').then(() => sendResponse({ ok: true }));
     return true;

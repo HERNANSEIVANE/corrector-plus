@@ -1,6 +1,6 @@
 # Política de privacidad de Corrector Plus
 
-Última actualización: 3 de diciembre de 2026 (versión 1.1)
+Última actualización: 4 de diciembre de 2026 (versión 1.2)
 
 Corrector Plus es una extensión para navegador que corrige la ortografía, la gramática y el estilo de lo que escribís en las páginas web.
 
@@ -22,6 +22,12 @@ Si pegás un link, la extensión te pide permiso para ese sitio y baja la págin
 Los archivos que abrís (PDF, Word, TXT y otros) se leen dentro del navegador y no se suben a ningún lado. «Exportar a PDF» arma el PDF en tu computadora y lo guarda en tu carpeta de Descargas.
 
 El menú del clic derecho («Traducir / Parafrasear con Corrector Plus») solo pasa el texto seleccionado, o la dirección del link o de la página, a esa misma pantalla de la extensión.
+
+## Plantillas
+
+Las plantillas de mensajes, sus carpetas, tus datos («mi nombre») y cuántas veces usaste cada plantilla se guardan en el almacenamiento local de la extensión, en tu computadora. No salen de ahí, salvo que uses «Exportar».
+
+Cuando abrís el panel de plantillas en un campo, la extensión lee de esa misma página el nombre, el cargo y la empresa de la persona a la que le estás escribiendo (por ejemplo, del perfil de LinkedIn, del destinatario en Gmail o del nombre del chat en WhatsApp), solo para completar la plantilla. Esos datos no se guardan ni se envían a ningún lado.
 
 ## Lo que la extensión no hace
 

@@ -1,4 +1,5 @@
 import { startCorrector, type Ports } from './controller';
+import { startTemplates } from './plantillas-ui';
 import type { Response } from './engine';
 import type { RewriteResult } from './ia';
 import { TRANSLATE_ERRORS, type TranslateError, type TranslateResult } from './textos';
@@ -75,3 +76,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 });
 
 startCorrector(document, ports, undefined, true);
+startTemplates(document, {
+  storage: chrome.storage.local,
+  openManager: () => void ask({ type: 'openTemplates' }),
+});

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Corrector Plus",
-  "version": "1.1.0",
-  "description": "Ortografía, gramática y estilo en español rioplatense, inglés y portugués. Todo en tu compu: no envía lo que escribís.",
+  "version": "1.2.0",
+  "description": "Ortografía, gramática y estilo en español, inglés y portugués, y plantillas de mensajes. Todo en tu compu: no envía lo que escribís.",
   "permissions": [
     "storage",
     "offscreen",

@@ -458,6 +458,7 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
     h('main', {},
       h('h1', { textContent: 'Corrector Plus' }),
       h('p', { className: 'fila' }, h('a', { className: 'boton', id: 'abrir-herramientas', href: 'herramientas.html', target: '_blank', textContent: '🌐 Traducir y parafrasear textos largos o links' })),
+      h('p', { className: 'fila' }, h('a', { className: 'boton', id: 'abrir-plantillas', href: 'plantillas.html', target: '_blank', textContent: '📋 Plantillas de mensajes (LinkedIn, Gmail, WhatsApp)' })),
       status,
       section('palabras', wordTitle, addForm, filter, bulk, wordList, pager),
       section('idioma-sec', h('h2', { textContent: 'Idioma' }),
