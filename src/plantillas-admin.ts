@@ -1,7 +1,8 @@
 // Página «Plantillas»: carpetas, buscador, editor con variables, mis datos, importar y exportar.
+import { FERIADOS_KEY, holidayName, isoDate, parseOverrides, toggleHoliday, type Overrides } from './feriados';
 import {
-  BUTTON_KEY, exportTemplates, mergeTemplates, moveTemplates, newId, parseButtonMode, parseProfile, parseStore, parseTemplatesImport,
-  parseUsage, PROFILE_KEY, removeFolder, removeTemplates, renameFolder, render, search, sortTemplates, TEMPLATES_KEY, upsert, USAGE_KEY, VARIABLES,
+  addDays, BUTTON_KEY, formatDate, exportTemplates, mergeTemplates, moveTemplates, newId, parseButtonSites, parseProfile, parseStore, parseTemplatesImport,
+  parseUsage, PROFILE_KEY, removeFolder, removeTemplates, renameFolder, render, search, SITE_LABELS, sortTemplates, TEMPLATES_KEY, upsert, USAGE_KEY, VARIABLES,
   type Profile, type Sort, type Store, type Template, type Usage,
 } from './plantillas';
 
@@ -33,6 +34,8 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
   let store: Store = await readStore();
   let usage: Usage = parseUsage((await area.get(USAGE_KEY))[USAGE_KEY]);
   let me: Profile = parseProfile((await area.get(PROFILE_KEY))[PROFILE_KEY]);
+  let holidays: Overrides = parseOverrides((await area.get(FERIADOS_KEY))[FERIADOS_KEY]);
+  const calendars = new Set<() => void>();
   // Se relee antes de guardar: otra pestaña pudo haber cambiado algo.
   const save = async (change: (s: Store) => Store) => {
     store = change(await readStore());
@@ -101,6 +104,90 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
 
   const grid = h('div', { className: 'grilla' });
 
+  // ---- Ventanita encima del editor (respaldo, fecha, día hábil) ----
+  const miniBack = h('div', { className: 'fondo-mini', hidden: true });
+  const closeMini = () => {
+    miniBack.hidden = true;
+    miniBack.replaceChildren();
+  };
+  const mini = (title: string, content: Node[], okText: string, onOk: () => boolean | void, first?: HTMLInputElement) => {
+    const box = h('div', { className: 'mini' });
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', title);
+    const ok = () => {
+      if (onOk() !== false) closeMini();
+    };
+    box.append(h('h3', { textContent: title }), ...content, h('div', { className: 'fila' }, btn(okText, 'principal insertar', ok), btn('Cancelar', 'cancelar-mini', closeMini)));
+    box.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') closeMini();
+      if (e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.type !== 'checkbox') {
+        e.preventDefault();
+        ok();
+      }
+    });
+    miniBack.replaceChildren(box);
+    miniBack.hidden = false;
+    first?.focus();
+    first?.select();
+  };
+
+  // Calendario de un mes con los feriados; tocando un día lo marcás o desmarcás como feriado.
+  const DOW = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+  const calendar = (target: () => Date | null) => {
+    const today = now();
+    let month = new Date(today.getFullYear(), today.getMonth(), 1);
+    const wrap = h('div', { className: 'calendario' });
+    const draw = () => {
+      const t = target();
+      const label = month.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+      const title = h('b', { textContent: label[0]!.toUpperCase() + label.slice(1) });
+      const prev = btn('‹', 'mes-anterior', () => {
+        month = new Date(month.getFullYear(), month.getMonth() - 1, 1);
+        draw();
+      });
+      const next = btn('›', 'mes-siguiente', () => {
+        month = new Date(month.getFullYear(), month.getMonth() + 1, 1);
+        draw();
+      });
+      prev.setAttribute('aria-label', 'Mes anterior');
+      next.setAttribute('aria-label', 'Mes siguiente');
+      const grid = h('div', { className: 'dias' }, ...DOW.map((d) => h('span', { className: 'dow', textContent: d })));
+      const lead = (month.getDay() + 6) % 7;
+      for (let i = 0; i < lead; i++) grid.append(h('span'));
+      const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+      const list: string[] = [];
+      for (let n = 1; n <= days; n++) {
+        const d = new Date(month.getFullYear(), month.getMonth(), n);
+        const fer = holidayName(d, holidays);
+        const weekend = d.getDay() === 0 || d.getDay() === 6;
+        const cls = ['dia', weekend ? 'finde' : '', fer ? 'feriado' : '', isoDate(d) === isoDate(today) ? 'hoy' : '', t && isoDate(d) === isoDate(t) ? 'destino' : ''].filter(Boolean).join(' ');
+        const b = btn(String(n), cls);
+        b.dataset.fecha = isoDate(d);
+        b.title = fer ? `${fer} (tocá para quitarlo)` : weekend ? 'Fin de semana' : 'Tocá para marcarlo como feriado';
+        if (weekend) b.disabled = true;
+        else
+          b.addEventListener('click', () =>
+            void (async () => {
+              holidays = toggleHoliday(parseOverrides((await area.get(FERIADOS_KEY))[FERIADOS_KEY]), d);
+              await area.set({ [FERIADOS_KEY]: holidays });
+              for (const c of calendars) c();
+            })(),
+          );
+        grid.append(b);
+        if (fer) list.push(`${n}: ${fer}`);
+      }
+      wrap.replaceChildren(
+        h('div', { className: 'mes' }, prev, title, next),
+        grid,
+        h('p', { className: 'ayuda lista-feriados', textContent: list.length ? `Feriados: ${list.join(' · ')}` : 'Sin feriados este mes.' }),
+      );
+    };
+    calendars.add(draw);
+    draw();
+    return { el: wrap, redraw: draw, dispose: () => calendars.delete(draw) };
+  };
+
   // ---- Editor ----
   const overlay = h('div', { className: 'fondo-editor', hidden: true });
   const editor = h('div', { className: 'editor' });
@@ -137,7 +224,6 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
     });
     const subject = h('input', { type: 'text', value: cur.subject, className: 'asunto', placeholder: 'Solo para emails (Gmail)', autocomplete: 'off' });
     const body = h('textarea', { value: cur.body, className: 'cuerpo', rows: 9, placeholder: 'Hola {{nombre}}, ¿cómo estás?' });
-    const backup = h('input', { type: 'text', className: 'respaldo', placeholder: 'ej.: amigo', autocomplete: 'off' });
     const preview = h('div', { className: 'vista-previa' });
     const count = h('p', { className: 'ayuda cuenta' });
 
@@ -151,33 +237,83 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
     const varBar = h('div', { className: 'variables' });
     for (const v of VARIABLES) {
       const b = btn(v.label, 'var', () => {
-        const contactVar = ['nombre', 'apellido', 'nombre completo', 'cargo', 'empresa', 'mi nombre', 'mi apellido', 'mi nombre completo'].includes(v.token);
-        const alt = contactVar ? backup.value.trim() : '';
-        insert(`{{${v.token}${alt ? `|${alt}` : ''}}}`);
+        if (v.token === 'saludo') return insert('{{saludo}}');
+        // Palabra de respaldo, como en Very Fast: qué poner si no se encuentra el dato.
+        const backup = h('input', { type: 'text', className: 'respaldo', placeholder: '(nada)', autocomplete: 'off' });
+        mini(
+          `Insertar «${v.label}»`,
+          [
+            h('label', { className: 'campo' }, `Si no se encuentra ${v.token.startsWith('mi ') ? 'el dato' : `el dato del contacto (${v.label.toLowerCase()})`}, poner:`, backup),
+            h('p', { className: 'ayuda', textContent: 'Ej.: «amigo» o «estimado». Si lo dejás vacío no se pone nada y se acomoda el espacio: «¿Cómo estás {{nombre}}?» queda «¿Cómo estás?».' }),
+          ],
+          'Insertar',
+          () => {
+            const alt = backup.value.replace(/[{}|]/g, '').trim();
+            insert(`{{${v.token}${alt ? `|${alt}` : ''}}}`);
+          },
+          backup,
+        );
       });
       b.title = v.help;
       varBar.append(b);
     }
     varBar.append(
       btn('Fecha…', 'var', () => {
-        const raw = deps.prompt('¿Cuántos días hábiles desde hoy? (0 = hoy; para días corridos escribí por ejemplo «3 días»)', '1');
-        if (raw === null) return;
-        const m = /^\s*(\d{1,3})\s*(d[ií]as?)?\s*$/i.exec(raw);
-        if (!m) return say('Escribí un número, por ejemplo 2 o «3 días».', true);
-        const n = Number(m[1]);
-        insert(n === 0 ? '{{fecha}}' : `{{fecha +${n} ${m[2] ? 'días' : 'hábiles'}}}`);
+        const days = h('input', { type: 'number', className: 'dias-n', min: '0', max: '365', value: '1', inputMode: 'numeric' });
+        let business = true;
+        const kinds = h('div', { className: 'tipos' });
+        const result = h('p', { className: 'resultado' });
+        const count = () => Math.max(0, Math.min(365, Math.floor(Number(days.value) || 0)));
+        const target = () => addDays(now(), count(), business, holidays);
+        const cal = calendar(target);
+        const refresh = () => {
+          kinds.replaceChildren(
+            ...([[true, 'Días hábiles', 'sin fines de semana ni feriados'], [false, 'Días corridos', 'cuenta todos los días']] as const).map(([v, label, sub]) => {
+              const b = btn('', `tipo ${v ? 'tipo-habiles' : 'tipo-corridos'}${business === v ? ' activo' : ''}`, () => {
+                business = v;
+                refresh();
+              });
+              b.setAttribute('aria-pressed', String(business === v));
+              b.append(h('b', { textContent: label }), h('small', { textContent: sub }));
+              return b;
+            }),
+          );
+          result.textContent = `Si la usás hoy, pone: «${formatDate(target())}»`;
+          cal.redraw();
+        };
+        days.addEventListener('input', refresh);
+        refresh();
+        mini(
+          'Insertar fecha',
+          [h('label', { className: 'campo' }, 'Cuántos días desde el día en que la uses (0 = ese mismo día)', days), kinds, result, cal.el, h('p', { className: 'ayuda', textContent: 'En rojo, los feriados nacionales. Tocá un día para marcarlo o desmarcarlo como feriado (por ejemplo, un día no laborable de tu empresa).' })],
+          'Insertar',
+          () => {
+            const n = count();
+            cal.dispose();
+            insert(n === 0 ? '{{fecha}}' : `{{fecha +${n} ${business ? 'hábiles' : 'días'}}}`);
+          },
+          days,
+        );
       }),
       btn('Si es día hábil…', 'var', () => {
-        const yes = deps.prompt('Texto si hoy es día hábil (lunes a viernes):', '');
-        if (yes === null) return;
-        const no = deps.prompt('Texto si es fin de semana:', '');
-        if (no === null) return;
-        insert(`{{si hábil|${yes}|${no}}}`);
+        const yes = h('input', { type: 'text', className: 'si-texto', autocomplete: 'off', placeholder: 'ej.: hoy' });
+        const no = h('input', { type: 'text', className: 'no-texto', autocomplete: 'off', placeholder: 'ej.: el lunes' });
+        mini(
+          'Texto según el día',
+          [
+            h('label', { className: 'campo' }, 'Si el día en que la usás es hábil, poner:', yes),
+            h('label', { className: 'campo' }, 'Si es fin de semana o feriado, poner:', no),
+            h('p', { className: 'ayuda', textContent: 'Día hábil = de lunes a viernes, sin feriados.' }),
+          ],
+          'Insertar',
+          () => insert(`{{si hábil|${yes.value.replace(/[{}|]/g, '')}|${no.value.replace(/[{}|]/g, '')}}}`),
+          yes,
+        );
       }),
     );
 
     function update() {
-      const ctx = { contact: SAMPLE, me: me.nombre ? me : { nombre: 'Tu nombre', apellido: 'Tu apellido' }, now: now() };
+      const ctx = { contact: SAMPLE, me: me.nombre ? me : { nombre: 'Tu nombre', apellido: 'Tu apellido' }, now: now(), holidays };
       const text = render(body.value, ctx);
       preview.textContent = text || 'Acá vas a ver cómo queda, con un contacto de ejemplo (Juan Pérez, Gerente General de ACME S.A.).';
       preview.classList.toggle('vacia', !text);
@@ -222,7 +358,7 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
       h('label', { className: 'campo' }, 'Nombre', name),
       h('div', { className: 'dos' }, h('label', { className: 'campo' }, 'Carpeta', fsel), h('label', { className: 'campo' }, 'Asunto (opcional)', subject)),
       h('label', { className: 'campo' }, 'Mensaje', body),
-      h('div', { className: 'campo' }, h('span', { textContent: 'Insertar variable' }), varBar, h('label', { className: 'respaldo-l' }, 'Si no se encuentra el dato, poner: ', backup)),
+      h('div', { className: 'campo' }, h('span', { textContent: 'Insertar variable' }), varBar),
       h('div', { className: 'campo' }, h('span', { textContent: 'Así queda' }), preview, count),
       actions,
     );
@@ -245,9 +381,17 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
     })();
   myName.addEventListener('change', saveMe);
   myLast.addEventListener('change', saveMe);
-  const mode = h('select', { className: 'modo-boton' }, h('option', { value: 'todos', textContent: 'En todos los sitios' }), h('option', { value: 'principales', textContent: 'Solo en LinkedIn, Gmail y WhatsApp' }), h('option', { value: 'nunca', textContent: 'Nunca (no mostrar el botón)' }));
-  mode.value = parseButtonMode((await area.get(BUTTON_KEY))[BUTTON_KEY]);
-  mode.addEventListener('change', () => void area.set({ [BUTTON_KEY]: mode.value }).then(() => say('Listo.')));
+  let sites = parseButtonSites((await area.get(BUTTON_KEY))[BUTTON_KEY]);
+  const siteBoxes = h('div', { className: 'fila sitios' });
+  for (const [key, label] of SITE_LABELS) {
+    const box = h('input', { type: 'checkbox', className: `sitio-${key}`, checked: sites[key] });
+    box.addEventListener('change', () => {
+      sites = { ...sites, [key]: box.checked };
+      void area.set({ [BUTTON_KEY]: sites }).then(() => say(`Botón ${box.checked ? 'activado' : 'desactivado'} en ${label}.`));
+    });
+    siteBoxes.append(h('label', { className: 'sitio' }, box, ` ${label}`));
+  }
+  const holidaysCal = calendar(() => null);
 
   // ---- Importar / exportar ----
   const fileIn = h('input', { type: 'file', accept: '.json,application/json', className: 'archivo' });
@@ -381,8 +525,8 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
     { className: 'ayuda-variables' },
     ...VARIABLES.map((v) => h('li', {}, h('code', { textContent: `{{${v.token}}}` }), ` ${v.help}`)),
     h('li', {}, h('code', { textContent: '{{nombre|amigo}}' }), ' Lo que va después de la barra se usa si no se encuentra el dato. Sin respaldo, la variable desaparece y se acomoda el espacio («¿Cómo estás {{nombre}}?» → «¿Cómo estás?»).'),
-    h('li', {}, h('code', { textContent: '{{fecha +2 hábiles}}' }), ' Fecha a 2 días hábiles («lunes 7 de diciembre»). También ', h('code', { textContent: '{{fecha +3 días}}' }), ' y ', h('code', { textContent: '{{fecha}}' }), ' (hoy).'),
-    h('li', {}, h('code', { textContent: '{{si hábil|texto|otro texto}}' }), ' Un texto si hoy es de lunes a viernes y otro si es fin de semana.'),
+    h('li', {}, h('code', { textContent: '{{fecha +2 hábiles}}' }), ' Fecha a 2 días hábiles, sin fines de semana ni feriados («miércoles 9 de diciembre»). ', h('code', { textContent: '{{fecha +3 días}}' }), ' cuenta días corridos y ', h('code', { textContent: '{{fecha}}' }), ' es hoy. Con o sin tilde da igual.'),
+    h('li', {}, h('code', { textContent: '{{si hábil|texto|otro texto}}' }), ' Un texto si hoy es día hábil y otro si es fin de semana o feriado.'),
   );
 
   doc.body.replaceChildren(
@@ -408,7 +552,11 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
           h('p', { className: 'ayuda', textContent: 'Para las variables «mi nombre» y «mi apellido».' }),
           h('div', { className: 'fila' }, h('label', {}, 'Nombre ', myName), h('label', {}, 'Apellido ', myLast)),
           h('h2', { textContent: 'Botón de plantillas' }),
-          h('div', { className: 'fila' }, h('label', {}, 'Mostrarlo: ', mode)),
+          h('p', { className: 'ayuda', textContent: 'Dónde aparece el botón azul en los campos de texto.' }),
+          siteBoxes,
+          h('h2', { textContent: 'Feriados' }),
+          h('p', { className: 'ayuda', textContent: 'Se usan para contar días hábiles en las fechas. Vienen los feriados nacionales de Argentina; tocá un día para marcarlo o desmarcarlo.' }),
+          holidaysCal.el,
           h('h2', { textContent: 'Copia de seguridad' }),
           h('p', { className: 'ayuda', textContent: 'Las plantillas se guardan solo en esta computadora. Exportalas para tener una copia o pasarlas a otra compu.' }),
           h('div', { className: 'fila' }, exportBtn, importLabel),
@@ -416,6 +564,7 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
       ),
     ),
     overlay,
+    miniBack,
   );
   draw();
 

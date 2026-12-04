@@ -1,4 +1,5 @@
 // Plantillas de mensajes: modelo, variables y armado del texto final. Sin DOM.
+import { emptyOverrides, isBusinessDay, type Overrides } from './feriados';
 
 export const TEMPLATES_KEY = 'plantillas';
 export const USAGE_KEY = 'plantillasUso';
@@ -10,8 +11,9 @@ export type Template = { id: string; name: string; folder: string; subject: stri
 export type Store = { folders: string[]; items: Template[] };
 export type Usage = Record<string, { n: number; last: number }>;
 export type Profile = { nombre: string; apellido: string };
-// Dónde aparece el botón de plantillas en los campos.
-export type ButtonMode = 'todos' | 'principales' | 'nunca';
+// En qué sitios aparece el botón de plantillas.
+export type ButtonSites = { linkedin: boolean; gmail: boolean; whatsapp: boolean; otros: boolean };
+export const SITE_LABELS: Array<[keyof ButtonSites, string]> = [['linkedin', 'LinkedIn'], ['gmail', 'Gmail'], ['whatsapp', 'WhatsApp'], ['otros', 'Otros sitios']];
 export type Contact = { nombre: string; apellido: string; cargo: string; empresa: string };
 
 export const emptyStore = (): Store => ({ folders: [], items: [] });
@@ -55,7 +57,14 @@ export function parseUsage(raw: unknown): Usage {
 }
 
 export const parseProfile = (raw: unknown): Profile => (isObj(raw) ? { nombre: str(raw.nombre, 100).trim(), apellido: str(raw.apellido, 100).trim() } : { nombre: '', apellido: '' });
-export const parseButtonMode = (raw: unknown): ButtonMode => (raw === 'principales' || raw === 'nunca' ? raw : 'todos');
+export function parseButtonSites(raw: unknown): ButtonSites {
+  // Formato viejo: 'todos' | 'principales' | 'nunca'.
+  if (raw === 'nunca') return { linkedin: false, gmail: false, whatsapp: false, otros: false };
+  if (raw === 'principales') return { linkedin: true, gmail: true, whatsapp: true, otros: false };
+  const o = isObj(raw) ? raw : {};
+  const on = (k: string) => o[k] !== false;
+  return { linkedin: on('linkedin'), gmail: on('gmail'), whatsapp: on('whatsapp'), otros: on('otros') };
+}
 
 export function upsert(store: Store, t: Template): Store {
   const items = store.items.some((x) => x.id === t.id) ? store.items.map((x) => (x.id === t.id ? t : x)) : [...store.items, t];
@@ -152,7 +161,7 @@ export const VARIABLES: VarInfo[] = [
 const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
-export function addDays(from: Date, n: number, workdays: boolean): Date {
+export function addDays(from: Date, n: number, workdays: boolean, holidays: Overrides = emptyOverrides()): Date {
   const d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
   if (!workdays) {
     d.setDate(d.getDate() + n);
@@ -161,21 +170,20 @@ export function addDays(from: Date, n: number, workdays: boolean): Date {
   let left = n;
   while (left > 0) {
     d.setDate(d.getDate() + 1);
-    if (d.getDay() !== 0 && d.getDay() !== 6) left--;
+    if (isBusinessDay(d, holidays)) left--;
   }
   return d;
 }
 
 export const formatDate = (d: Date) => `${DAYS[d.getDay()]} ${d.getDate()} de ${MONTHS[d.getMonth()]}`;
 
-export const isWorkday = (d: Date) => d.getDay() !== 0 && d.getDay() !== 6;
 
 export function greeting(d: Date): string {
   const h = d.getHours();
   return h >= 5 && h < 13 ? 'Buen día' : h >= 13 && h < 20 ? 'Buenas tardes' : 'Buenas noches';
 }
 
-export type RenderCtx = { contact: Contact; me: Profile; now: Date };
+export type RenderCtx = { contact: Contact; me: Profile; now: Date; holidays?: Overrides };
 
 const TOKEN = /\{\{\s*([^{}]*?)\s*\}\}/g;
 
@@ -186,12 +194,13 @@ function valueOf(inner: string, ctx: RenderCtx): string | null {
   const backup = alts.join('|').trim();
   const c = ctx.contact;
   const pick = (v: string) => v.trim() || backup;
-  const date = /^fecha(?:\s*\+\s*(\d{1,3})\s*(dia|dias|habil|habiles)?)?$/.exec(key);
+  // Con o sin tilde: «+2 hábiles», «+2 habiles», «+2 días hábiles», «+3 días», «+3 corridos».
+  const date = /^fecha(?:\s*\+?\s*(\d{1,3})\s*(?:dias?\s*)?(habil(?:es)?|corridos?)?)?$/.exec(key);
   if (date) {
     if (!date[1]) return formatDate(ctx.now);
-    return formatDate(addDays(ctx.now, Number(date[1]), (date[2] ?? 'dias').startsWith('habil')));
+    return formatDate(addDays(ctx.now, Number(date[1]), (date[2] ?? 'corridos').startsWith('habil'), ctx.holidays));
   }
-  if (key === 'si habil') return isWorkday(ctx.now) ? (alts[0] ?? '') : (alts[1] ?? '');
+  if (key === 'si habil') return isBusinessDay(ctx.now, ctx.holidays) ? (alts[0] ?? '') : (alts[1] ?? '');
   switch (key) {
     case 'nombre':
       return pick(c.nombre);

@@ -1,8 +1,9 @@
 // Botón de plantillas en el campo donde escribís: elegís una, se completa con los datos del contacto y se pega.
 import { detectContact, siteOf, subjectField } from './contacto';
 import { editableHost } from './field';
+import { FERIADOS_KEY, parseOverrides } from './feriados';
 import {
-  BUTTON_KEY, countUse, parseButtonMode, parseProfile, parseStore, parseUsage, PROFILE_KEY, render, search, sortTemplates, TEMPLATES_KEY, USAGE_KEY,
+  BUTTON_KEY, countUse, parseButtonSites, parseProfile, parseStore, parseUsage, PROFILE_KEY, render, search, sortTemplates, TEMPLATES_KEY, USAGE_KEY,
   type Contact, type Store, type Template,
 } from './plantillas';
 
@@ -141,9 +142,9 @@ export function startTemplates(doc: Document, deps: TemplateDeps) {
   };
 
   const allowedHere = async () => {
-    const mode = parseButtonMode((await deps.storage.get(BUTTON_KEY))[BUTTON_KEY]);
-    if (mode === 'nunca') return false;
-    return mode === 'todos' || siteOf(doc.location.hostname) !== 'otro';
+    const sites = parseButtonSites((await deps.storage.get(BUTTON_KEY))[BUTTON_KEY]);
+    const site = siteOf(doc.location.hostname);
+    return site === 'otro' ? sites.otros : sites[site];
   };
 
   const show = async (el: Element) => {
@@ -213,6 +214,7 @@ export function startTemplates(doc: Document, deps: TemplateDeps) {
     const store: Store = parseStore(got[TEMPLATES_KEY]);
     const usage = parseUsage((await deps.storage.get(USAGE_KEY))[USAGE_KEY]);
     const me = parseProfile((await deps.storage.get(PROFILE_KEY))[PROFILE_KEY]);
+    const holidays = parseOverrides((await deps.storage.get(FERIADOS_KEY))[FERIADOS_KEY]);
     const contact: Contact = detectContact(target);
     if (field !== target) return;
 
@@ -268,12 +270,12 @@ export function startTemplates(doc: Document, deps: TemplateDeps) {
     let current = 0;
 
     const use = async (t: Template) => {
-      const text = render(t.body, { contact, me, now: now() });
+      const text = render(t.body, { contact, me, now: now(), holidays });
       closePanel();
       insertText(target, saved, text);
       const subj = t.subject.trim() ? subjectField(target) : null;
       if (subj && !subj.value.trim()) {
-        subj.value = render(t.subject, { contact, me, now: now() });
+        subj.value = render(t.subject, { contact, me, now: now(), holidays });
         subj.dispatchEvent(new Event('input', { bubbles: true }));
       }
       const u = parseUsage((await deps.storage.get(USAGE_KEY))[USAGE_KEY]);
@@ -312,7 +314,7 @@ export function startTemplates(doc: Document, deps: TemplateDeps) {
       }
       if (!shown.length) list.append(h('div', { className: 'vacio', textContent: 'Ninguna plantilla coincide.' }));
       shown.forEach((t, i) => {
-        const text = render(t.body, { contact, me, now: now() });
+        const text = render(t.body, { contact, me, now: now(), holidays });
         const item = h('div', { className: 'item' }, h('b', { textContent: t.name || '(sin nombre)' }), h('div', { className: 'vista', textContent: text }));
         item.append(h('div', { className: 'meta', textContent: `${t.folder ? `${t.folder} · ` : ''}${text.length} caracteres` }));
         item.setAttribute('role', 'option');

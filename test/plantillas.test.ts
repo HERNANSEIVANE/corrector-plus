@@ -24,16 +24,22 @@ describe('variables', () => {
     expect(render('Hola {{nombre}}', ctx())).toBe('Hola');
   });
 
-  it('fechas en días hábiles o corridos, saludo y día hábil', () => {
+  it('fechas en días hábiles (sin feriados) o corridos, con o sin tilde; saludo y día hábil', () => {
     const viernes = new Date(2026, 11, 4, 21, 0);
     expect(render('{{fecha}}', ctx())).toBe('lunes 7 de diciembre');
-    expect(render('{{fecha +1 hábil}} / {{fecha +3 días}}', { ...ctx(), now: viernes })).toBe('lunes 7 de diciembre / lunes 7 de diciembre');
-    expect(render('{{fecha +5 hábiles}}', ctx())).toBe('lunes 14 de diciembre');
+    // El 7/12/2026 es puente y el 8 feriado.
+    expect(render('{{fecha +1 hábil}} / {{fecha +3 días}}', { ...ctx(), now: viernes })).toBe('miércoles 9 de diciembre / lunes 7 de diciembre');
+    expect(render('{{fecha +1 habil}}|{{fecha +1 dias habiles}}|{{Fecha +1 HÁBILES}}|{{fecha +3 corridos}}|{{fecha +3 dias}}', { ...ctx(), now: viernes })).toBe(
+      'miércoles 9 de diciembre|miércoles 9 de diciembre|miércoles 9 de diciembre|lunes 7 de diciembre|lunes 7 de diciembre',
+    );
+    expect(render('{{fecha +5 hábiles}}', ctx())).toBe('martes 15 de diciembre');
+    expect(render('{{fecha +1 hábil}}', { ...ctx(), now: viernes, holidays: { add: ['2026-12-09'], remove: ['2026-12-07'] } })).toBe('lunes 7 de diciembre');
     expect(render('{{saludo}}', ctx())).toBe('Buen día');
     expect(render('{{saludo}}', { ...ctx(), now: viernes })).toBe('Buenas noches');
-    expect(render('{{si hábil|hoy|el lunes}}', ctx())).toBe('hoy');
+    expect(render('{{si hábil|hoy|el lunes}}', { ...ctx(), now: new Date(2026, 11, 9) })).toBe('hoy');
+    expect(render('{{si hábil|hoy|otro día}}', ctx())).toBe('otro día');
     expect(render('{{si hábil|hoy|el lunes}}', { ...ctx(), now: new Date(2026, 11, 5) })).toBe('el lunes');
-    expect(addDays(new Date(2026, 11, 31), 1, true).getDate()).toBe(1);
+    expect(addDays(new Date(2026, 11, 31), 1, true).getDate()).toBe(4);
   });
 
   it('deja como está lo que no es una variable', () => {
@@ -194,7 +200,7 @@ describe('panel de plantillas en el campo', () => {
   it('respeta «nunca» y «solo LinkedIn, Gmail y WhatsApp»', async () => {
     document.body.innerHTML = '<textarea id="t"></textarea>';
     const ta = document.getElementById('t')!;
-    for (const mode of ['nunca', 'principales']) {
+    for (const mode of ['nunca', 'principales', { otros: false }]) {
       const ui = startTemplates(document, { storage: memory({ plantillasBoton: mode }), openManager() {} });
       ta.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       await flush();

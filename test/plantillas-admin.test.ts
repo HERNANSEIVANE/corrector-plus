@@ -36,8 +36,10 @@ describe('página de plantillas', () => {
     type('.nombre', 'Conexión');
     $<HTMLTextAreaElement>('.cuerpo').value = '¿Cómo estás ';
     $<HTMLTextAreaElement>('.cuerpo').setSelectionRange(12, 12);
-    $<HTMLInputElement>('.respaldo').value = '';
     $$('.var').find((b) => b.textContent === 'Nombre')!.click();
+    expect($('.mini h3').textContent).toBe('Insertar «Nombre»');
+    $('.insertar').click();
+    expect($('.mini')).toBeNull();
     $<HTMLTextAreaElement>('.cuerpo').setRangeText('?', 22, 22, 'end');
     $('.cuerpo').dispatchEvent(new Event('input'));
     expect($<HTMLTextAreaElement>('.cuerpo').value).toBe('¿Cómo estás {{nombre}}?');
@@ -93,10 +95,39 @@ describe('página de plantillas', () => {
     type('.mi-apellido', 'Seivane');
     await flush();
     expect(area.data.miPerfil).toEqual({ nombre: 'Hernán', apellido: 'Seivane' });
-    const mode = $<HTMLSelectElement>('.modo-boton');
-    mode.value = 'principales';
-    mode.dispatchEvent(new Event('change'));
+    const wa = $<HTMLInputElement>('.sitio-whatsapp');
+    expect(wa.checked).toBe(true);
+    wa.checked = false;
+    wa.dispatchEvent(new Event('change'));
     await flush();
-    expect(area.data.plantillasBoton).toBe('principales');
+    expect(area.data.plantillasBoton).toEqual({ linkedin: true, gmail: true, whatsapp: false, otros: true });
+  });
+
+  it('respaldo de una variable y fecha en días hábiles con el calendario de feriados', async () => {
+    const area = memory({});
+    await startTemplatesAdmin(document, area, { confirm: () => true, prompt: () => null, download() {}, now: () => new Date(2026, 11, 4, 10) });
+    $('.nueva').click();
+    $$('.var').find((b) => b.textContent === 'Nombre')!.click();
+    type('.respaldo', 'amigo');
+    $('.insertar').click();
+    expect($<HTMLTextAreaElement>('.cuerpo').value).toBe('{{nombre|amigo}}');
+
+    // Viernes 4/12/2026: 1 día hábil salta el puente del 7 y el feriado del 8.
+    $$('.var').find((b) => b.textContent === 'Fecha…')!.click();
+    expect($('.resultado').textContent).toBe('Si la usás hoy, pone: «miércoles 9 de diciembre»');
+    expect($$('.mini .dia.feriado').map((d) => d.textContent)).toEqual(['7', '8', '25']);
+    expect($('.mini .dia.destino').textContent).toBe('9');
+    $('.tipo-corridos').click();
+    expect($('.resultado').textContent).toBe('Si la usás hoy, pone: «sábado 5 de diciembre»');
+    type('.dias-n', '3');
+    $('.tipo-habiles').click();
+    expect($('.resultado').textContent).toBe('Si la usás hoy, pone: «viernes 11 de diciembre»');
+    // Marcar el 9 como feriado propio corre la fecha.
+    $$('.mini .dia').find((d) => d.dataset.fecha === '2026-12-09')!.click();
+    await flush();
+    expect(area.data.feriadosPropios).toEqual({ add: ['2026-12-09'], remove: [] });
+    $('.insertar').click();
+    expect($<HTMLTextAreaElement>('.cuerpo').value).toBe('{{nombre|amigo}}{{fecha +3 hábiles}}');
+    expect($('.vista-previa').textContent).toBe('Juanlunes 14 de diciembre');
   });
 });
