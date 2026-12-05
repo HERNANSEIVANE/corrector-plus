@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { easter, holidayName, isBusinessDay, nationalHolidays, parseOverrides, toggleHoliday } from '../src/feriados';
+import { addCountry, easter, holidayName, isBusinessDay, nationalHolidays, parseOverrides, removeCountry, toggleHoliday } from '../src/feriados';
 import { parseButtonSites } from '../src/plantillas';
 
 describe('feriados', () => {
@@ -20,14 +20,39 @@ describe('feriados', () => {
     expect(holidayName(new Date(2026, 11, 9), o)).toBe('Marcado por vos');
     o = toggleHoliday(o, new Date(2026, 11, 9));
     o = toggleHoliday(o, new Date(2026, 11, 7));
-    expect(o).toEqual({ add: [], remove: ['2026-12-07'] });
+    expect(o).toEqual({ add: [], remove: ['2026-12-07'], paises: ['AR'], otros: {} });
     expect(isBusinessDay(new Date(2026, 11, 7), o)).toBe(true);
-    expect(parseOverrides({ add: ['x', '2026-01-02'], remove: 3 })).toEqual({ add: ['2026-01-02'], remove: [] });
+    expect(parseOverrides({ add: ['x', '2026-01-02'], remove: 3 })).toEqual({ add: ['2026-01-02'], remove: [], paises: ['AR'], otros: {} });
   });
 
   it('sitios del botón (también el formato viejo)', () => {
     expect(parseButtonSites(undefined)).toEqual({ linkedin: true, gmail: true, whatsapp: true, otros: true });
     expect(parseButtonSites('principales')).toEqual({ linkedin: true, gmail: true, whatsapp: true, otros: false });
     expect(parseButtonSites({ whatsapp: false })).toEqual({ linkedin: true, gmail: true, whatsapp: false, otros: true });
+  });
+});
+
+describe('feriados de otros países', () => {
+  const chile = { '2026-09-18': 'Fiestas Patrias', '2026-12-08': 'Inmaculada Concepción' };
+  it('suma los feriados del país elegido y dice de qué país es cada uno', () => {
+    let o = addCountry(parseOverrides(null), 'CL', chile);
+    expect(o.paises).toEqual(['AR', 'CL']);
+    expect(holidayName(new Date(2026, 8, 18), o)).toBe('Fiestas Patrias (Chile)');
+    expect(holidayName(new Date(2026, 11, 8), o)).toBe('Inmaculada Concepción (Argentina) · Inmaculada Concepción (Chile)');
+    expect(isBusinessDay(new Date(2026, 8, 18), o)).toBe(false);
+    // Sin Argentina: cuentan solo los de Chile.
+    o = removeCountry(o, 'AR');
+    expect(holidayName(new Date(2026, 11, 7), o)).toBeNull();
+    expect(holidayName(new Date(2026, 8, 18), o)).toBe('Fiestas Patrias');
+    o = removeCountry(o, 'CL');
+    expect(o).toEqual({ add: [], remove: [], paises: [], otros: {} });
+  });
+  it('desmarcar un feriado de otro país lo saca solo ese día', () => {
+    const o = toggleHoliday(addCountry(parseOverrides(null), 'CL', chile), new Date(2026, 8, 18));
+    expect(o.remove).toEqual(['2026-09-18']);
+    expect(holidayName(new Date(2026, 8, 18), o)).toBeNull();
+  });
+  it('lee lo guardado y descarta códigos raros', () => {
+    expect(parseOverrides({ paises: ['CL', 'xx', 3], otros: { CL: { '2026-09-18': 'F', mal: 'x' }, zz: {} } })).toEqual({ add: [], remove: [], paises: ['CL'], otros: { CL: { '2026-09-18': 'F' } } });
   });
 });

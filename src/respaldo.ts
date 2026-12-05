@@ -49,7 +49,12 @@ function merge(key: string, local: unknown, remote: unknown): unknown {
     case FERIADOS_KEY: {
       const a = parseOverrides(remote);
       const b = parseOverrides(local);
-      return { add: [...new Set([...a.add, ...b.add])], remove: [...new Set([...a.remove, ...b.remove])] };
+      return {
+        add: [...new Set([...a.add, ...b.add])],
+        remove: [...new Set([...a.remove, ...b.remove])],
+        paises: [...new Set([...a.paises, ...b.paises])],
+        otros: { ...a.otros, ...b.otros },
+      };
     }
     case 'contactosGuardados':
       return { ...(remote && typeof remote === 'object' ? remote : {}), ...(local && typeof local === 'object' ? local : {}) };

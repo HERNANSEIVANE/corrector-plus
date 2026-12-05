@@ -33,7 +33,7 @@ describe('variables', () => {
       'miércoles 9 de diciembre|miércoles 9 de diciembre|miércoles 9 de diciembre|lunes 7 de diciembre|lunes 7 de diciembre',
     );
     expect(render('{{fecha +5 hábiles}}', ctx())).toBe('martes 15 de diciembre');
-    expect(render('{{fecha +1 hábil}}', { ...ctx(), now: viernes, holidays: { add: ['2026-12-09'], remove: ['2026-12-07'] } })).toBe('lunes 7 de diciembre');
+    expect(render('{{fecha +1 hábil}}', { ...ctx(), now: viernes, holidays: { add: ['2026-12-09'], remove: ['2026-12-07'], paises: ['AR'], otros: {} } })).toBe('lunes 7 de diciembre');
     expect(render('{{saludo}}', ctx())).toBe('Buen día');
     expect(render('{{saludo}}', { ...ctx(), now: viernes })).toBe('Buenas noches');
     expect(render('{{si hábil|hoy|el lunes}}', { ...ctx(), now: new Date(2026, 11, 9) })).toBe('hoy');

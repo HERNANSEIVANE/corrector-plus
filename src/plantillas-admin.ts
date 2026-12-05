@@ -2,7 +2,8 @@
 import { BOOK_KEY, parseAccounts } from './contactos';
 import { cleanWords } from './prefs';
 import { CONTACT_ACCOUNTS_KEY } from './respaldo';
-import { FERIADOS_KEY, holidayName, isoDate, parseOverrides, toggleHoliday, type Overrides } from './feriados';
+import { addCountry, countryName, FERIADOS_KEY, holidayName, isoDate, parseOverrides, removeCountry, toggleHoliday, type Overrides } from './feriados';
+import { ACCOUNT_KEY } from './respaldo';
 import {
   addDays, BUTTON_KEY, formatDate, exportTemplates, mergeTemplates, moveTemplates, newId, parseButtonSites, parseProfile, parseStore, parseTemplatesImport,
   parseUsage, PROFILE_KEY, removeFolder, removeTemplates, renameFolder, render, search, SITE_LABELS, sortTemplates, TEMPLATES_KEY, upsert, USAGE_KEY, VARIABLES,
@@ -15,6 +16,8 @@ export type AdminDeps = {
   prompt(msg: string, value?: string): string | null;
   download(name: string, json: string): void;
   now?: () => Date;
+  // Para bajar los feriados de otros países (date.nager.at).
+  fetch?: (url: string) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
   // Habla con el segundo plano de la extensión (cuentas de Google).
   google?: (msg: object) => Promise<unknown>;
 };
@@ -398,6 +401,91 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
   }
   const holidaysCal = calendar(() => null);
 
+  // Países cuyos feriados cuentan. Argentina viene incluida; los otros se bajan de date.nager.at.
+  const NAGER = 'https://date.nager.at/api/v3';
+  const countriesRow = h('div', { className: 'paises' });
+  const countrySelect = h('select', { className: 'agregar-pais' });
+  const saveHolidays = async (o: Overrides) => {
+    holidays = o;
+    await area.set({ [FERIADOS_KEY]: o });
+    for (const c of calendars) c();
+    drawCountries();
+  };
+  const yearsAround = () => {
+    const y = now().getFullYear();
+    return [y - 1, y, y + 1, y + 2];
+  };
+  const download = async (code: string): Promise<Record<string, string>> => {
+    if (!deps.fetch) throw new Error('sin conexión');
+    const out: Record<string, string> = {};
+    for (const y of yearsAround()) {
+      const r = await deps.fetch(`${NAGER}/PublicHolidays/${y}/${code}`);
+      if (!r.ok) throw new Error(`no hay datos para ${countryName(code)}`);
+      for (const x of (await r.json()) as Array<{ date?: string; localName?: string; global?: boolean; types?: string[] }>) {
+        if (!x.date || x.global === false || (x.types && !x.types.includes('Public'))) continue;
+        out[x.date] = out[x.date] ? `${out[x.date]} / ${x.localName}` : (x.localName ?? 'Feriado');
+      }
+    }
+    return out;
+  };
+  const drawCountries = () => {
+    countriesRow.replaceChildren(
+      ...holidays.paises.map((c) => {
+        const x = btn('×', 'quitar-pais', () => void saveHolidays(removeCountry(holidays, c)));
+        x.setAttribute('aria-label', `Quitar ${countryName(c)}`);
+        return h('span', { className: 'pais', title: c }, countryName(c), x);
+      }),
+      countrySelect,
+    );
+  };
+  let countryList: Array<[string, string]> | null = null;
+  const fillSelect = async () => {
+    if (!countryList) {
+      try {
+        const r = await deps.fetch!(`${NAGER}/AvailableCountries`);
+        countryList = ((await r.json()) as Array<{ countryCode: string }>).map((c) => [c.countryCode, countryName(c.countryCode)] as [string, string]);
+      } catch {
+        countryList = ['AR', 'BO', 'BR', 'CL', 'CO', 'CR', 'EC', 'ES', 'GT', 'HN', 'MX', 'NI', 'PA', 'PE', 'PR', 'PY', 'SV', 'US', 'UY', 'VE'].map((c) => [c, countryName(c)]);
+      }
+      countryList.sort((a, b) => a[1].localeCompare(b[1], 'es'));
+    }
+    countrySelect.replaceChildren(
+      h('option', { value: '', textContent: '+ Agregar país…' }),
+      ...countryList.filter(([c]) => !holidays.paises.includes(c)).map(([c, n]) => h('option', { value: c, textContent: n })),
+    );
+  };
+  countrySelect.addEventListener('focus', () => void fillSelect());
+  countrySelect.addEventListener('change', () =>
+    void (async () => {
+      const code = countrySelect.value;
+      countrySelect.value = '';
+      if (!code) return;
+      say(`Bajando los feriados de ${countryName(code)}…`);
+      try {
+        const days = code === 'AR' ? {} : await download(code);
+        await saveHolidays(addCountry(parseOverrides((await area.get(FERIADOS_KEY))[FERIADOS_KEY]), code, days));
+        say(`Listo: se suman los feriados de ${countryName(code)}.`);
+      } catch (err) {
+        say(`No se pudieron bajar los feriados de ${countryName(code)}: ${(err as Error).message}.`, true);
+      }
+      void fillSelect();
+    })(),
+  );
+  drawCountries();
+  void fillSelect();
+  // Si pasó el año, se bajan los feriados que faltan de los países sumados.
+  void (async () => {
+    const need = holidays.paises.filter((c) => c !== 'AR' && !Object.keys(holidays.otros[c] ?? {}).some((d) => d.startsWith(String(now().getFullYear() + 1))));
+    for (const c of need) {
+      try {
+        const days = await download(c);
+        await saveHolidays(addCountry(parseOverrides((await area.get(FERIADOS_KEY))[FERIADOS_KEY]), c, days));
+      } catch {
+        // Sin conexión: quedan los que ya estaban.
+      }
+    }
+  })();
+
   // ---- Contactos de Google: varias cuentas, conexión directa ----
   type Reply = { ok?: boolean; error?: string; email?: string; count?: number };
   const google = (msg: object): Promise<Reply> => (deps.google ? (deps.google(msg) as Promise<Reply>) : Promise.resolve({ ok: false, error: 'Sin conexión con la extensión.' }));
@@ -405,6 +493,8 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
   const drawAccounts = async () => {
     const book = parseAccounts((await area.get(BOOK_KEY))[BOOK_KEY]);
     const emails = cleanWords((await area.get(CONTACT_ACCOUNTS_KEY))[CONTACT_ACCOUNTS_KEY]);
+    const login = ((await area.get(ACCOUNT_KEY))[ACCOUNT_KEY] as { email?: string } | null | undefined)?.email;
+    addAccount.textContent = emails.length ? '+ Sumar contactos de otra cuenta de Google' : '+ Conectar cuenta de Google';
     accountsList.replaceChildren(
       ...emails.map((email) => {
         const a = book[email];
@@ -429,7 +519,7 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
             say(`Quitada ${email}.`);
           })(),
         );
-        return h('li', {}, h('span', { className: 'texto' }, h('b', { textContent: email }), h('br'), h('small', { className: a?.error ? 'error' : '', textContent: info })), h('span', { className: 'acciones' }, refresh, remove));
+        return h('li', {}, h('span', { className: 'texto' }, h('b', { textContent: email }), email === login ? h('span', { className: 'ayuda', textContent: ' · la cuenta con la que entraste' }) : '', h('br'), h('small', { className: a?.error ? 'error' : '', textContent: info })), h('span', { className: 'acciones' }, refresh, remove));
       }),
     );
   };
@@ -605,7 +695,8 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
           h('p', { className: 'ayuda', textContent: 'Dónde aparece el botón azul en los campos de texto.' }),
           siteBoxes,
           h('h2', { textContent: 'Feriados' }),
-          h('p', { className: 'ayuda', textContent: 'Se usan para contar días hábiles en las fechas. Vienen los feriados nacionales de Argentina; tocá un día para marcarlo o desmarcarlo.' }),
+          h('p', { className: 'ayuda', textContent: 'Se usan para contar días hábiles en las fechas. Cuentan los feriados de todos los países que elijas (Argentina viene incluida). Tocá un día para marcarlo o desmarcarlo.' }),
+          countriesRow,
           holidaysCal.el,
           h('h2', { textContent: 'Contactos de Google' }),
           h(

@@ -1,9 +1,11 @@
 // Feriados nacionales de Argentina, para contar días hábiles. 2026 y 2027 según el calendario oficial
 // (incluye puentes y feriados puestos por decreto); otros años, por las reglas de la ley 27.399.
-// Cada uno puede marcar o desmarcar días a mano (FERIADOS_KEY).
+// Cada uno puede marcar o desmarcar días a mano (FERIADOS_KEY) y sumar feriados de otros países
+// (se bajan una vez desde date.nager.at y quedan guardados en «otros»).
 
 export const FERIADOS_KEY = 'feriadosPropios';
-export type Overrides = { add: string[]; remove: string[] };
+// paises: los que cuentan (AR viene adentro); otros: { CL: { '2026-09-18': 'Fiestas Patrias' } }.
+export type Overrides = { add: string[]; remove: string[]; paises: string[]; otros: Record<string, Record<string, string>> };
 
 const OFFICIAL: Record<number, Array<[string, string]>> = {
   2026: [
@@ -76,12 +78,41 @@ export function nationalHolidays(y: number): Map<string, string> {
   return m;
 }
 
-export const emptyOverrides = (): Overrides => ({ add: [], remove: [] });
+export const emptyOverrides = (): Overrides => ({ add: [], remove: [], paises: ['AR'], otros: {} });
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const CODE = /^[A-Z]{2}$/;
 export function parseOverrides(raw: unknown): Overrides {
   const o = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
   const list = (v: unknown) => [...new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && ISO.test(x)) : [])];
-  return { add: list(o.add), remove: list(o.remove) };
+  const paises = Array.isArray(o.paises) ? [...new Set(o.paises.filter((x): x is string => typeof x === 'string' && CODE.test(x)))] : ['AR'];
+  const otros: Overrides['otros'] = {};
+  if (o.otros && typeof o.otros === 'object') {
+    for (const [c, days] of Object.entries(o.otros as Record<string, unknown>)) {
+      if (!CODE.test(c) || !days || typeof days !== 'object') continue;
+      otros[c] = Object.fromEntries(Object.entries(days as Record<string, unknown>).filter(([k, v]) => ISO.test(k) && typeof v === 'string')) as Record<string, string>;
+    }
+  }
+  return { add: list(o.add), remove: list(o.remove), paises, otros };
+}
+
+// Nombre en español de un país por su código («CL» → «Chile»).
+export function countryName(code: string): string {
+  try {
+    return new Intl.DisplayNames(['es'], { type: 'region' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+// Feriados de ese día en los países elegidos, sin lo marcado a mano.
+function baseHoliday(iso: string, y: number, o: Overrides): string | null {
+  const names: string[] = [];
+  const many = o.paises.length > 1;
+  for (const c of o.paises) {
+    const n = c === 'AR' ? nationalHolidays(y).get(iso) : o.otros[c]?.[iso];
+    if (n) names.push(many ? `${n} (${countryName(c)})` : n);
+  }
+  return names.length ? names.join(' · ') : null;
 }
 
 // Nombre del feriado ese día, o null si no es feriado.
@@ -89,7 +120,18 @@ export function holidayName(d: Date, o: Overrides = emptyOverrides()): string | 
   const iso = isoDate(d);
   if (o.remove.includes(iso)) return null;
   if (o.add.includes(iso)) return 'Marcado por vos';
-  return nationalHolidays(d.getFullYear()).get(iso) ?? null;
+  return baseHoliday(iso, d.getFullYear(), o);
+}
+
+// Suma o saca un país. Al sumarlo se guardan sus feriados (days: { fecha: nombre }).
+export function addCountry(o: Overrides, code: string, days: Record<string, string> = {}): Overrides {
+  const paises = o.paises.includes(code) ? o.paises : [...o.paises, code];
+  return code === 'AR' ? { ...o, paises } : { ...o, paises, otros: { ...o.otros, [code]: { ...o.otros[code], ...days } } };
+}
+export function removeCountry(o: Overrides, code: string): Overrides {
+  const otros = { ...o.otros };
+  delete otros[code];
+  return { ...o, paises: o.paises.filter((c) => c !== code), otros };
 }
 
 export const isBusinessDay = (d: Date, o?: Overrides) => d.getDay() !== 0 && d.getDay() !== 6 && holidayName(d, o) === null;
@@ -97,10 +139,10 @@ export const isBusinessDay = (d: Date, o?: Overrides) => d.getDay() !== 0 && d.g
 // Marca o desmarca un día como feriado.
 export function toggleHoliday(o: Overrides, d: Date): Overrides {
   const iso = isoDate(d);
-  const national = nationalHolidays(d.getFullYear()).has(iso);
+  const national = baseHoliday(iso, d.getFullYear(), o) !== null;
   const on = holidayName(d, o) !== null;
   const add = o.add.filter((x) => x !== iso);
   const remove = o.remove.filter((x) => x !== iso);
-  if (on) return national ? { add, remove: [...remove, iso] } : { add, remove };
-  return national ? { add, remove } : { add: [...add, iso], remove };
+  if (on) return national ? { ...o, add, remove: [...remove, iso] } : { ...o, add, remove };
+  return national ? { ...o, add, remove } : { ...o, add: [...add, iso], remove };
 }

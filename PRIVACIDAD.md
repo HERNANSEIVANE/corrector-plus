@@ -58,6 +58,7 @@ El uso de la información recibida de las APIs de Google cumple la [Política de
 - **alarms:** para hacer la copia en Drive y actualizar los contactos cada tanto, sin que tengas que hacer nada.
 - **unlimitedStorage:** para guardar contactos de varias cuentas sin quedarse sin lugar.
 - **Acceso a googleapis.com:** solo para tu copia en Drive y tus contactos.
+- **Acceso a date.nager.at:** para bajar los feriados de otros países que elegís en Plantillas. Solo se pide el país y el año; no se manda nada tuyo.
 - **Acceso opcional a sitios:** se pide sitio por sitio, solo cuando pegás un link, para leer esa página.
 
 ## Contacto

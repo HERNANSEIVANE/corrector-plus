@@ -125,7 +125,7 @@ describe('página de plantillas', () => {
     // Marcar el 9 como feriado propio corre la fecha.
     $$('.mini .dia').find((d) => d.dataset.fecha === '2026-12-09')!.click();
     await flush();
-    expect(area.data.feriadosPropios).toEqual({ add: ['2026-12-09'], remove: [] });
+    expect(area.data.feriadosPropios).toEqual({ add: ['2026-12-09'], remove: [], paises: ['AR'], otros: {} });
     $('.insertar').click();
     expect($<HTMLTextAreaElement>('.cuerpo').value).toBe('{{nombre|amigo}}{{fecha +3 hábiles}}');
     expect($('.vista-previa').textContent).toBe('Juanlunes 14 de diciembre');

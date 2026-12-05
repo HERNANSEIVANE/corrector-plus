@@ -13,8 +13,7 @@
   ],
   "host_permissions": [
     "https://www.googleapis.com/*",
-    "https://people.googleapis.com/*"
-  ],
+    "https://people.googleapis.com/*", "https://date.nager.at/*"],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   },
