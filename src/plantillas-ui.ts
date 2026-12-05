@@ -1,6 +1,6 @@
 // Botón de plantillas en el campo donde escribís: elegís una, se completa con los datos del contacto y se pega.
 import { detect, siteOf, subjectField } from './contacto';
-import { BOOK_KEY, lookup, mergeContact, parseBook } from './contactos';
+import { BOOK_KEY, contactKey, lookup, mergeContact, parseBook, parseSaved, SAVED_KEY } from './contactos';
 import { editableHost } from './field';
 import { FERIADOS_KEY, parseOverrides } from './feriados';
 import {
@@ -32,7 +32,12 @@ const CSS = `
 input { font: 13px system-ui, sans-serif; color: #202124; background: #fff; border: 1px solid #dadce0; border-radius: 5px; padding: 4px 6px; width: 100%; outline: none; }
 input:focus { border-color: #0b57d0; }
 .buscar { padding: 6px 10px 2px; }
-.arriba, .para, .buscar, .carpetas { flex-shrink: 0; }
+.arriba, .para, .buscar, .carpetas, .guardar-fila { flex-shrink: 0; }
+.guardar-fila { display: flex; align-items: center; gap: 10px; padding: 4px 10px 6px; border-bottom: 1px solid #f1f3f4; }
+.guardar-fila[hidden] { display: none; }
+.guardar-contacto { font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 6px; border: 1px solid #0b57d0; background: #0b57d0; color: #fff; cursor: pointer; }
+.guardar-contacto:disabled { background: transparent; color: #1e7b34; border-color: transparent; cursor: default; padding-left: 0; }
+.olvidar-contacto { font-size: 12px; }
 .carpetas { display: flex; gap: 4px; padding: 4px 10px 6px; overflow-x: auto; scrollbar-width: none; }
 .chip { border: 1px solid #dadce0; background: #fff; color: #3c4043; border-radius: 12px; padding: 2px 9px; cursor: pointer; white-space: nowrap; font: 12px system-ui, sans-serif; }
 .chip.activo { background: #0b57d0; border-color: #0b57d0; color: #fff; }
@@ -218,7 +223,11 @@ export function startTemplates(doc: Document, deps: TemplateDeps) {
     const holidays = parseOverrides((await deps.storage.get(FERIADOS_KEY))[FERIADOS_KEY]);
     const found = detect(target);
     // Lo que falta se completa con los contactos de Google importados (si los hay).
-    const contact: Contact = mergeContact(found.contact, lookup(parseBook((await deps.storage.get(BOOK_KEY))[BOOK_KEY]), found.keys));
+    const detected: Contact = mergeContact(found.contact, lookup(parseBook((await deps.storage.get(BOOK_KEY))[BOOK_KEY]), found.keys));
+    // Si lo corregiste y guardaste antes, manda lo guardado.
+    const key = contactKey(found.keys);
+    const savedContact = key ? parseSaved((await deps.storage.get(SAVED_KEY))[SAVED_KEY])[key] : undefined;
+    const contact: Contact = { ...(savedContact ?? detected) };
     if (field !== target) return;
 
     const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: Array<Node | string>) => {
@@ -248,11 +257,50 @@ export function startTemplates(doc: Document, deps: TemplateDeps) {
       i.addEventListener('input', () => {
         contact[k] = i.value;
         draw();
+        refreshSave();
       });
       inputs[k] = i;
       para.append(h('label', {}, label, i));
     }
     p.append(para);
+    // Guardar lo corregido para la próxima vez que le escribas a esta persona.
+    let stored: Contact | undefined = savedContact;
+    const saveBtn = h('button', { type: 'button', className: 'guardar-contacto' });
+    const forget = h('button', { type: 'button', className: 'link olvidar-contacto', textContent: 'Volver a lo de la página' });
+    const saveRow = h('div', { className: 'guardar-fila' }, saveBtn, forget);
+    const same = (a: Contact | undefined, b: Contact) => !!a && a.nombre === b.nombre && a.apellido === b.apellido && a.cargo === b.cargo && a.empresa === b.empresa;
+    const refreshSave = () => {
+      saveRow.hidden = !key;
+      const done = same(stored, contact);
+      saveBtn.textContent = done ? '✓ Guardado para este contacto' : 'Guardar datos de este contacto';
+      saveBtn.disabled = done;
+      forget.hidden = !stored;
+    };
+    saveBtn.addEventListener('click', () =>
+      void (async () => {
+        if (!key) return;
+        const all = parseSaved((await deps.storage.get(SAVED_KEY))[SAVED_KEY]);
+        all[key] = { ...contact };
+        await deps.storage.set({ [SAVED_KEY]: all });
+        stored = { ...contact };
+        refreshSave();
+      })(),
+    );
+    forget.addEventListener('click', () =>
+      void (async () => {
+        if (!key) return;
+        const all = parseSaved((await deps.storage.get(SAVED_KEY))[SAVED_KEY]);
+        delete all[key];
+        await deps.storage.set({ [SAVED_KEY]: all });
+        stored = undefined;
+        Object.assign(contact, detected);
+        for (const k of Object.keys(inputs) as Array<keyof Contact>) inputs[k].value = contact[k];
+        draw();
+        refreshSave();
+      })(),
+    );
+    p.append(saveRow);
+    refreshSave();
 
     const q = h('input', { type: 'search', placeholder: 'Buscar plantilla…', autocomplete: 'off', spellcheck: false, className: 'q' });
     p.append(h('div', { className: 'buscar' }, q));

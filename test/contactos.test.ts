@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { lookup, mergeContact, parseAccounts, parseAgendaName, parseBook, phoneKey } from '../src/contactos';
+import { contactKey, lookup, mergeContact, parseAccounts, parseAgendaName, parseBook, parseSaved, phoneKey } from '../src/contactos';
 import { personToEntry } from '../src/google';
 import { detect } from '../src/contacto';
 
@@ -71,5 +71,18 @@ describe('WhatsApp con nombres agendados', () => {
   it('separa nombre, cargo y empresa; un número queda como clave para buscar', () => {
     expect(wa('Gaston Ferretti - Socio - Ferretti Abc - UNEPP - PYMES').contact).toEqual({ nombre: 'Gaston', apellido: 'Ferretti', cargo: 'Socio', empresa: 'Ferretti Abc' });
     expect(wa('+54 9 11 5555-1234')).toEqual({ contact: { nombre: '', apellido: '', cargo: '', empresa: '' }, keys: { phone: '+54 9 11 5555-1234' } });
+  });
+});
+
+describe('contactos corregidos y guardados', () => {
+  it('la clave es el email, si no el teléfono, si no el nombre', () => {
+    expect(contactKey({ email: 'Lu@Gmail.com', phone: '1155551234', name: 'Lu' })).toBe('email:lu@gmail.com');
+    expect(contactKey({ phone: '+54 9 11 5555-1234', name: 'x' })).toBe('tel:1155551234');
+    expect(contactKey({ name: 'Ventas  TÁCTICA' })).toBe('nombre:ventas tactica');
+    expect(contactKey({})).toBeNull();
+  });
+  it('lee lo guardado y descarta basura', () => {
+    expect(parseSaved({ 'tel:1': { nombre: 'Ariel', apellido: 'Bruno', cargo: 3 }, malo: null })).toEqual({ 'tel:1': { nombre: 'Ariel', apellido: 'Bruno', cargo: '', empresa: '' } });
+    expect(parseSaved('x')).toEqual({});
   });
 });

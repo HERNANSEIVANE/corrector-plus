@@ -13,7 +13,7 @@ export const SYNC_STATE_KEY = 'respaldoEstado';
 
 export const BACKUP_KEYS = [
   WORDS_KEY, LEARNED_KEY, RULES_OFF_KEY, LANG_KEY, LEVEL_KEY,
-  'plantillas', 'plantillasUso', 'miPerfil', 'plantillasBoton', FERIADOS_KEY, CONTACT_ACCOUNTS_KEY,
+  'plantillas', 'plantillasUso', 'miPerfil', 'plantillasBoton', FERIADOS_KEY, CONTACT_ACCOUNTS_KEY, 'contactosGuardados',
 ] as const;
 
 export type Entry = { value: unknown; modified: number };
@@ -51,6 +51,8 @@ function merge(key: string, local: unknown, remote: unknown): unknown {
       const b = parseOverrides(local);
       return { add: [...new Set([...a.add, ...b.add])], remove: [...new Set([...a.remove, ...b.remove])] };
     }
+    case 'contactosGuardados':
+      return { ...(remote && typeof remote === 'object' ? remote : {}), ...(local && typeof local === 'object' ? local : {}) };
     case 'cuentasContactos':
       return [...new Set([...cleanWords(remote), ...cleanWords(local)])];
     default:

@@ -79,6 +79,32 @@ export function lookup(book: Book | null, keys: Keys): Contact | null {
   return { ...c, cargo: c.cargo || hit.t, empresa: c.empresa || hit.e };
 }
 
+// Contactos corregidos a mano en el panel y guardados: { clave: Contact }.
+export const SAVED_KEY = 'contactosGuardados';
+export type Saved = Record<string, Contact>;
+
+// Clave de la persona: email, si no teléfono, si no nombre (sin acentos ni mayúsculas).
+export function contactKey(keys: Keys): string | null {
+  const email = keys.email?.trim().toLowerCase();
+  if (email && email.includes('@')) return `email:${email}`;
+  const phone = keys.phone ? phoneKey(keys.phone) : '';
+  if (phone) return `tel:${phone}`;
+  const name = keys.name ? fold(keys.name.trim()).replace(/\s+/g, ' ') : '';
+  return name ? `nombre:${name}` : null;
+}
+
+export function parseSaved(raw: unknown): Saved {
+  const out: Saved = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!v || typeof v !== 'object') continue;
+    const c = v as Partial<Contact>;
+    const s = (x: unknown) => (typeof x === 'string' ? x : '');
+    out[k] = { nombre: s(c.nombre), apellido: s(c.apellido), cargo: s(c.cargo), empresa: s(c.empresa) };
+  }
+  return out;
+}
+
 // Lo de la página manda; lo de la agenda completa lo que falta.
 export const mergeContact = (page: Contact, book: Contact | null): Contact =>
   book ? { nombre: page.nombre || book.nombre, apellido: page.apellido || book.apellido, cargo: page.cargo || book.cargo, empresa: page.empresa || book.empresa } : page;

@@ -181,6 +181,8 @@ describe('panel de plantillas en el campo', () => {
     const items = [...shadow.querySelectorAll('.item')];
     expect(items.map((i) => i.querySelector('b')!.textContent)).toEqual(['Otra', 'Saludo']);
     expect(items[1]!.querySelector('.vista')!.textContent).toBe('Hola amigo, ¿cómo estás?');
+    // Sin nadie reconocible en la página no hay a quién guardarle los datos.
+    expect((shadow.querySelector('.guardar-fila') as HTMLElement).hidden).toBe(true);
     const nombre = shadow.querySelector('.para-nombre') as HTMLInputElement;
     nombre.value = 'Clark';
     nombre.dispatchEvent(new Event('input'));
