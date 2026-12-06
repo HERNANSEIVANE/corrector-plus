@@ -10,7 +10,18 @@ export const EXPORT_APP = 'corrector-plus-plantillas';
 export type Template = { id: string; name: string; folder: string; subject: string; body: string; created: number; updated: number };
 export type Store = { folders: string[]; items: Template[] };
 export type Usage = Record<string, { n: number; last: number }>;
-export type Profile = { nombre: string; apellido: string };
+// Mis datos: van en las variables «mi …».
+export type Profile = { titulo: string; nombre: string; apellido: string; cargo: string; empresa: string; telefono: string; email: string; web: string };
+export const PROFILE_FIELDS: Array<[keyof Profile, string, string]> = [
+  ['titulo', 'Título', 'Ej.: Dr., Lic., Ing.'],
+  ['nombre', 'Nombre', ''],
+  ['apellido', 'Apellido', ''],
+  ['cargo', 'Cargo', 'Ej.: Gerente Comercial'],
+  ['empresa', 'Empresa', ''],
+  ['telefono', 'Teléfono', ''],
+  ['email', 'Email', ''],
+  ['web', 'Sitio web', ''],
+];
 // En qué sitios aparece el botón de plantillas.
 export type ButtonSites = { linkedin: boolean; gmail: boolean; whatsapp: boolean; otros: boolean };
 export const SITE_LABELS: Array<[keyof ButtonSites, string]> = [['linkedin', 'LinkedIn'], ['gmail', 'Gmail'], ['whatsapp', 'WhatsApp'], ['otros', 'Otros sitios']];
@@ -56,7 +67,10 @@ export function parseUsage(raw: unknown): Usage {
   return out;
 }
 
-export const parseProfile = (raw: unknown): Profile => (isObj(raw) ? { nombre: str(raw.nombre, 100).trim(), apellido: str(raw.apellido, 100).trim() } : { nombre: '', apellido: '' });
+export function parseProfile(raw: unknown): Profile {
+  const o = isObj(raw) ? raw : {};
+  return Object.fromEntries(PROFILE_FIELDS.map(([k]) => [k, str(o[k], 200).trim()])) as Profile;
+}
 export function parseButtonSites(raw: unknown): ButtonSites {
   // Formato viejo: 'todos' | 'principales' | 'nunca'.
   if (raw === 'nunca') return { linkedin: false, gmail: false, whatsapp: false, otros: false };
@@ -155,6 +169,13 @@ export const VARIABLES: VarInfo[] = [
   { token: 'mi nombre', label: 'Mi nombre', help: 'Tu nombre (de «Mis datos»)' },
   { token: 'mi apellido', label: 'Mi apellido', help: 'Tu apellido' },
   { token: 'mi nombre completo', label: 'Mi nombre completo', help: 'Tu nombre y apellido' },
+  { token: 'mi título', label: 'Mi título', help: 'Tu título (Dr., Lic., Ing.…)' },
+  { token: 'mi cargo', label: 'Mi cargo', help: 'Tu cargo' },
+  { token: 'mi empresa', label: 'Mi empresa', help: 'Tu empresa' },
+  { token: 'mi teléfono', label: 'Mi teléfono', help: 'Tu teléfono' },
+  { token: 'mi email', label: 'Mi email', help: 'Tu email' },
+  { token: 'mi web', label: 'Mi web', help: 'Tu sitio web' },
+  { token: 'mi firma', label: 'Mi firma', help: 'Firma armada con tus datos: título y nombre, cargo y empresa, teléfono, email y web (cada uno en su renglón; lo que no cargaste no aparece)' },
   { token: 'saludo', label: 'Saludo', help: '«Buen día», «Buenas tardes» o «Buenas noches» según la hora' },
 ];
 
@@ -218,11 +239,36 @@ function valueOf(inner: string, ctx: RenderCtx): string | null {
       return pick(ctx.me.apellido);
     case 'mi nombre completo':
       return pick(`${ctx.me.nombre} ${ctx.me.apellido}`);
+    case 'mi titulo':
+      return pick(ctx.me.titulo);
+    case 'mi cargo':
+      return pick(ctx.me.cargo);
+    case 'mi empresa':
+      return pick(ctx.me.empresa);
+    case 'mi telefono':
+    case 'mi tel':
+    case 'mi celular':
+      return pick(ctx.me.telefono);
+    case 'mi email':
+    case 'mi mail':
+      return pick(ctx.me.email);
+    case 'mi web':
+    case 'mi sitio web':
+      return pick(ctx.me.web);
+    case 'mi firma':
+      return pick(signature(ctx.me));
     case 'saludo':
       return greeting(ctx.now);
     default:
       return null;
   }
+}
+
+// «Dr. Juan Pérez / Gerente Comercial · ACME / 11 5555-5555 · juan@acme.com / acme.com», sin renglones vacíos.
+export function signature(me: Profile): string {
+  const line = (...parts: string[]) => parts.map((p) => p.trim()).filter(Boolean).join(' · ');
+  const name = [me.titulo, me.nombre, me.apellido].map((p) => p.trim()).filter(Boolean).join(' ');
+  return [name, line(me.cargo, me.empresa), line(me.telefono, me.email), me.web.trim()].filter(Boolean).join('\n');
 }
 
 // Arma el texto final. Si una variable queda vacía, se lleva el espacio de antes cuando sigue un signo

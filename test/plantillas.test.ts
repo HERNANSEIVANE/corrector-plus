@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import {
-  addDays, cleanName, emptyContact, exportTemplates, mergeTemplates, moveTemplates, parseStore, parseTemplatesImport, removeFolder, renameFolder, render,
+  addDays, cleanName, emptyContact, parseProfile, exportTemplates, mergeTemplates, moveTemplates, parseStore, parseTemplatesImport, removeFolder, renameFolder, render,
   search, sortTemplates, splitName, upsert, usesContact, type Template,
 } from '../src/plantillas';
 import { detectContact, siteOf } from '../src/contacto';
@@ -9,7 +9,7 @@ import { insertText, startTemplates } from '../src/plantillas-ui';
 
 const t = (id: string, name: string, body: string, folder = ''): Template => ({ id, name, folder, subject: '', body, created: 0, updated: 0 });
 const lunes = new Date(2026, 11, 7, 10, 0); // lunes 7/12/2026, 10 h
-const ctx = (contact = {}) => ({ contact: { ...emptyContact(), ...contact }, me: { nombre: 'Hernán', apellido: 'Seivane' }, now: lunes });
+const ctx = (contact = {}) => ({ contact: { ...emptyContact(), ...contact }, me: parseProfile({ nombre: 'Hernán', apellido: 'Seivane' }), now: lunes });
 
 describe('variables', () => {
   it('completa los datos del contacto y los míos', () => {
@@ -40,6 +40,15 @@ describe('variables', () => {
     expect(render('{{si hábil|hoy|otro día}}', ctx())).toBe('otro día');
     expect(render('{{si hábil|hoy|el lunes}}', { ...ctx(), now: new Date(2026, 11, 5) })).toBe('el lunes');
     expect(addDays(new Date(2026, 11, 31), 1, true).getDate()).toBe(4);
+  });
+
+  it('mis datos: título, cargo, empresa, contacto y firma armada sin renglones vacíos', () => {
+    const me = parseProfile({ titulo: 'Dr.', nombre: 'Hernán', apellido: 'Seivane', cargo: 'Director', empresa: 'Tacticasoft', telefono: '11 5555-5555', web: 'tacticasoft.com' });
+    const c = { ...ctx(), me };
+    expect(render('{{mi título}} {{mi nombre completo}}, {{mi cargo}} de {{mi empresa}}. Tel: {{mi teléfono}}', c)).toBe('Dr. Hernán Seivane, Director de Tacticasoft. Tel: 11 5555-5555');
+    expect(render('{{mi email|sin mail}}', c)).toBe('sin mail');
+    expect(render('{{mi firma}}', c)).toBe('Dr. Hernán Seivane\nDirector · Tacticasoft\n11 5555-5555\ntacticasoft.com');
+    expect(parseProfile({ nombre: 'Ana' })).toEqual({ titulo: '', nombre: 'Ana', apellido: '', cargo: '', empresa: '', telefono: '', email: '', web: '' });
   });
 
   it('deja como está lo que no es una variable', () => {

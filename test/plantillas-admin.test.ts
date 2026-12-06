@@ -93,8 +93,9 @@ describe('página de plantillas', () => {
     await startTemplatesAdmin(document, area, { confirm: () => true, prompt: () => null, download() {} });
     type('.mi-nombre', ' Hernán ');
     type('.mi-apellido', 'Seivane');
+    type('.mi-cargo', 'Director');
     await flush();
-    expect(area.data.miPerfil).toEqual({ nombre: 'Hernán', apellido: 'Seivane' });
+    expect(area.data.miPerfil).toMatchObject({ nombre: 'Hernán', apellido: 'Seivane', cargo: 'Director', empresa: '' });
     const wa = $<HTMLInputElement>('.sitio-whatsapp');
     expect(wa.checked).toBe(true);
     wa.checked = false;

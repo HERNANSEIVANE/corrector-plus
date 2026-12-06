@@ -6,7 +6,7 @@ import { addCountry, countryName, FERIADOS_KEY, holidayName, isoDate, parseOverr
 import { ACCOUNT_KEY } from './respaldo';
 import {
   addDays, BUTTON_KEY, formatDate, exportTemplates, mergeTemplates, moveTemplates, newId, parseButtonSites, parseProfile, parseStore, parseTemplatesImport,
-  parseUsage, PROFILE_KEY, removeFolder, removeTemplates, renameFolder, render, search, SITE_LABELS, sortTemplates, TEMPLATES_KEY, upsert, USAGE_KEY, VARIABLES,
+  parseUsage, PROFILE_FIELDS, PROFILE_KEY, removeFolder, removeTemplates, renameFolder, render, search, SITE_LABELS, sortTemplates, TEMPLATES_KEY, upsert, USAGE_KEY, VARIABLES,
   type Profile, type Sort, type Store, type Template, type Usage,
 } from './plantillas';
 
@@ -321,7 +321,7 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
     );
 
     function update() {
-      const ctx = { contact: SAMPLE, me: me.nombre ? me : { nombre: 'Tu nombre', apellido: 'Tu apellido' }, now: now(), holidays };
+      const ctx = { contact: SAMPLE, me: previewMe(), now: now(), holidays };
       const text = render(body.value, ctx);
       preview.textContent = text || 'Acá vas a ver cómo queda, con un contacto de ejemplo (Juan Pérez, Gerente General de ACME S.A.).';
       preview.classList.toggle('vacia', !text);
@@ -379,16 +379,21 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
   }
 
   // ---- Mis datos y botón ----
-  const myName = h('input', { type: 'text', value: me.nombre, className: 'mi-nombre', autocomplete: 'off' });
-  const myLast = h('input', { type: 'text', value: me.apellido, className: 'mi-apellido', autocomplete: 'off' });
-  const saveMe = () =>
-    void (async () => {
-      me = { nombre: myName.value.trim(), apellido: myLast.value.trim() };
-      await area.set({ [PROFILE_KEY]: me });
-      say('Guardados tus datos.');
-    })();
-  myName.addEventListener('change', saveMe);
-  myLast.addEventListener('change', saveMe);
+  // En «Así queda», lo que no cargaste en «Mis datos» se ve como «Tu cargo», «Tu empresa»…
+  function previewMe(): Profile {
+    return Object.fromEntries(PROFILE_FIELDS.map(([k, label]) => [k, me[k] || `Tu ${label.toLowerCase()}`])) as Profile;
+  }
+  const myFields = PROFILE_FIELDS.map(([key, label, hint]) => {
+    const input = h('input', { type: key === 'email' ? 'email' : 'text', value: me[key], className: `mi-${key}`, autocomplete: 'off', placeholder: hint });
+    input.addEventListener('change', () =>
+      void (async () => {
+        me = { ...me, [key]: input.value.trim() };
+        await area.set({ [PROFILE_KEY]: me });
+        say('Guardados tus datos.');
+      })(),
+    );
+    return h('label', { className: 'campo' }, label, input);
+  });
   let sites = parseButtonSites((await area.get(BUTTON_KEY))[BUTTON_KEY]);
   const siteBoxes = h('div', { className: 'fila sitios' });
   for (const [key, label] of SITE_LABELS) {
@@ -689,8 +694,8 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
           h('h3', { textContent: 'Variables' }),
           varHelp,
           h('h2', { textContent: 'Mis datos' }),
-          h('p', { className: 'ayuda', textContent: 'Para las variables «mi nombre» y «mi apellido».' }),
-          h('div', { className: 'fila' }, h('label', {}, 'Nombre ', myName), h('label', {}, 'Apellido ', myLast)),
+          h('p', { className: 'ayuda', textContent: 'Se usan en las variables «mi …» (por ejemplo {{mi cargo}} o {{mi firma}}). Completá solo lo que quieras usar.' }),
+          h('div', { className: 'mis-datos' }, ...myFields),
           h('h2', { textContent: 'Botón de plantillas' }),
           h('p', { className: 'ayuda', textContent: 'Dónde aparece el botón azul en los campos de texto.' }),
           siteBoxes,

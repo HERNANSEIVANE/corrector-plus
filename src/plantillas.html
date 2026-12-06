@@ -62,6 +62,7 @@
   .editor h2 { margin: 0 0 .75rem; }
   .campo { display: flex; flex-direction: column; gap: .2rem; margin: .6rem 0; font-size: .9rem; color: var(--suave); }
   .campo input, .campo select, .campo textarea { color: var(--texto); font-size: 15px; }
+  .mis-datos { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0 .75rem; max-width: 50rem; }
   .dos { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
   .variables { display: flex; flex-wrap: wrap; gap: .35rem; }
   .var { border-radius: 14px; padding: .2rem .7rem; font-size: .85rem; }
@@ -96,7 +97,7 @@
   .sitios { gap: 1.25rem; }
   .sitio { display: flex; align-items: center; gap: .3rem; cursor: pointer; }
   .sitio input { width: 1.05rem; height: 1.05rem; }
-  @media (max-width: 700px) { .pagina { grid-template-columns: 1fr; } .dos { grid-template-columns: 1fr; } main { padding: 1rem; } }
+  @media (max-width: 700px) { .pagina { grid-template-columns: 1fr; } .dos, .mis-datos { grid-template-columns: 1fr; } main { padding: 1rem; } }
 </style>
 <body>
 <script src="plantillas.js"></script>
