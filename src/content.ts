@@ -79,4 +79,5 @@ startCorrector(document, ports, undefined, true);
 startTemplates(document, {
   storage: chrome.storage.local,
   openManager: () => void ask({ type: 'openTemplates' }),
+  openHelp: () => void ask({ type: 'openHelp' }),
 });

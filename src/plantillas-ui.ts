@@ -9,7 +9,7 @@ import {
 } from './plantillas';
 
 export type Area = { get(key: string): Promise<Record<string, unknown>>; set(items: Record<string, unknown>): Promise<void> };
-export type TemplateDeps = { storage: Area; openManager(): void; now?: () => Date };
+export type TemplateDeps = { storage: Area; openManager(): void; openHelp?(): void; now?: () => Date };
 
 type Saved = { start: number; end: number } | Range | null;
 
@@ -243,10 +243,15 @@ export function startTemplates(doc: Document, deps: TemplateDeps) {
       closePanel();
       deps.openManager();
     });
+    const help = h('button', { type: 'button', className: 'link ayuda-btn', textContent: 'Ayuda' });
+    help.addEventListener('click', () => {
+      closePanel();
+      deps.openHelp?.();
+    });
     const x = h('button', { type: 'button', className: 'x', textContent: '×' });
     x.setAttribute('aria-label', 'Cerrar');
     x.addEventListener('click', () => closePanel(true));
-    p.append(h('div', { className: 'arriba' }, h('b', { textContent: 'Plantillas' }), manage, x));
+    p.append(h('div', { className: 'arriba' }, h('b', { textContent: 'Plantillas' }), ...(deps.openHelp ? [help] : []), manage, x));
 
     // Para quién: lo detectado en la página, corregible a mano.
     const inputs = {} as Record<keyof Contact, HTMLInputElement>;

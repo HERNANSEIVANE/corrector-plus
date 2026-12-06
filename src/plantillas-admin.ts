@@ -678,8 +678,9 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
     h(
       'div',
       { className: 'pagina' },
-      h('aside', {}, h('p', { className: 'volver' }, h('a', { href: 'options.html', textContent: '← Volver a Corrector Plus' })), h('h1', { textContent: 'Plantillas' }), folders, folderTools,
-        h('p', { className: 'ayuda-link' }, h('a', { href: 'ayuda.html#plantillas', target: '_blank', textContent: '❓ Ayuda de plantillas' }))),
+      h('aside', {}, h('p', { className: 'volver' }, h('a', { href: 'options.html', textContent: '← Volver a Corrector Plus' })),
+        h('p', { className: 'ayuda-link' }, h('a', { href: 'ayuda.html#plantillas', target: '_blank', textContent: '❓ Ayuda' })),
+        h('h1', { textContent: 'Plantillas' }), folders, folderTools),
       h(
         'main',
         {},
