@@ -6,31 +6,37 @@
 <title>Corrector Plus · Traducir y parafrasear</title>
 <link rel="icon" href="icons/icono-32.png">
 <style>
-  :root { --fondo: #fff; --texto: #1b1b1b; --suave: #5f6368; --borde: #d0d4d9; --boton: #f1f3f4; --error: #b3261e; --ok: #1e7b34; --marca: #1a73e8; }
+  /* Mismos colores y estructura que Plantillas. */
+  :root { --fondo: #fff; --lado: #f1f4f9; --texto: #1b1b1b; --suave: #5f6368; --borde: #d0d4d9; --boton: #f1f3f4; --error: #b3261e; --ok: #1e7b34; --marca: #0b57d0; }
   @media (prefers-color-scheme: dark) {
-    :root { --fondo: #1e1f22; --texto: #e8eaed; --suave: #a8adb3; --borde: #3c4043; --boton: #2d2f33; --error: #f28b82; --ok: #81c995; --marca: #8ab4f8; }
+    :root { --fondo: #1e1f22; --lado: #25272b; --texto: #e8eaed; --suave: #a8adb3; --borde: #3c4043; --boton: #2d2f33; --error: #f28b82; --ok: #81c995; --marca: #8ab4f8; }
   }
+  * { box-sizing: border-box; }
   body { margin: 0; background: var(--fondo); color: var(--texto); font: 15px/1.5 system-ui, sans-serif; }
-  main { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
-  h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
-  .ayuda { color: var(--suave); margin: 0 0 .75rem; font-size: .9rem; }
+  .pagina { display: grid; grid-template-columns: 15rem 1fr; min-height: 100vh; }
+  aside { background: var(--lado); padding: 1.25rem 1rem; border-right: 1px solid var(--borde); }
+  main { padding: 1.5rem 2rem 3rem; max-width: 70rem; }
+  h1 { font-size: 1.4rem; margin: .25rem 0 1rem; }
+  .volver { margin: 0; font-size: .9rem; }
+  .volver a { color: var(--marca); text-decoration: none; }
+  .volver a:hover { text-decoration: underline; }
+  .carpetas { display: flex; flex-direction: column; gap: 2px; }
+  .carpeta-item { display: flex; text-align: left; background: none; border: 0; border-radius: 6px; padding: .35rem .6rem; cursor: pointer; font: inherit; color: inherit; }
+  .carpeta-item:hover { background: var(--boton); }
+  .carpeta-item.activo { background: var(--marca); color: #fff; font-weight: 600; }
+  .ayuda { color: var(--suave); margin: 0 0 .5rem; font-size: .9rem; }
   .estado { min-height: 1.5em; color: var(--ok); margin: .25rem 0; }
   .estado.error { color: var(--error); }
   .fila { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0; }
   .fila[hidden] { display: none; }
-  textarea { width: 100%; box-sizing: border-box; font: inherit; color: inherit; background: transparent; border: 1px solid var(--borde); border-radius: 8px; padding: .6rem .75rem; resize: vertical; }
-  select { font: inherit; color: inherit; background: var(--fondo); border: 1px solid var(--borde); border-radius: 6px; padding: .35rem .6rem; }
+  textarea, select { font: inherit; color: inherit; background: var(--fondo); border: 1px solid var(--borde); border-radius: 6px; padding: .4rem .6rem; }
+  textarea { width: 100%; resize: vertical; line-height: 1.45; }
   button { font: inherit; color: inherit; background: var(--boton); border: 1px solid var(--borde); border-radius: 6px; padding: .35rem .9rem; cursor: pointer; }
   button:disabled { opacity: .45; cursor: default; }
   button[hidden] { display: none; }
-  .principal { background: var(--marca); border-color: var(--marca); color: #fff; font-weight: 600; padding: .45rem 1.4rem; }
-  .volver { margin: 0 0 .75rem; }
-  .volver a { color: var(--marca); text-decoration: none; font-weight: 600; }
-  .volver a:hover { text-decoration: underline; }
-  textarea.soltar { border: 2px dashed var(--marca); background: rgba(26,115,232,.06); }
-  .pestanas { display: flex; gap: .25rem; margin: .5rem 0; }
-  .pestanas button { border-radius: 18px; padding: .35rem 1.1rem; }
-  .pestanas .activo { background: var(--marca); border-color: var(--marca); color: #fff; }
+  .principal { background: var(--marca); border-color: var(--marca); color: #fff; font-weight: 600; }
+  textarea.soltar { border: 2px dashed var(--marca); background: rgba(11,87,208,.06); }
+  @media (max-width: 700px) { .pagina { grid-template-columns: 1fr; } aside { border-right: 0; border-bottom: 1px solid var(--borde); } }
 </style>
 <body>
 <script type="module" src="herramientas.js"></script>

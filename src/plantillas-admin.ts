@@ -701,7 +701,7 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
           h('h2', { textContent: 'Contactos de Google' }),
           h(
             'p',
-            { className: 'ayuda', textContent: 'Completan nombre, cargo y empresa cuando la página no los muestra: un número sin agendar en WhatsApp, un email en Gmail o un perfil de LinkedIn sin cargo. También entienden tus nombres agendados como «Nombre Apellido - Cargo - Empresa - UNEPP - PYMES» y «fecha - EMPRESA - Nombre - Cargo - CLIENTE». Podés conectar varias cuentas; se actualizan solas dos veces por día. Solo se leen: la extensión nunca cambia nada en tus contactos.' },
+            { className: 'ayuda', textContent: 'Completan nombre, cargo y empresa cuando la página no los muestra: un número sin agendar en WhatsApp, un email en Gmail o un perfil de LinkedIn sin cargo. También entienden los nombres agendados con guiones, como «Nombre Apellido - Cargo - Empresa». Podés conectar varias cuentas; se actualizan solas dos veces por día. Solo se leen: la extensión nunca cambia nada en tus contactos.' },
           ),
           accountsList,
           h('div', { className: 'fila' }, addAccount),

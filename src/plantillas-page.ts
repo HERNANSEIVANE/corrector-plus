@@ -1,3 +1,4 @@
+import { wireBack } from './volver';
 import { startTemplatesAdmin } from './plantillas-admin';
 
 void startTemplatesAdmin(document, chrome.storage.local, {
@@ -14,3 +15,4 @@ void startTemplatesAdmin(document, chrome.storage.local, {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   },
 });
+wireBack(document);

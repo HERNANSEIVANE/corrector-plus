@@ -261,23 +261,34 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     refreshInput();
   });
 
+  // Mismo formato que Plantillas: columna a la izquierda con «Volver», el título y los modos.
+  tabT.className = 'carpeta-item';
+  tabP.className = 'carpeta-item';
   doc.body.append(
     H(
-      'main',
-      {},
-      H('p', { className: 'volver' }, H('a', { href: 'options.html', id: 'volver', textContent: '← Volver a Corrector Plus' })),
-      H('h1', { textContent: 'Traducir y parafrasear' }),
-      H('p', { className: 'ayuda', textContent: 'Textos largos o links a páginas web. Usa la IA integrada de Google Chrome: corre en tu compu y el texto no sale del navegador.' }),
-      H('div', { className: 'pestanas', role: 'group' }, tabT, tabP),
-      H('div', { className: 'fila' }, fileBtn, fileInput, H('span', { className: 'ayuda', textContent: 'o arrastrá el archivo sobre el cuadro' })),
-      input,
-      H('div', { className: 'fila' }, fetchBtn, count),
-      transRow,
-      paraRow,
-      H('div', { className: 'fila' }, run, stop),
-      status,
-      output,
-      H('div', { className: 'fila' }, copyBtn, pdfBtn, useBtn),
+      'div',
+      { className: 'pagina' },
+      H(
+        'aside',
+        {},
+        H('p', { className: 'volver' }, H('a', { href: 'options.html', id: 'volver', textContent: '← Volver a Corrector Plus' })),
+        H('h1', { textContent: 'Traducir y parafrasear' }),
+        H('div', { className: 'carpetas', role: 'group' }, tabT, tabP),
+      ),
+      H(
+        'main',
+        {},
+        H('p', { className: 'ayuda', textContent: 'Textos largos o links a páginas web. Usa la IA integrada de Google Chrome: corre en tu compu y el texto no sale del navegador.' }),
+        H('div', { className: 'fila' }, fileBtn, fileInput, H('span', { className: 'ayuda', textContent: 'o arrastrá el archivo sobre el cuadro' })),
+        input,
+        H('div', { className: 'fila' }, fetchBtn, count),
+        transRow,
+        paraRow,
+        H('div', { className: 'fila' }, run, stop),
+        status,
+        output,
+        H('div', { className: 'fila' }, copyBtn, pdfBtn, useBtn),
+      ),
     ),
   );
   refreshMode();

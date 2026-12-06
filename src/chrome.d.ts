@@ -22,7 +22,7 @@ declare const chrome: {
     getContexts?(filter: {
       contextTypes?: string[];
       documentUrls?: string[];
-    }): Promise<Array<{ contextType: string }>>;
+    }): Promise<Array<{ contextType: string; tabId?: number }>>;
   };
   action: { onClicked: { addListener(cb: () => void): void } };
   offscreen: {
@@ -35,6 +35,9 @@ declare const chrome: {
   };
   tabs: {
     create(o: { url: string }): Promise<unknown>;
+    getCurrent?(): Promise<{ id?: number } | undefined>;
+    update?(tabId: number, o: { active?: boolean }): Promise<unknown>;
+    remove?(tabId: number): Promise<void>;
     sendMessage(tabId: number, message: unknown, options?: { frameId?: number }): Promise<unknown>;
   };
   identity: {

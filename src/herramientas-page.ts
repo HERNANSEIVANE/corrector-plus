@@ -1,3 +1,4 @@
+import { wireBack } from './volver';
 import { startTools } from './herramientas';
 import { downloadBlob, exportPdf, readFile } from './archivos';
 
@@ -22,3 +23,4 @@ void startTools(document, {
     await exportPdf(text, { fileName, save: downloadBlob(document) });
   },
 });
+wireBack(document);
