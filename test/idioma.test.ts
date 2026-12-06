@@ -65,6 +65,16 @@ describe('dos idiomas a la vez', () => {
     expect(both.check('Hola mañana meeting reunon').map((r) => r.word)).toEqual(['reunon']);
   });
 
+  it('un nombre inglés al que en español solo le falta la tilde se marca («Jose» → «José»)', () => {
+    const es2 = createForeignEngine({ spell: (w) => ['josé', 'área'].includes(w.toLowerCase()), suggest: (w) => ({ jose: ['José'], area: ['área'] })[w.toLowerCase()] ?? [] }, 'pt');
+    const en2 = createForeignEngine({ spell: (w) => ['jose', 'area'].includes(w.toLowerCase()) && (w !== 'jose'), suggest: () => [] }, 'en');
+    const mix = combine(es2, en2);
+    const spell = (t: string) => mix.check(t).filter((r) => !r.kind || r.kind === 'spell');
+    expect(spell('Jose').map((r) => [r.word, r.suggestions])).toEqual([['Jose', ['José']]]);
+    // «area» es palabra inglesa común: no se toca.
+    expect(spell('area')).toEqual([]);
+  });
+
   it('sugiere primero en el idioma principal y en inglés solo si no hay otra', () => {
     expect(both.suggest('reunon')).toEqual(['reunión']);
     expect(both.suggest('meetng')).toEqual(['meeting']);

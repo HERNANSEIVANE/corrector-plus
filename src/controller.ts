@@ -477,6 +477,24 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
       apply: (r, s) => {
         if (host) apply(host, r, s);
       },
+      // Igual que en la tarjeta: la palabra al diccionario, o ignorar este caso.
+      addWord: (r) => {
+        void Promise.resolve(ports.addWord(r.word)).then(() => scheduler.touch());
+        if (host) {
+          ranges = ranges.filter((x) => (x.kind && x.kind !== 'spell') || x.word !== r.word);
+          paint(host, ranges);
+        }
+      },
+      ignore: (r) => {
+        const el = host;
+        if (!el || !ruleOf(r)) return;
+        const s = skipped.get(el) ?? { text: lastText, list: [] };
+        skippedFor(el, lastText);
+        s.list.push(r);
+        skipped.set(el, s);
+        ranges = ranges.filter((x) => x !== r);
+        paint(el, ranges);
+      },
     });
   }
 

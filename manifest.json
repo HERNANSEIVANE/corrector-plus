@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArVUINYYcmpPrse7oPf31diETG2AcSMMN1CqvnwT3nuwDHw31ByS2t1JQitqe4PbR0Bx66+fvuhg6hX6bCz4HQmaO7vmqiN3/7LKv22FPem3IKbnTe8cXaYVZJavtUs9ls0vVLCMWCnkE/FPpXMU+aLVkraqW5AVJjjhJnJGW5WdnnxZbjh84fG6pZCBjPUuhg4yNG3yoTddE69TczWllEDIl3HODfT/ev5mit8anzszD0VIOVUBoG6Ek8QYyqy/k5K+HDLybZzr1NnNW2jCGgfACKLCBIHvBUueBKDVTWmbH/lm5JS7BkQh7mQKFf0/MxfJIw0ha9rezIcuEFnB1QwIDAQAB",
   "name": "Corrector Plus",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Ortografía, gramática y estilo en español, inglés y portugués, y plantillas de mensajes. No envía lo que escribís. Copia en Drive.",
   "permissions": [
     "storage",

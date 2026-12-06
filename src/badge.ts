@@ -13,6 +13,9 @@ export type BadgeDeps = {
   // Sugerencias de un error de ortografía (las de las reglas ya vienen calculadas).
   suggest(r: Range): Promise<string[]>;
   apply(r: Range, s: string): void;
+  // Ortografía: agregar la palabra al diccionario. Cualquier hallazgo: ignorar este caso.
+  addWord?(r: Range): void;
+  ignore?(r: Range): void;
 };
 
 const BADGE = 'correctorcillo-badge';
@@ -117,6 +120,17 @@ export function createBadge(doc: Document, deps: BadgeDeps): Badge {
         void deps.suggest(r).then((more) => fill([...new Set([...(r.suggestions ?? []), ...more])])).catch(() => {});
       }
       item.append(chips);
+      const acts = h('div', { display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '4px' });
+      const act = (text: string, fn: (r: Range) => void) => {
+        const b = h('button', { border: '0', background: 'transparent', padding: '0', cursor: 'pointer', font: 'inherit', fontSize: '12px', color: '#5f6368', textDecoration: 'underline' }, text) as HTMLButtonElement;
+        b.type = 'button';
+        b.className = 'correctorcillo-accion';
+        b.addEventListener('click', () => fn(r));
+        acts.append(b);
+      };
+      if ((!r.kind || r.kind === 'spell') && deps.addWord) act('Agregar al diccionario', deps.addWord);
+      if (r.kind !== 'context' && deps.ignore) act('Ignorar acá', deps.ignore);
+      if (acts.childElementCount) item.append(acts);
       return item;
     });
     panel.replaceChildren(top, ...items);
