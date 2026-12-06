@@ -11,7 +11,7 @@ import { findOpeners } from './punct';
 import { atSentenceStart, findRules } from './reglas';
 import { spanishVariants } from './variants';
 import { isVoseo, voseoFix } from './voseo';
-import { farSuggestions, isEnclitic } from './encliticos';
+import { farSuggestions, isDiminutive, isEnclitic } from './encliticos';
 
 export const MAX_CHECK_LEN = 50_000;
 export { MAX_SUGGESTIONS };
@@ -96,7 +96,7 @@ function nearUserWords(word: string, userWords: Iterable<string>): string[] {
 export function createEngine(aff: string, dic: string): SpellEngine {
   const spell = nspell(aff, dic);
   const known = (w: string) => spell.correct(w);
-  const dict = { correct: (w: string) => known(w) || isVoseo(w, known) || isEnclitic(w, known) };
+  const dict = { correct: (w: string) => known(w) || isVoseo(w, known) || isEnclitic(w, known) || isDiminutive(w, known) };
   let model: Bigram | null = null;
   let openers: Openers | undefined;
   let comas: Comas | undefined;

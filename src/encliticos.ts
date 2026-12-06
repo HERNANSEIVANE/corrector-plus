@@ -24,6 +24,27 @@ export function isEnclitic(word: string, known: Known): boolean {
   return false;
 }
 
+// Diminutivos (grupito, cafecito, poquito, amiguitos, camioncito): se aceptan si la palabra base existe.
+const DIM = /^(.+?)(?:ec|c)?(?:it|ic|ill)(o|a|os|as)$/;
+const ACCENTS: Record<string, string> = { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú' };
+export function isDiminutive(word: string, known: Known): boolean {
+  const w = word.toLowerCase();
+  const m = DIM.exec(w);
+  if (!m || w.length < 6) return false;
+  const plural = m[2]!.endsWith('s') ? 's' : '';
+  const stems = new Set([m[1]!, w.replace(/(?:it|ic|ill)(?:o|a|os|as)$/, '')]);
+  const cands: string[] = [];
+  for (let st of stems) {
+    st = st.replace(/qu$/, 'c').replace(/gu$/, 'g').replace(/c$/, (c) => (/[ei]$/.test(st) ? 'z' : c));
+    if (st.length < 2) continue;
+    for (const end of ['o', 'a', 'e', '', 'é', 'á']) cands.push(st + end + (plural && end ? 's' : plural ? 'es' : ''));
+    // camioncito → camión: la tilde que pierde al agrandarse.
+    const v = /([aeiou])([^aeiou]*)$/.exec(st);
+    if (v) cands.push(st.slice(0, v.index) + ACCENTS[v[1]!] + v[2] + (plural ? 'es' : ''));
+  }
+  return cands.some((c) => c.length >= 3 && known(c));
+}
+
 const LETTERS = 'abcdefghijklmnñopqrstuvwxyzáéíóúü';
 
 function edits1(w: string): string[] {
@@ -69,5 +90,10 @@ export function farSuggestions(word: string, known: Known, max = 5): string[] {
   }
   found.delete(w);
   const upper = /^\p{Lu}/u.test(word);
-  return [...found].slice(0, max).map((s) => (upper ? s[0]!.toUpperCase() + s.slice(1) : s));
+  // Primero las que empiezan igual y tienen un largo parecido («grupito» no debe dar «repito»).
+  const base = unaccent(w);
+  const score = (s: string) => (unaccent(s)[0] === base[0] ? 0 : 10) + Math.abs(s.length - w.length);
+  const ranked = [...found].sort((a, b) => score(a) - score(b));
+  // Si ninguna empieza con la misma letra, no se ofrece nada: son coincidencias sin sentido.
+  return ranked.filter((s) => unaccent(s)[0] === base[0]).slice(0, max).map((s) => (upper ? s[0]!.toUpperCase() + s.slice(1) : s));
 }
