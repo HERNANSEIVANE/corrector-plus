@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Corrector Plus · Ayuda</title>
+<link rel="icon" href="icons/icono-32.png">
+<!-- Ayuda de Corrector Plus. Cada vez que cambia algo de lo que se ve, se actualiza este texto
+     y se rehacen las capturas con:  npm run build  y  python -X utf8 scripts/capturas.py -->
+<style>
+  :root { --fondo: #fff; --lado: #f1f4f9; --texto: #1b1b1b; --suave: #5f6368; --borde: #d0d4d9; --boton: #f1f3f4; --marca: #0b57d0; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fondo: #1e1f22; --lado: #25272b; --texto: #e8eaed; --suave: #a8adb3; --borde: #3c4043; --boton: #2d2f33; --marca: #8ab4f8; }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--fondo); color: var(--texto); font: 15px/1.6 system-ui, sans-serif; }
+  .pagina { display: grid; grid-template-columns: 15rem 1fr; min-height: 100vh; }
+  aside { background: var(--lado); padding: 1.25rem 1rem; border-right: 1px solid var(--borde); }
+  aside nav { position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 2px; }
+  aside nav a { color: inherit; text-decoration: none; border-radius: 6px; padding: .35rem .6rem; }
+  aside nav a:hover { background: var(--boton); }
+  main { padding: 1.5rem 2rem 4rem; max-width: 60rem; }
+  h1 { font-size: 1.4rem; margin: .25rem 0 1rem; }
+  h2 { font-size: 1.3rem; margin: 2.5rem 0 .5rem; padding-top: 1rem; border-top: 1px solid var(--borde); }
+  h3 { font-size: 1.05rem; margin: 1.5rem 0 .25rem; }
+  .volver { margin: 0; font-size: .9rem; }
+  .volver a { color: var(--marca); text-decoration: none; }
+  a { color: var(--marca); }
+  img { display: block; max-width: 100%; border: 1px solid var(--borde); border-radius: 8px; margin: .75rem 0 1.25rem; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  code { background: var(--boton); border-radius: 4px; padding: 0 .3rem; font-size: .9em; }
+  .nota { background: var(--lado); border-left: 4px solid var(--marca); padding: .5rem .9rem; border-radius: 0 6px 6px 0; margin: .75rem 0; }
+  .muestra { display: inline-block; padding: 0 .2rem; }
+  .rojo { text-decoration: underline wavy red; }
+  .naranja { text-decoration: underline dotted 2px #f59e0b; }
+  .azul { text-decoration: underline dotted 2px #1a73e8; }
+  table { border-collapse: collapse; margin: .5rem 0 1rem; width: 100%; }
+  td, th { border: 1px solid var(--borde); padding: .35rem .6rem; text-align: left; vertical-align: top; }
+  th { background: var(--lado); }
+  @media (max-width: 700px) { .pagina { grid-template-columns: 1fr; } aside nav { position: static; } main { padding: 1rem; } }
+</style>
+<body>
+<div class="pagina">
+<aside>
+  <p class="volver"><a href="options.html">← Volver a Corrector Plus</a></p>
+  <h1>Ayuda</h1>
+  <nav>
+    <a href="#empezar">Primeros pasos</a>
+    <a href="#corregir">Corregir mientras escribís</a>
+    <a href="#reescribir">Reescribir y sinónimos</a>
+    <a href="#diccionario">Mi diccionario</a>
+    <a href="#idioma">Idioma y nivel</a>
+    <a href="#traducir">Traducir y parafrasear</a>
+    <a href="#plantillas">Plantillas de mensajes</a>
+    <a href="#mis-datos">Mis datos</a>
+    <a href="#variables">Variables</a>
+    <a href="#drive">Copia en Google Drive</a>
+    <a href="#problemas">Si algo no anda</a>
+  </nav>
+</aside>
+<main>
+
+<h2 id="empezar" style="border-top:0;margin-top:0;padding-top:0">Primeros pasos</h2>
+<ol>
+  <li>Fijá el ícono de Corrector Plus en la barra de Chrome: tocá el ícono de rompecabezas (Extensiones), arriba a la derecha, y después el alfiler al lado de «Corrector Plus».</li>
+  <li>Tocá el ícono de Corrector Plus para abrir esta configuración: diccionario, idioma, nivel de corrección, cuenta de Google, plantillas y traductor.</li>
+  <li>Si tenías páginas abiertas antes de instalar o actualizar la extensión, recargalas (F5) para que empiece a corregir ahí.</li>
+</ol>
+<img src="ayuda/opciones.png" alt="Pantalla de configuración de Corrector Plus">
+
+<h2 id="corregir">Corregir mientras escribís</h2>
+<p>Escribí en cualquier campo de texto (correo, LinkedIn, WhatsApp Web, formularios…) y Corrector Plus subraya lo que encuentra:</p>
+<table>
+  <tr><th>Subrayado</th><th>Qué significa</th></tr>
+  <tr><td><span class="muestra rojo">ondulado rojo</span></td><td>Ortografía: la palabra está mal escrita o le falta la tilde.</td></tr>
+  <tr><td><span class="muestra naranja">punteado naranja</span></td><td>Gramática, palabra fuera de contexto, signos de pregunta o exclamación, comas.</td></tr>
+  <tr><td><span class="muestra azul">punteado azul</span></td><td>Estilo: espacios dobles, mayúsculas y detalles similares.</td></tr>
+</table>
+<img src="ayuda/subrayado.png" alt="Texto con palabras subrayadas">
+
+<h3>Corregir una palabra</h3>
+<p>Hacé clic sobre lo subrayado. Se abre una tarjeta que explica el problema y ofrece la corrección: tocá la opción correcta y se reemplaza sola. En la tarjeta también tenés:</p>
+<ul>
+  <li><b>Agregar al diccionario</b>: la palabra deja de marcarse en todos lados (nombres, apellidos, marcas, palabras técnicas).</li>
+  <li><b>Ignorar acá</b>: no la marca más en este texto.</li>
+  <li><b>Desactivar esta regla</b> (en reglas de gramática y estilo): deja de revisar ese tipo de cosa. Se vuelve a activar desde la configuración, en «Reglas desactivadas».</li>
+</ul>
+<img src="ayuda/tarjeta.png" alt="Tarjeta con la corrección sugerida">
+
+<h3>Ver todos los problemas juntos</h3>
+<p>En la esquina del campo aparece un círculo rojo con la cantidad de problemas. Tocalo para ver la lista completa y corregir todo desde ahí, con las mismas acciones de la tarjeta. El botón azul de al lado es el de <a href="#plantillas">plantillas</a>.</p>
+<img src="ayuda/panel.png" alt="Lista de problemas del campo">
+<div class="nota">Corrector Plus aprende solo: cuando elegís una corrección según la palabra anterior, la próxima vez te la ofrece primero. Lo aprendido se puede revisar y corregir en la configuración, en «Aprendido por contexto».</div>
+
+<h2 id="reescribir">Reescribir y sinónimos</h2>
+<ul>
+  <li><b>Reescribir</b>: seleccioná una frase dentro de un campo de texto y tocá <b>✎ Reescribir</b>. Te la propone más formal, más natural o más clara, y la cambiás con un clic.</li>
+  <li><b>Sinónimos</b>: doble clic sobre cualquier palabra (que no esté subrayada) para ver sinónimos y reemplazarla.</li>
+</ul>
+<p>Reescribir usa la IA que trae Google Chrome (versión 138 o más nueva) y funciona en tu compu: el texto no se manda a ningún servidor. La primera vez hay que bajar el modelo desde la configuración: en «Reescribir con IA», «Descargar modelo» (una sola vez, ocupa varios GB). Brave no trae esta IA; el corrector y los sinónimos andan igual.</p>
+
+<h2 id="diccionario">Mi diccionario</h2>
+<p>En la configuración, «Mi diccionario» tiene todas las palabras que agregaste. Escribí una palabra en «Palabra nueva» y tocá «Agregar». En la lista podés buscarlas, editarlas y borrarlas, de a una o marcando varias juntas. Al agregar una palabra se aceptan solos su plural y su femenino.</p>
+
+<h2 id="idioma">Idioma y nivel de corrección</h2>
+<ul>
+  <li><b>Idioma</b>: español rioplatense (el más completo), inglés de Estados Unidos o portugués de Brasil. Con «+ Inglés (Estados Unidos)» las palabras en inglés que mezclás en un texto en español no se marcan como error.</li>
+  <li><b>Nivel</b>: <b>Estricto</b> marca todo; <b>Suave</b> es para chats y mensajes informales (no exige mayúscula al empezar ni marca detalles de estilo). La ortografía y la gramática se revisan igual.</li>
+</ul>
+<img src="ayuda/idioma-nivel.png" alt="Opciones de idioma y nivel de corrección">
+
+<h2 id="traducir">Traducir y parafrasear</h2>
+<p>Desde la configuración, «🌐 Traducir y parafrasear textos largos o links». Pegá un texto, un link a una página web o abrí un archivo (PDF, Word, TXT…).</p>
+<ul>
+  <li><b>Traducir</b>: entre español, inglés y portugués. Detecta el idioma solo; con ⇄ invertís los idiomas.</li>
+  <li><b>Parafrasear</b>: reescribe el texto completo con el tono que elijas.</li>
+  <li>El resultado se copia, se exporta a PDF («📄 Exportar a PDF») o se vuelve a usar con «Usar como texto nuevo».</li>
+  <li><b>Atajo</b>: seleccioná un texto en cualquier página, clic derecho y elegí «Traducir con Corrector Plus» o «Parafrasear con Corrector Plus».</li>
+</ul>
+<img src="ayuda/traducir.png" alt="Pantalla de Traducir y parafrasear">
+
+<h2 id="plantillas">Plantillas de mensajes</h2>
+<p>Guardá los mensajes que mandás seguido y pegalos con un clic, completados con los datos de cada persona.</p>
+<h3>Crear plantillas</h3>
+<p>Desde la configuración, «📋 Plantillas de mensajes». Tocá <b>+ Nueva plantilla</b>, poné un nombre, elegí la carpeta y escribí el mensaje. Con los botones de «Insertar variable» agregás el nombre del contacto, su empresa, tu firma, fechas y más (ver <a href="#variables">Variables</a>). Abajo, «Así queda» muestra cómo se va a ver.</p>
+<img src="ayuda/plantilla-editor.png" alt="Editor de plantillas">
+<img src="ayuda/plantillas.png" alt="Lista de plantillas por carpeta">
+<h3>Usarlas</h3>
+<p>En LinkedIn, Gmail, WhatsApp Web u otro sitio, hacé clic en el campo donde vas a escribir y tocá el <b>botón azul</b> que aparece en la esquina. Arriba se ven nombre, apellido, cargo y empresa del contacto que tenés abierto (los podés corregir; la corrección queda guardada para la próxima). Elegí la plantilla y se pega donde estaba el cursor.</p>
+<img src="ayuda/plantillas-boton.png" alt="Lista de plantillas desde el botón azul">
+<p>En la página de plantillas, en «Botón de plantillas», elegís en qué sitios aparece el botón.</p>
+
+<h3 id="mis-datos">Mis datos</h3>
+<p>En la página de plantillas, «Mis datos» guarda tu título, nombre, apellido, cargo, empresa, teléfono, email y sitio web, para usarlos en las variables «mi …». Completá solo lo que quieras usar.</p>
+<img src="ayuda/mis-datos.png" alt="Mis datos">
+
+<h3 id="variables">Variables</h3>
+<table>
+  <tr><th>Variable</th><th>Qué pone</th></tr>
+  <tr><td><code>{{nombre}}</code> <code>{{apellido}}</code> <code>{{nombre completo}}</code></td><td>Los del contacto que tenés abierto.</td></tr>
+  <tr><td><code>{{cargo}}</code> <code>{{empresa}}</code></td><td>Cargo y empresa del contacto (de LinkedIn o de tus contactos de Google).</td></tr>
+  <tr><td><code>{{mi título}}</code> <code>{{mi nombre}}</code> <code>{{mi apellido}}</code> <code>{{mi nombre completo}}</code></td><td>Tus datos.</td></tr>
+  <tr><td><code>{{mi cargo}}</code> <code>{{mi empresa}}</code> <code>{{mi teléfono}}</code> <code>{{mi email}}</code> <code>{{mi web}}</code></td><td>Tus datos.</td></tr>
+  <tr><td><code>{{mi firma}}</code></td><td>Tu firma completa armada con tus datos, un dato por renglón (lo que no cargaste no aparece).</td></tr>
+  <tr><td><code>{{saludo}}</code></td><td>«Buen día», «Buenas tardes» o «Buenas noches» según la hora.</td></tr>
+  <tr><td><code>{{nombre|amigo}}</code></td><td>Si no encuentra el dato, usa lo que va después de la barra. Sin respaldo, la variable desaparece y se acomoda el espacio.</td></tr>
+  <tr><td><code>{{fecha}}</code> <code>{{fecha +3 días}}</code> <code>{{fecha +2 hábiles}}</code></td><td>Hoy, dentro de 3 días corridos, o dentro de 2 días hábiles (sin fines de semana ni feriados), por ejemplo «miércoles 9 de diciembre».</td></tr>
+  <tr><td><code>{{si hábil|texto|otro texto}}</code></td><td>Un texto si hoy es día hábil y otro si es fin de semana o feriado.</td></tr>
+</table>
+<h3>Feriados y contactos de Google</h3>
+<ul>
+  <li><b>Feriados</b>: los de Argentina vienen incluidos; podés sumar otros países y marcar días no laborables propios tocando el calendario.</li>
+  <li><b>Contactos de Google</b> (opcional): conectá una o varias cuentas para completar nombre, cargo y empresa cuando la página no los muestra (un número sin agendar en WhatsApp, un email en Gmail). Solo se leen; la extensión nunca cambia tus contactos.</li>
+  <li><b>Importar y exportar</b>: pasá tus plantillas a un archivo o traelas de otro.</li>
+</ul>
+
+<h2 id="drive">Copia en Google Drive</h2>
+<p>En la configuración, «Entrar con Google». A partir de ahí tu diccionario, lo aprendido, tus ajustes y tus plantillas se copian solos en una carpeta privada de la extensión en tu Google Drive. En otra compu instalás Corrector Plus, entrás con la misma cuenta y aparece todo. Los datos no pasan por ningún servidor nuestro. También podés guardar una copia en un archivo («Copia en archivo»).</p>
+
+<h2 id="problemas">Si algo no anda</h2>
+<ul>
+  <li><b>No subraya nada en una página</b>: recargá la página (F5). Pasa con las páginas que ya estaban abiertas cuando se instaló o actualizó la extensión.</li>
+  <li><b>Marca como error un nombre, un apellido o una palabra técnica</b>: «Agregar al diccionario» y no la marca más.</li>
+  <li><b>No aparece «✎ Reescribir» o la IA dice que no está disponible</b>: hace falta Google Chrome 138 o más nuevo y bajar el modelo en la configuración («Reescribir con IA» → «Descargar modelo»). La descarga puede tardar unos minutos.</li>
+  <li><b>No aparece el botón azul de plantillas</b>: fijate en la página de plantillas, «Botón de plantillas», que el sitio esté tildado.</li>
+  <li><b>En otra compu no aparecen mis palabras o plantillas</b>: entrá con la misma cuenta de Google en las dos.</li>
+</ul>
+
+</main>
+</div>
+<script src="ayuda.js"></script>
+</body>
+</html>

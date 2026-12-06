@@ -11,6 +11,7 @@ await esbuild.build({
     content: 'src/content.ts',
     options: 'src/options-page.ts',
     plantillas: 'src/plantillas-page.ts',
+    ayuda: 'src/ayuda-page.ts',
   },
   bundle: true,
   outdir: 'dist',
@@ -44,6 +45,8 @@ cpSync('src/offscreen.html', 'dist/offscreen.html');
 cpSync('src/options.html', 'dist/options.html');
 cpSync('src/herramientas.html', 'dist/herramientas.html');
 cpSync('src/plantillas.html', 'dist/plantillas.html');
+cpSync('src/ayuda.html', 'dist/ayuda.html');
+cpSync('ayuda', 'dist/ayuda', { recursive: true });
 cpSync('dict', 'dist/dict', { recursive: true });
 cpSync('model', 'dist/model', { recursive: true });
 cpSync('icons', 'dist/icons', { recursive: true, filter: (f) => !f.endsWith('.svg') });

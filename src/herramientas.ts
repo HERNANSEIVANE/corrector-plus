@@ -274,6 +274,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
         H('p', { className: 'volver' }, H('a', { href: 'options.html', id: 'volver', textContent: '← Volver a Corrector Plus' })),
         H('h1', { textContent: 'Traducir y parafrasear' }),
         H('div', { className: 'carpetas', role: 'group' }, tabT, tabP),
+        H('p', { className: 'ayuda-link' }, H('a', { href: 'ayuda.html#traducir', target: '_blank', textContent: '❓ Ayuda' })),
       ),
       H(
         'main',
