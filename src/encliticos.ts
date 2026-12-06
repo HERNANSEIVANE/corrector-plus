@@ -1,0 +1,73 @@
+// Verbos con pronombres pegados (victimizarse, dárselo, victimizándose): es_AR no los trae para todos
+// los verbos, así que se aceptan si el infinitivo o el gerundio existe.
+// También: sugerencias para errores de dos letras («viticimizarse» → «victimizarse»), que nspell no encuentra.
+type Known = (word: string) => boolean;
+
+const CLITIC = /(?:me|te|se|nos|os|lo|la|le|los|las|les)$/;
+const unaccent = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
+
+export function isEnclitic(word: string, known: Known): boolean {
+  let rest = word.toLowerCase();
+  for (let i = 0; i < 2; i++) {
+    const c = CLITIC.exec(rest);
+    if (!c || c.index < 2) return false;
+    rest = rest.slice(0, c.index);
+    // Tilde: infinitivo con un pronombre, sin tilde (victimizarse); con dos, con tilde (dárselo);
+    // gerundio, siempre con tilde (dándole, victimizándose).
+    const stem = unaccent(rest);
+    const m = /^(.*)(ar|er|ir|ando|iendo|yendo)$/.exec(stem);
+    if (!m || !known(stem)) continue;
+    const accented = m[1] + m[2].replace(/[aei](?=r$|ndo$)/, (v) => ({ a: 'á', e: 'é', i: 'í' })[v]!);
+    const gerund = m[2].endsWith('ndo');
+    if (rest === (gerund || i === 1 ? accented : stem)) return true;
+  }
+  return false;
+}
+
+const LETTERS = 'abcdefghijklmnñopqrstuvwxyzáéíóúü';
+
+function edits1(w: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i <= w.length; i++) {
+    const a = w.slice(0, i);
+    const b = w.slice(i);
+    if (b) out.push(a + b.slice(1));
+    if (b.length > 1) out.push(a + b[1] + b[0] + b.slice(2));
+    for (const l of LETTERS) {
+      if (b) out.push(a + l + b.slice(1));
+      out.push(a + l + b);
+    }
+  }
+  return out;
+}
+
+// Borrar o dar vuelta letras: lo barato para el segundo paso.
+function cheapEdits(w: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < w.length; i++) {
+    out.push(w.slice(0, i) + w.slice(i + 1));
+    if (i + 1 < w.length) out.push(w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2));
+  }
+  return out;
+}
+
+// Palabras a dos cambios: uno cualquiera y otro de borrar o dar vuelta letras.
+export function farSuggestions(word: string, known: Known, max = 5): string[] {
+  const w = word.toLowerCase();
+  if (w.length < 5 || w.length > 30) return [];
+  const found = new Set<string>();
+  const first = edits1(w);
+  for (const e of first) if (known(e)) found.add(e);
+  if (!found.size) {
+    for (const e of first) {
+      for (const e2 of cheapEdits(e)) {
+        if (e2.length >= 3 && known(e2)) found.add(e2);
+        if (found.size >= max * 4) break;
+      }
+      if (found.size >= max * 4) break;
+    }
+  }
+  found.delete(w);
+  const upper = /^\p{Lu}/u.test(word);
+  return [...found].slice(0, max).map((s) => (upper ? s[0]!.toUpperCase() + s.slice(1) : s));
+}

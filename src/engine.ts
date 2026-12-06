@@ -11,6 +11,7 @@ import { findOpeners } from './punct';
 import { atSentenceStart, findRules } from './reglas';
 import { spanishVariants } from './variants';
 import { isVoseo, voseoFix } from './voseo';
+import { farSuggestions, isEnclitic } from './encliticos';
 
 export const MAX_CHECK_LEN = 50_000;
 export { MAX_SUGGESTIONS };
@@ -95,7 +96,7 @@ function nearUserWords(word: string, userWords: Iterable<string>): string[] {
 export function createEngine(aff: string, dic: string): SpellEngine {
   const spell = nspell(aff, dic);
   const known = (w: string) => spell.correct(w);
-  const dict = { correct: (w: string) => known(w) || isVoseo(w, known) };
+  const dict = { correct: (w: string) => known(w) || isVoseo(w, known) || isEnclitic(w, known) };
   let model: Bigram | null = null;
   let openers: Openers | undefined;
   let comas: Comas | undefined;
@@ -143,6 +144,8 @@ export function createEngine(aff: string, dic: string): SpellEngine {
         ...(fix ? [fix] : []),
         ...rioplatense(spanishVariants(word, dict.correct), spell.suggest(word), model),
       ];
+      // nspell solo mira a un cambio de distancia: si no encontró nada, se buscan palabras a dos cambios.
+      if (!all.length) all.push(...rioplatense([], farSuggestions(word, dict.correct), model));
       return [...new Set(all)].slice(0, MAX_SUGGESTIONS);
     },
   };
