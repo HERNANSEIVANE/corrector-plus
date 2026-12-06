@@ -32,6 +32,10 @@ describe('motor con es_AR real', () => {
     expect(engine.suggest('Martin')[0]).toBe('Martín');
   });
 
+  it('abreviaturas comunes no se marcan («uds», «Ud.», «Sr.», «Lic.»)', () => {
+    expect(engine.check('No hay que aguantar por uds. Ud. y el Sr. Pérez, la Lic. Gómez, etc.').filter((r) => !r.kind || r.kind === 'spell')).toEqual([]);
+  });
+
   it('check: "hola cmo estás " marca solo "cmo"', () => {
     const text = 'hola cmo estás ';
     expect(handleRequest(engine, { type: 'check', text })).toEqual({

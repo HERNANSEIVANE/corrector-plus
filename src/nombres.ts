@@ -37,3 +37,10 @@ export const NOMBRES = [
   'Valdez', 'Villalba', 'Bustamante', 'Galeano', 'Leiva', 'Acosta', 'Molina', 'Morales', 'Castro', 'Rojas',
   'Silva', 'Vera', 'Ferreyra', 'Figueroa', 'Luna', 'Cabrera', 'Ponce', 'Vega', 'Navarro', 'Correa', 'Coronel', 'Escobar',
 ];
+
+// Abreviaturas de uso común que es_AR no trae («uds», «Sr.», «Lic.»). En minúscula: así valen también con mayúscula.
+export const ABREVIATURAS = [
+  'ud', 'uds', 'vd', 'vds', 'sr', 'sres', 'sra', 'sras', 'srta', 'dr', 'dres', 'dra', 'dras', 'lic', 'ing', 'arq', 'prof',
+  'cdor', 'cdora', 'esc', 'abog', 'etc', 'tel', 'cel', 'nro', 'nros', 'núm', 'pág', 'págs', 'aprox', 'depto', 'dpto',
+  'gral', 'av', 'avda', 'admin', 'adm', 'dto', 'cía', 'hs', 'min', 'seg', 'km', 'kg', 'cm', 'mm', 'mts',
+];
