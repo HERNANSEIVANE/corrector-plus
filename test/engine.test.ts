@@ -24,6 +24,14 @@ describe('motor con es_AR real', () => {
     engine = createEngine(aff, dic);
   }, 30_000);
 
+  it('nombres y apellidos: con tilde se aceptan y sin tilde sugieren la tilde primero', () => {
+    expect(engine.check('Hernán Rubén Sánchez y Lucas González')).toEqual([]);
+    expect(engine.check('Ruben Sanchez').map((r) => r.word)).toEqual(['Ruben', 'Sanchez']);
+    expect(engine.suggest('Ruben')[0]).toBe('Rubén');
+    expect(engine.suggest('Hernan')[0]).toBe('Hernán');
+    expect(engine.suggest('Martin')[0]).toBe('Martín');
+  });
+
   it('check: "hola cmo estás " marca solo "cmo"', () => {
     const text = 'hola cmo estás ';
     expect(handleRequest(engine, { type: 'check', text })).toEqual({

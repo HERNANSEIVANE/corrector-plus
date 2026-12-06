@@ -12,6 +12,7 @@ import { atSentenceStart, findRules } from './reglas';
 import { spanishVariants } from './variants';
 import { isVoseo, voseoFix } from './voseo';
 import { farSuggestions, isDiminutive, isEnclitic } from './encliticos';
+import { NOMBRES } from './nombres';
 
 export const MAX_CHECK_LEN = 50_000;
 export { MAX_SUGGESTIONS };
@@ -95,6 +96,8 @@ function nearUserWords(word: string, userWords: Iterable<string>): string[] {
 
 export function createEngine(aff: string, dic: string): SpellEngine {
   const spell = nspell(aff, dic);
+  // Nombres y apellidos con tilde que es_AR no trae («Hernán», «Sánchez»).
+  for (const n of NOMBRES) spell.add(n);
   const known = (w: string) => spell.correct(w);
   const dict = { correct: (w: string) => known(w) || isVoseo(w, known) || isEnclitic(w, known) || isDiminutive(w, known) };
   let model: Bigram | null = null;
@@ -146,7 +149,10 @@ export function createEngine(aff: string, dic: string): SpellEngine {
       ];
       // nspell solo mira a un cambio de distancia: si no encontró nada, se buscan palabras a dos cambios.
       if (!all.length) all.push(...rioplatense([], farSuggestions(word, dict.correct), model));
-      return [...new Set(all)].slice(0, MAX_SUGGESTIONS);
+      // Si solo le falta (o le sobra) la tilde, esa va primero, y con la misma mayúscula: «Ruben» → «Rubén», no «Roben».
+      const upper = /^\p{Lu}/u.test(word);
+      const rank = (s: string) => (fold(s) !== fold(word) ? 2 : /^\p{Lu}/u.test(s) === upper ? 0 : 1);
+      return [...new Set(all)].sort((a, b) => rank(a) - rank(b)).slice(0, MAX_SUGGESTIONS);
     },
   };
 }
