@@ -9,7 +9,7 @@ const SUSTANTIVOS = [
 const ADJETIVOS = ['jubilatorio', 'jubilatoria', 'interjurisdiccional', 'interempresarial', 'gerencial'];
 
 const VERBOS = [
-  'agendar', 'reagendar', 'reprogramar', 'parametrizar', 'customizar', 'gerenciar', 'tercerizar', 'laburar',
+  'agendar', 'reagendar', 'reprogramar', 'referenciar', 'parametrizar', 'customizar', 'gerenciar', 'tercerizar', 'laburar',
   'googlear', 'clickear', 'cliquear', 'scrollear', 'destildar', 'mailear', 'whatsappear',
 ];
 
