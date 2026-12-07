@@ -48,6 +48,10 @@ const ports: Ports = {
     const error = !res.ok && (known as readonly string[]).includes(res.error) ? (res.error as (typeof known)[number]) : 'fallo';
     return { ok: false, error, detail: 'detail' in res ? res.detail : undefined };
   },
+  async proofread(text) {
+    const res = await ask({ type: 'proofread', text });
+    return res.ok && 'type' in res && res.type === 'check' ? res.ranges : [];
+  },
   async translate(text, to) {
     const res = (await ask({ type: 'translate', text, to })) as TranslateResult | { ok: false; error: string };
     if (res.ok && 'text' in res) return { ok: true, text: res.text };

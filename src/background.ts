@@ -4,6 +4,7 @@ import { cleanLang, type Lang } from './idioma';
 import { applyLevel, ruleOf } from './reglas';
 import { handleGoogle, startSync } from './sync-bg';
 import type { Range } from './check';
+import { RULE_IA } from './redaccion';
 import { openUserDict, type Storage } from './userDict';
 
 const OFFSCREEN = 'offscreen.html';
@@ -138,6 +139,15 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         }),
       );
     })();
+    return true;
+  }
+  // Redacción con IA: se apaga como cualquier regla («Desactivar esta regla» o en las opciones).
+  if (msg.type === 'proofread' && typeof msg.text === 'string') {
+    void (async () => {
+      if ((await rulesOff).has(RULE_IA)) return sendResponse({ ok: true, type: 'check', ranges: [] });
+      await ensureOffscreen();
+      sendResponse(await visible(await chrome.runtime.sendMessage({ target: 'offscreen', type: 'proofread', text: msg.text, lang: await lang, userWords: await userWords })));
+    })().catch((err: unknown) => sendResponse({ ok: false, error: String(err) }));
     return true;
   }
   // Sinónimos y reescritura: van directo al offscreen con el idioma elegido.

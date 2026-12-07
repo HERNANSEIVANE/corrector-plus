@@ -293,6 +293,7 @@ export const KIND_RULES: Record<string, { id: string; message: string }> = {
   context: { id: 'CONTEXTO', message: 'Palabra que existe pero no suele ir después de la anterior (revisión por contexto).' },
   punct: { id: 'SIGNOS_APERTURA', message: 'Falta el signo de apertura ¿ o ¡.' },
   coma: { id: 'COMAS', message: 'Coma que falta o sobra.' },
+  ia: { id: 'IA_REDACCION', message: 'Revisión de la redacción con la IA de Chrome (palabras que faltan o sobran, concordancia).' },
 };
 export const ruleOf = (r: { rule?: string; kind?: string }) => r.rule ?? KIND_RULES[r.kind ?? 'spell']?.id;
 // La ortografía no se apaga entera: solo se ignora un caso (o se agrega la palabra al diccionario).

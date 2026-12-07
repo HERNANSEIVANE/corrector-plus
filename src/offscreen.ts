@@ -7,6 +7,7 @@ import { loadModule } from 'hunspell-asm';
 import { parseComas } from './comas';
 import { parseOpeners } from './openers';
 import { rewriteChecked, type Tone } from './ia';
+import { createProofreader } from './redaccion';
 import { parseThesaurus, synonyms, type Thesaurus } from './sinonimos';
 import { translateLong } from './textos';
 
@@ -108,6 +109,8 @@ const loadThesaurus = () =>
     throw err;
   }));
 
+const proofreader = createProofreader();
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg || msg.target !== 'offscreen') return;
   const lang = cleanLang(msg.lang);
@@ -131,6 +134,18 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       })
       .then(sendResponse)
       .catch((err: unknown) => sendResponse({ ok: false, error: 'fallo', detail: String(err) }));
+    return true;
+  }
+  if (msg.type === 'proofread' && typeof msg.text === 'string') {
+    const text = msg.text;
+    const userWords = Array.isArray(msg.userWords) ? (msg.userWords as string[]) : [];
+    void engineFor(lang)
+      .then((engine) => {
+        const invented = (ws: string[]) => (ws.length ? engine.check(ws.join(' '), userWords).filter((r) => !r.kind || r.kind === 'spell').map((r) => r.word) : []);
+        return proofreader.check(text, LANGS[lang].bases[0], invented);
+      })
+      .then((ranges) => sendResponse({ ok: true, type: 'check', ranges }))
+      .catch((err: unknown) => sendResponse({ ok: false, error: String(err) }));
     return true;
   }
   if (msg.type === 'invented' && typeof msg.text === 'string') {

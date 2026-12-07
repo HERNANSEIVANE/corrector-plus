@@ -586,3 +586,38 @@ describe('ignorar y desactivar también contexto, signos y comas', () => {
     expect(ruleOf({ kind: 'grammar', rule: 'HABER_SI' })).toBe('HABER_SI');
   });
 });
+
+describe('redacción con IA', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '';
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('tras la revisión común y una pausa más larga, suma lo de la IA sin pisar las otras reglas', async () => {
+    const ta = document.createElement('textarea');
+    document.body.append(ta);
+    const text = 'Esa fue primer computadora cmo.';
+    const spell: Range = { word: 'cmo', start: 27, end: 30 };
+    const ia: Range[] = [
+      { word: 'primer', start: 8, end: 14, kind: 'grammar', rule: 'IA_REDACCION', suggestions: ['mi primer'] },
+      { word: 'cmo', start: 27, end: 30, kind: 'grammar', rule: 'IA_REDACCION', suggestions: ['como'] },
+    ];
+    const p = { ...ports([spell]), proofread: vi.fn(async () => ia) };
+    const painter = painted();
+    const c = startCorrector(document, p, painter);
+    ta.focus();
+    ta.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    ta.value = text;
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(400);
+    expect(painter.paint).toHaveBeenLastCalledWith(ta, [spell]);
+    expect(p.proofread).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1300);
+    expect(p.proofread).toHaveBeenCalledWith(text);
+    expect(painter.paint).toHaveBeenLastCalledWith(ta, [ia[0], spell]);
+    c.stop();
+  });
+});

@@ -11,6 +11,7 @@ import { createPainter, type Painter } from './paint';
 import { replaceInField } from './replaceField';
 import { createScheduler } from './scheduler';
 import { shiftRanges } from './shift';
+import { RULE_IA } from './redaccion';
 
 export type Ports = {
   check(text: string): Promise<Range[]>;
@@ -27,6 +28,8 @@ export type Ports = {
   // Sinónimos agrupados por sentido y reescritura con la IA del navegador.
   synonyms?(word: string): Promise<string[][]>;
   rewrite?(text: string, tone: Tone): Promise<RewriteResult>;
+  // Redacción completa con la IA de Chrome (palabras que faltan o sobran); llega después de la revisión común.
+  proofread?(text: string): Promise<Range[]>;
   // Traducir lo seleccionado (IA de Chrome) y abrir la página «Traducir y parafrasear» con un texto.
   translate?(text: string, to: string): Promise<{ ok: true; text: string } | { ok: false; message: string }>;
   openTools?(text: string, mode: 'traducir' | 'parafrasear'): Promise<void>;
@@ -116,6 +119,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
 
   const leave = () => {
     scheduler.cancel();
+    aiScheduler.cancel();
     seq++;
     closeMenu();
     observer?.disconnect();
@@ -142,12 +146,37 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
     try {
       const found = notSkipped(el, text, await ports.check(text));
       if (my !== seq || host !== el) return;
-      ranges = found;
+      // Lo que marcó la IA en la pasada anterior se mantiene (corrido con la edición) hasta que vuelva a revisar.
+      const ai = ranges.filter((r) => r.rule === RULE_IA && text.slice(r.start, r.end) === r.word);
+      ranges = withAi(found, ai);
       lastText = text;
-      paint(el, found);
+      paint(el, ranges);
       observeField(el, text, found);
+      if (ports.proofread) aiScheduler.touch();
     } catch (err) {
       console.warn('[correctorcillo] revisión fallida', err);
+    }
+  };
+
+  // Lo de la IA solo donde no marcó nada otra regla (esas son más precisas).
+  const withAi = (found: Range[], ai: Range[]) => [
+    ...found,
+    ...ai.filter((a) => !found.some((f) => f.start < a.end && a.start < f.end)),
+  ].sort((a, b) => a.start - b.start);
+
+  const reviewAi = async () => {
+    const el = host;
+    if (!el || !ports.proofread) return;
+    const my = seq;
+    const { text } = readField(el);
+    if (!text || text !== lastText) return;
+    try {
+      const ai = notSkipped(el, text, await ports.proofread(text));
+      if (my !== seq || host !== el || readField(el).text !== text) return;
+      ranges = withAi(ranges.filter((r) => r.rule !== RULE_IA), ai);
+      paint(el, ranges);
+    } catch (err) {
+      console.warn('[correctorcillo] revisión de redacción fallida', err);
     }
   };
 
@@ -182,6 +211,10 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
   scheduler = createScheduler(300, () => {
     void review();
   }, 1000);
+  // La IA tarda más: espera una pausa más larga en la escritura.
+  const aiScheduler = createScheduler(1200, () => {
+    void reviewAi();
+  });
 
   const inHost = (t: EventTarget | null): t is Element =>
     t instanceof Element && !!host && (t === host || host.contains(t));

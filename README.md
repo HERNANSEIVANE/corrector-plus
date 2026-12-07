@@ -43,6 +43,7 @@ Nació como fork de [Correctorcillo](https://github.com/Fierillo/correctorcillo)
 - **Idiomas**: Español (Rioplatense), el completo; Inglés (Estados Unidos) o Portugués (Brasil) con Hunspell en WebAssembly más espacios, puntuación, palabra repetida y mayúscula.
 - **Dos idiomas a la vez**: español o portugués + inglés. Corrige en el idioma principal y no marca las palabras en inglés («el meeting del deadline»).
 - **Gramática y estilo** al estilo LanguageTool (`src/reglas.ts`): más de 50 reglas con explicación, por ejemplo «haber si» → «a ver si», «e echo» → «he hecho», «habían muchas» → «había», dequeísmo y queísmo, tildes diacríticas, «de el» → «del», palabras juntas («aveces»), espacios y puntuación, y redundancias («subir arriba»).
+- **Redacción completa con IA**: cada oración pasa por la IA integrada de Chrome (Gemini Nano, en tu compu) para ver palabras que faltan o sobran y concordancia («Esa fue primer computadora» → «mi primer»; «la reunión fue muy productivo» → «productiva»). Solo se marcan cambios chicos y con palabras que existen; si la IA reescribe de más, no se muestra nada (`src/redaccion.ts`).
 - **Contexto** por pares de palabras (`contexto.bin.gz`): «que pazo con» → «pasó».
 - **Aperturas ¿ y ¡** (`aperturas.tsv.gz`): si una pregunta o exclamación cierra sin abrir.
 - **Comas** (`comas.tsv.gz`): solo las casi seguras («Es caro pero vale» → «Es caro, pero vale»).
