@@ -2,40 +2,61 @@
 
 <img src="icons/icono-128.png" width="64" alt="">
 
-Corrector ortográfico y gramatical en español rioplatense (con voseo) para Brave y Chromium, con inglés (EE. UU.) y portugués (Brasil) como opción.
-Todo corre en el navegador: sin red, sin enviar lo que escribís.
+Extensión de Chrome que corrige ortografía, gramática y estilo mientras escribís (español rioplatense con voseo, inglés de Estados Unidos y portugués de Brasil), traduce y reescribe con la IA integrada de Chrome, y pega plantillas de mensajes que se completan solas con los datos de cada contacto.
+La corrección y la IA corren en tu computadora: lo que escribís no se envía a ningún servidor.
 
-![versión 0.9.0](https://img.shields.io/badge/versión-0.9.0-2563eb)
+**Instalar:** [Chrome Web Store](https://chromewebstore.google.com/detail/elkhkkfhmncenfjodkmlkbgkglmioflk)
+
+![versión 1.2.1](https://img.shields.io/badge/versión-1.2.1-2563eb)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![Vitest](https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white)
 ![pnpm](https://img.shields.io/badge/pnpm-F9A03F?logo=pnpm&logoColor=white)
 ![esbuild](https://img.shields.io/badge/esbuild-FFCF00?logo=esbuild&logoColor=black)
 ![licencia MIT](https://img.shields.io/badge/licencia-MIT-22c55e)
 
-## Qué hace
+Nació como fork de [Correctorcillo](https://github.com/Fierillo/correctorcillo) (el corrector base) y suma traductor, parafraseo, plantillas de mensajes, copia en Google Drive y ayuda con capturas.
 
-- **Ortografía** con diccionario `es_AR` y voseo (`tenés`, `mirá`). Las sugerencias se quedan con las palabras que se usan en el Río de la Plata, ordenadas por frecuencia en el corpus argentino («ahi» → «ahí», «ah»; nada de «phi»).
-- **Idioma** a elección en las opciones: Español (Rioplatense), el completo; Inglés (Estados Unidos) o Portugués (Brasil), con ortografía por Hunspell en WebAssembly más espacios, puntuación, palabra repetida y mayúscula.
-- **Sinónimos**: doble clic sobre una palabra y aparecen agrupados por sentido; un clic la reemplaza. Encuentra plurales y femeninos y los adapta («lindas» → «bonitas»). Local, con el tesauro de LibreOffice (`model/sinonimos.tsv.gz`).
-- **Reescribir con IA**: al seleccionar una frase aparece «✎ Reescribir» con tres tonos (más formal, más natural, más claro), «Otra versión» y «Reemplazar». La IA no puede inventar palabras: cada versión pasa por el corrector y, si trae palabras que no existen, se vuelve a pedir prohibiéndolas (hasta 3 veces; si no, no se muestra). Usa la IA integrada del navegador (Gemini Nano, Prompt API o Rewriter API): corre en la compu y el texto no sale. Funciona en Google Chrome 138 o más nuevo; Brave no la trae y la extensión lo avisa. El modelo se descarga una vez desde las opciones.
-- **Dos idiomas a la vez**: «Español (Rioplatense) + Inglés (Estados Unidos)» y «Portugués (Brasil) + Inglés (Estados Unidos)». Corrige en el idioma principal y no marca las palabras que existen en inglés («el meeting del deadline»).
-- **Gramática y estilo** al estilo LanguageTool (`src/reglas.ts`): más de 50 reglas con explicación, por ejemplo «haber si» → «a ver si», «e echo» → «he hecho», «habían muchas» → «había», dequeísmo y queísmo, tildes diacríticas («¿que?», «para mi.», «no se si»), contracciones («de el» → «del»), espacios y puntuación, mayúscula tras punto y redundancias («subir arriba»).
-- **Diccionario personal**: acepta flexiones (plurales y géneros) y las sugiere si escribís parecido.
+## Lo nuevo de Corrector Plus
+
+- **Traductor** entre español, inglés y portugués con la IA de Chrome: texto pegado, un link o un documento (por ejemplo, un PDF). Detecta el idioma, invierte con un clic, copia o exporta a PDF. También con clic derecho → «Traducir con Corrector Plus».
+- **Parafrasear** textos largos, links o archivos eligiendo el tono, con exportación a PDF. Clic derecho → «Parafrasear con Corrector Plus».
+- **Plantillas de mensajes** en carpetas, con un botón para pegarlas en los sitios que elijas (LinkedIn, WhatsApp Web, Gmail):
+  - Variables del contacto abierto (`{{nombre}}`, `{{empresa}}`, `{{cargo}}`…), `{{saludo}}` según la hora y palabra de respaldo cuando falta el dato.
+  - Los datos corregidos de un contacto quedan guardados para la próxima.
+  - Fechas automáticas (`{{fecha +3 hábiles}}`) con feriados de Argentina y de otros países.
+  - **Mis datos**: título, cargo, empresa, teléfono, email, web y `{{mi firma}}`.
+  - Contactos de Google (opcional, una o varias cuentas) para completar nombre, cargo y empresa.
+  - Importar y exportar plantillas.
+- **Copia en Google Drive** (opcional): al entrar con Google, palabras, ajustes y plantillas se guardan en la carpeta privada de la app en tu Drive. Entre dos compus se fusionan (suma lo agregado y respeta lo borrado). También se puede guardar una copia en archivo.
+- **Ayuda** con capturas, accesible desde todas las pantallas.
+- **Mejoras al corrector**:
+  - «Agregar al diccionario», «Ignorar acá» y «Desactivar esta regla» desde la tarjeta y desde el panel del contador.
+  - Nivel de corrección estricto o suave; mayúscula al empezar texto o párrafo.
+  - Verbos con pronombres pegados, diminutivos (grupito, cafecito) y palabras con dos letras mal («viticimizarse» → «victimizarse»).
+  - Nombres y apellidos argentinos con tilde (Hernán, Sánchez), profesiones y cargos en femenino y plural, abreviaturas (uds., Sr., Lic.) y siglas comunes.
+  - Tilde en sustantivos tipo «es medica» → «médica», «el numero» → «número».
+  - Lo aprendido por contexto se puede buscar, editar y borrar.
+
+## Cómo va el corrector
+
+- **Ortografía** con diccionario `es_AR` y voseo (`tenés`, `mirá`). Las sugerencias se ordenan por frecuencia en el corpus argentino («ahi» → «ahí», «ah»; nada de «phi»).
+- **Idiomas**: Español (Rioplatense), el completo; Inglés (Estados Unidos) o Portugués (Brasil) con Hunspell en WebAssembly más espacios, puntuación, palabra repetida y mayúscula.
+- **Dos idiomas a la vez**: español o portugués + inglés. Corrige en el idioma principal y no marca las palabras en inglés («el meeting del deadline»).
+- **Gramática y estilo** al estilo LanguageTool (`src/reglas.ts`): más de 50 reglas con explicación, por ejemplo «haber si» → «a ver si», «e echo» → «he hecho», «habían muchas» → «había», dequeísmo y queísmo, tildes diacríticas, «de el» → «del», palabras juntas («aveces»), espacios y puntuación, y redundancias («subir arriba»).
 - **Contexto** por pares de palabras (`contexto.bin.gz`): «que pazo con» → «pasó».
 - **Aperturas ¿ y ¡** (`aperturas.tsv.gz`): si una pregunta o exclamación cierra sin abrir.
-- **Comas** (`comas.tsv.gz`): marca solo las que el modelo da casi por seguras («Es caro pero vale» → «Es caro, pero vale»; «El, perro» → «El perro»).
-- **Aprendizaje local** mientras escribís: prioriza los typos que corregís seguido, suma tus pares de palabras al contexto y recuerda «No marcar acá».
-- **Opciones**: tu diccionario con buscador, de a 10 palabras por página, para agregar, editar y borrar (también varias a la vez, seleccionándolas); además ver, exportar e importar lo aprendido (palabras, correcciones, typos y bigramas).
+- **Comas** (`comas.tsv.gz`): solo las casi seguras («Es caro pero vale» → «Es caro, pero vale»).
+- **Sinónimos** con doble clic, agrupados por sentido y adaptados a plural y femenino («lindas» → «bonitas»). Tesauro de LibreOffice, local.
+- **Reescribir con IA**: al seleccionar una frase, «✎ Reescribir» la propone más formal, más natural o más clara. Nunca muestra palabras inventadas: cada versión pasa por el corrector y, si trae palabras que no existen, se vuelve a pedir prohibiéndolas. Usa la IA integrada de Chrome 138 o más nuevo (Gemini Nano), en tu compu.
+- **Diccionario personal** con buscador y páginas de a 10: agregar, editar y borrar (de a una o varias). Acepta solos el plural y el femenino.
+- **Aprendizaje local**: prioriza los typos que corregís seguido y suma tus pares de palabras al contexto. Todo se puede exportar e importar.
 
 En la página, mientras escribís:
 
 - Subrayado rojo (ortografía), punteado ámbar (gramática, contexto, coma o signo) y punteado azul (estilo).
-- **Clic sobre lo subrayado**: tarjeta con la categoría, la explicación y las correcciones a un clic. También con clic derecho.
-- **Contador** en la esquina del campo con la cantidad de problemas; al hacer clic, panel con todos y su corrección.
-- En las reglas: «Ignorar acá» o «Desactivar esta regla» (se reactivan desde las opciones).
-- Anda también en campos donde el sitio apaga el corrector del navegador (`spellcheck="false"`), dentro de Shadow DOM y en iframes de editores; no corrige editores de código.
-
-Clic en el ícono para elegir el idioma, tu diccionario y las reglas desactivadas.
+- **Clic sobre lo subrayado** (o clic derecho): tarjeta con la categoría, la explicación y las correcciones a un clic.
+- **Contador** en la esquina del campo; al hacer clic, panel con todos los problemas y sus acciones.
+- Anda también donde el sitio apaga el corrector del navegador (`spellcheck="false"`), dentro de Shadow DOM y en iframes de editores; no corrige editores de código.
 
 ## Cómo revisa un texto
 
@@ -67,16 +88,16 @@ flowchart TB
   F --> G
 ```
 
-Los modelos base (`contexto`, `aperturas`, `comas`) vienen fijos con la extensión. Lo que cambia solo es lo que se guarda en tu Brave.
+Los modelos base (`contexto`, `aperturas`, `comas`) vienen fijos con la extensión. Lo que cambia es lo que se guarda en tu navegador (y en tu Drive, si entraste con Google).
 
-## Instalación
+## Instalación desde el código
 
 ```sh
 pnpm install
 pnpm build
 ```
 
-1. Abrí `brave://extensions` (o `chrome://extensions`).
+1. Abrí `chrome://extensions`.
 2. Activá el modo desarrollador.
 3. Cargá la carpeta `dist/` como extensión sin empaquetar.
 
