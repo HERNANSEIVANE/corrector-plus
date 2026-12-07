@@ -2,7 +2,7 @@
 import { BOOK_KEY, parseAccounts } from './contactos';
 import { fetchContacts, forgetTokens, getToken, GoogleError, readBackup, SCOPE_CONTACTS, SCOPE_LOGIN, writeBackup } from './google';
 import { cleanWords } from './prefs';
-import { ACCOUNT_KEY, BACKUP_KEYS, CONTACT_ACCOUNTS_KEY, parseSnapshot, plan, SYNC_META_KEY, SYNC_STATE_KEY, type SyncState } from './respaldo';
+import { ACCOUNT_KEY, BACKUP_KEYS, CONTACT_ACCOUNTS_KEY, parseSnapshot, plan, SYNC_BASE_KEY, SYNC_META_KEY, SYNC_STATE_KEY, type SyncState } from './respaldo';
 
 const local = chrome.storage.local;
 const isBackupKey = (k: string) => (BACKUP_KEYS as readonly string[]).includes(k);
@@ -39,7 +39,8 @@ export function syncNow(interactive = false): Promise<SyncState> {
       await metaChain;
       const got = await local.get(null);
       const meta = (got[SYNC_META_KEY] ?? {}) as Record<string, number>;
-      const p = plan(got, meta, remote, Date.now());
+      const base = (got[SYNC_BASE_KEY] ?? null) as Record<string, unknown> | null;
+      const p = plan(got, meta, remote, Date.now(), base);
       const entries = Object.entries(p.apply);
       if (entries.length) {
         // Solo se escriben los que cambian (si el valor es igual, el navegador no avisa y el aviso quedaría colgado).
@@ -55,6 +56,8 @@ export function syncNow(interactive = false): Promise<SyncState> {
         await local.set({ [SYNC_META_KEY]: m2 });
       }
       if (p.upload) await writeBackup(token, p.upload);
+      // Lo que quedó igual en esta compu y en Drive es la base de la próxima fusión.
+      await local.set({ [SYNC_BASE_KEY]: p.synced });
       const state = { last: Date.now(), error: '' };
       await setState(state);
       return state;
@@ -122,7 +125,7 @@ export function handleGoogle(msg: Msg, reply: (r: unknown) => void): boolean {
       return run(async () => {
         const email = await account();
         if (email) forgetTokens(email);
-        await local.set({ [ACCOUNT_KEY]: null, [SYNC_STATE_KEY]: { last: 0, error: '' } });
+        await local.set({ [ACCOUNT_KEY]: null, [SYNC_STATE_KEY]: { last: 0, error: '' }, [SYNC_BASE_KEY]: null });
         return { ok: true };
       });
     case 'syncNow':
