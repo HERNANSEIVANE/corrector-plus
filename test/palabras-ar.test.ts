@@ -16,3 +16,18 @@ test('las sugerencias no se repiten', async () => {
   expect(capSuggestions({}, ['referencia', 'referencia', 'referencias'])).toEqual(['referencia', 'referencias']);
   expect(capSuggestions({ cap: true }, ['casa', 'Casa'])).toEqual(['Casa']);
 });
+
+test('verbos con prefijo, derivados y verbos del corpus no se marcan', () => {
+  for (const w of ['reprogramar', 'reprogramalo', 'reformular', 'renegociar', 'desregular', 'reinterpretar', 'refinanciar',
+    'sobrerrepresentación', 'exministro', 'concientizar', 'concientización', 'cuestionamiento', 'empoderamiento',
+    'invaluable', 'infaltable', 'disfrutable', 'sorpresivamente', 'precedentemente', 'anímicamente', 'monitorear',
+    'posteado', 'postealo', 'viralizó', 'recomendale'])
+    expect(marca(w), w).toBe(false);
+});
+
+test('los errores de verdad se siguen marcando', () => {
+  for (const w of ['practicamente', 'unicamente', 'rapidamente', 'especificamente', 'publicamente', 'increible',
+    'economico', 'preveer', 'desicion', 'ocaciones', 'deshechar', 'redimiento', 'contrucción', 'revision', 'reunion',
+    'recien', 'transmision', 'comunicacion', 'telefonicamente', 'sólamente'])
+    expect(marca(w), w).toBe(true);
+});

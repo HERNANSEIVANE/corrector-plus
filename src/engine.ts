@@ -17,6 +17,8 @@ import { NOMBRES_AR } from './nombres-ar';
 import { PROFESIONES } from './oficios';
 import { PALABRAS_AR } from './palabras-ar';
 import { isSigla } from './siglas';
+import { isPrefixed } from './prefijos';
+import { isDerived } from './derivadas';
 
 export const MAX_CHECK_LEN = 50_000;
 export { MAX_SUGGESTIONS };
@@ -103,7 +105,11 @@ export function createEngine(aff: string, dic: string): SpellEngine {
   // Nombres y apellidos con tilde que es_AR no trae («Hernán», «Sánchez»).
   for (const n of new Set([...NOMBRES, ...NOMBRES_AR, ...ABREVIATURAS, ...PROFESIONES, ...PALABRAS_AR])) spell.add(n);
   const known = (w: string) => spell.correct(w);
-  const dict = { correct: (w: string) => known(w) || isSigla(w) || isVoseo(w, known) || isEnclitic(w, known) || isDiminutive(w, known) };
+  const base = (w: string) => known(w) || isVoseo(w, known) || isEnclitic(w, known) || isDiminutive(w, known);
+  const full = (w: string) => base(w) || isDerived(w, base);
+  // Tras un prefijo, sin diminutivos: «nomico» pasa como diminutivo y dejaría pasar «economico».
+  const afterPrefix = (w: string) => known(w) || isVoseo(w, known) || isEnclitic(w, known) || isDerived(w, base);
+  const dict = { correct: (w: string) => full(w) || isSigla(w) || isPrefixed(w, afterPrefix) };
   let model: Bigram | null = null;
   let openers: Openers | undefined;
   let comas: Comas | undefined;
