@@ -32,6 +32,28 @@ const QUANT = 'muchos|muchas|varios|varias|algunos|algunas|pocos|pocas|unos|unas
 const REPEAT_OK = new Set(['had', 'that', 'ha', 'very', 'so', 'bye', 'não', 'sim', 'muito', 'né', 'kk', 'rs', 'tchau', 'no', 'sí', 'si', 'ya', 'ja', 'je', 'ji', 'jo', 'dale', 'chau', 'muy', 'tan', 'bla', 'pum', 'toc', 'tic', 'ta', 'mmm', 'pero', 'nada', 'bueno', 'vamos', 'cada', 'poco']);
 const ABBR = new Set(['etc', 'ej', 'pág', 'págs', 'pag', 'nro', 'núm', 'num', 'aprox', 'tel', 'av', 'dr', 'dra', 'sr', 'sra', 'srta', 'ud', 'uds', 'vs', 'art', 'arts', 'inc', 'cap', 'lic', 'ing', 'prof', 'cía', 'cia', 'depto', 'dto', 'gral', 'p', 'pp', 'vol', 'fig', 'aa', 'ee', 'uu', 'e', 'i', 'a', 'm', 'p.ej', 'e.g', 'i.e', 'mr', 'mrs', 'ms', 'jr', 'st', 'no', 'approx', 'vs']);
 
+// Sustantivos y adjetivos esdrújulos que sin tilde coinciden con un verbo (medica, numero, practica).
+const ESDR: Record<string, string> = Object.fromEntries(
+  ['médico', 'médica', 'médicos', 'médicas', 'práctica', 'práctico', 'prácticas', 'prácticos', 'pública', 'público', 'públicas',
+    'públicos', 'crítica', 'crítico', 'críticas', 'críticos', 'fábrica', 'fábricas', 'réplica', 'rúbrica', 'música', 'química',
+    'químico', 'última', 'último', 'últimas', 'últimos', 'ánimo', 'página', 'páginas', 'límite', 'límites', 'término', 'términos',
+    'título', 'títulos', 'número', 'números', 'depósito', 'depósitos', 'cálculo', 'cálculos', 'círculo', 'vínculo', 'vínculos',
+    'válido', 'válida', 'líquido', 'estímulo', 'estímulos', 'íntimo', 'íntima', 'tránsito', 'crédito', 'créditos', 'mérito',
+    'méritos', 'artículo', 'artículos', 'catálogo', 'diálogo', 'específico', 'específica', 'genérico', 'genérica', 'cómputo',
+    'pronóstico', 'diagnóstico', 'súplica', 'lástima', 'cómplice', 'cómplices']
+    .map((w) => [w.normalize('NFD').replace(/́/g, '').normalize('NFC'), w]),
+);
+// Artículo y sustantivo tienen que concordar: «los numero» o «la practica» son pronombre + verbo.
+const ESDR_W = (re: RegExp) => Object.keys(ESDR).filter((w) => re.test(w)).join('|');
+const DET_TILDE = [
+  ['el|un|del|al|este|ese|aquel|su|mi|tu|nuestro|otro|cada|primer|nuevo|buen|gran|mismo', ESDR_W(/[oe]$/)],
+  ['los|unos|estos|esos|sus|mis|tus|nuestros|otros|nuevos|mismos', ESDR_W(/[oe]s$/)],
+  ['una|esta|esa|aquella|su|mi|tu|nuestra|otra|cada|primera|nueva|buena|gran|misma|toda', ESDR_W(/[ae]$/)],
+  ['las|unas|estas|esas|sus|mis|tus|nuestras|otras|nuevas|mismas', ESDR_W(/[ae]s$/)],
+  ['la', 'pagina|paginas|musica|ultima|medica|valida|intima|quimica|lastima'],
+].map(([det, w]) => `(?<=\\b(?:${det}) )(?=(?:${w})\\b)`).join('|');
+const COP = 'es|son|era|eran|fue|fueron|soy|sos|somos|sea|sean|muy|tan|más|bien';
+
 // Las que valen para cualquier idioma; el resto son solo del español.
 const UNIVERSAL = new Set(['PALABRA_REPETIDA', 'ESPACIOS_DOBLES', 'ESPACIO_ANTES_DE_SIGNO', 'FALTA_ESPACIO_COMA', 'FALTA_ESPACIO_PUNTO', 'COMA_DOBLE', 'DOS_PUNTOS', 'MAYUSCULA_INICIO']);
 
@@ -237,6 +259,13 @@ const RULES: Rule[] = [
     fix: to('de que'),
   },
 
+  // «Es medica», «el numero», «una practica»: sin tilde son formas de verbo (él medica, numero, practica),
+  // así que el diccionario no las marca; después de artículo, posesivo o «es/era/soy», van como sustantivo o adjetivo.
+  {
+    id: 'TILDE_SUSTANTIVO', kind: 'grammar', message: 'Como sustantivo o adjetivo, esta palabra lleva tilde.',
+    re: re(`(?:${DET_TILDE}|(?<=\\b(?:${COP}) ))(?<x>${Object.keys(ESDR).join('|')})\\b`),
+    fix: lowerMap(ESDR),
+  },
   {
     id: 'MAS_CANTIDAD', kind: 'grammar', message: 'Si indica cantidad, «más» lleva tilde. «Mas» sin tilde equivale a «pero».',
     re: re('(?<![,;]\\s*)\\b(?<x>mas)\\b'), fix: to('más'),

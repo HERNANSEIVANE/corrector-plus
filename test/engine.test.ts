@@ -32,6 +32,19 @@ describe('motor con es_AR real', () => {
     expect(engine.suggest('Martin')[0]).toBe('Martín');
   });
 
+  it('profesiones y oficios en femenino y plural («infectóloga», «kinesiólogas», «camarista»)', () => {
+    const spell = (t: string) => engine.check(t).filter((r) => !r.kind || r.kind === 'spell').map((r) => r.word);
+    expect(spell('Es médica infectóloga, kinesióloga, fonoaudióloga y camarista; las odontólogas, los gasistas, remiseros y albañiles.')).toEqual([]);
+    expect(spell('Ana Paula, Paola, Leandro y Ayelén Rossi')).toEqual([]);
+    expect(engine.suggest('infectologa')[0]).toBe('infectóloga');
+  });
+
+  it('«es medica», «el numero»: sustantivo sin tilde tras artículo o «es»; el verbo no se marca', () => {
+    const tilde = (t: string) => engine.check(t).filter((r) => r.rule === 'TILDE_SUSTANTIVO').map((r) => `${r.word}>${r.suggestions?.[0]}`);
+    expect(tilde('la madre es medica, el numero de la pagina y una practica')).toEqual(['medica>médica', 'numero>número', 'pagina>página', 'practica>práctica']);
+    expect(tilde('la practica todos los días, los numero, los publico mañana y se critica mucho')).toEqual([]);
+  });
+
   it('abreviaturas comunes no se marcan («uds», «Ud.», «Sr.», «Lic.»)', () => {
     expect(engine.check('No hay que aguantar por uds. Ud. y el Sr. Pérez, la Lic. Gómez, etc.').filter((r) => !r.kind || r.kind === 'spell')).toEqual([]);
   });
