@@ -1,4 +1,4 @@
-# Correctorcillo
+# Corrector Plus
 
 <img src="icons/icono-128.png" width="64" alt="">
 
