@@ -7,7 +7,7 @@ La corrección y la IA corren en tu computadora: lo que escribís no se envía a
 
 **Instalar:** [Chrome Web Store](https://chromewebstore.google.com/detail/elkhkkfhmncenfjodkmlkbgkglmioflk)
 
-![versión 1.2.1](https://img.shields.io/badge/versión-1.2.1-2563eb)
+![versión 1.2.2](https://img.shields.io/badge/versión-1.2.2-2563eb)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![Vitest](https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white)
 ![pnpm](https://img.shields.io/badge/pnpm-F9A03F?logo=pnpm&logoColor=white)
