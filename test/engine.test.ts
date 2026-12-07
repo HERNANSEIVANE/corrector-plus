@@ -39,6 +39,14 @@ describe('motor con es_AR real', () => {
     expect(engine.suggest('infectologa')[0]).toBe('infectóloga');
   });
 
+  it('más de 1000 nombres y apellidos; siglas solo tal cual se escriben', () => {
+    const spell = (t: string) => engine.check(t).filter((r) => !r.kind || r.kind === 'spell').map((r) => r.word);
+    expect(spell('Agostina Etcheverry, Thiago Giordano, Nehuén Namuncurá y Rayén Quispe')).toEqual([]);
+    expect(spell('El CEO de la PyME pidió el CUIT a la AFIP; dos ONGs y varias PyMEs.')).toEqual([]);
+    expect(spell('hola cmo estás')).toEqual(['cmo']);
+    expect(engine.suggest('cmo')).not.toContain('CMO');
+  });
+
   it('«es medica», «el numero»: sustantivo sin tilde tras artículo o «es»; el verbo no se marca', () => {
     const tilde = (t: string) => engine.check(t).filter((r) => r.rule === 'TILDE_SUSTANTIVO').map((r) => `${r.word}>${r.suggestions?.[0]}`);
     expect(tilde('la madre es medica, el numero de la pagina y una practica')).toEqual(['medica>médica', 'numero>número', 'pagina>página', 'practica>práctica']);

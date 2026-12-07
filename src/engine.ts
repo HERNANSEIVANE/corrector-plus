@@ -13,7 +13,9 @@ import { spanishVariants } from './variants';
 import { isVoseo, voseoFix } from './voseo';
 import { farSuggestions, isDiminutive, isEnclitic } from './encliticos';
 import { ABREVIATURAS, NOMBRES } from './nombres';
+import { NOMBRES_AR } from './nombres-ar';
 import { PROFESIONES } from './oficios';
+import { isSigla } from './siglas';
 
 export const MAX_CHECK_LEN = 50_000;
 export { MAX_SUGGESTIONS };
@@ -98,9 +100,9 @@ function nearUserWords(word: string, userWords: Iterable<string>): string[] {
 export function createEngine(aff: string, dic: string): SpellEngine {
   const spell = nspell(aff, dic);
   // Nombres y apellidos con tilde que es_AR no trae («Hernán», «Sánchez»).
-  for (const n of [...NOMBRES, ...ABREVIATURAS, ...PROFESIONES]) spell.add(n);
+  for (const n of new Set([...NOMBRES, ...NOMBRES_AR, ...ABREVIATURAS, ...PROFESIONES])) spell.add(n);
   const known = (w: string) => spell.correct(w);
-  const dict = { correct: (w: string) => known(w) || isVoseo(w, known) || isEnclitic(w, known) || isDiminutive(w, known) };
+  const dict = { correct: (w: string) => known(w) || isSigla(w) || isVoseo(w, known) || isEnclitic(w, known) || isDiminutive(w, known) };
   let model: Bigram | null = null;
   let openers: Openers | undefined;
   let comas: Comas | undefined;
