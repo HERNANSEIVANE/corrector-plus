@@ -260,3 +260,18 @@ describe('aprendido por contexto: buscar, editar y borrar varias', () => {
     expect(texts('#correcciones')).toEqual([]);
   });
 });
+
+describe('sitios donde no usar Corrector Plus', () => {
+  it('viene la SCBA; se agrega pegando un link y se borra', async () => {
+    expect(texts('#sitios')).toEqual(['notificaciones.scba.gov.ar']);
+    const input = document.querySelector<HTMLInputElement>('#sitios .sitio-nuevo')!;
+    input.value = 'https://www.ejemplo.com/editor?id=3';
+    document.querySelector<HTMLButtonElement>('#sitios button')!.click();
+    await tick();
+    expect(texts('#sitios')).toEqual(['ejemplo.com', 'notificaciones.scba.gov.ar']);
+    expect(store.data.sitiosApagados).toEqual(['ejemplo.com', 'notificaciones.scba.gov.ar']);
+    document.querySelector<HTMLButtonElement>('#sitios button[aria-label="Borrar «notificaciones.scba.gov.ar»"]')!.click();
+    await tick();
+    expect(store.data.sitiosApagados).toEqual(['ejemplo.com']);
+  });
+});

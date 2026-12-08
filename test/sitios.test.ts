@@ -1,0 +1,29 @@
+import { describe, expect, test } from 'vitest';
+import { cleanHost, DEFAULT_SITES_OFF, isOff, pageHost, parseSites } from '../src/sitios';
+
+describe('sitios apagados', () => {
+  test('limpia lo que se escribe o se pega', () => {
+    expect(cleanHost('https://notificaciones.scba.gov.ar/gestion/gestionpresentacion.aspx')).toBe('notificaciones.scba.gov.ar');
+    expect(cleanHost('  WWW.Ejemplo.com/algo ')).toBe('ejemplo.com');
+    expect(cleanHost('ejemplo.com:8080')).toBe('ejemplo.com');
+    expect(cleanHost('hola')).toBe('');
+    expect(cleanHost('')).toBe('');
+  });
+  test('de entrada viene el sitio de la SCBA; una lista guardada se respeta', () => {
+    expect(parseSites(undefined)).toEqual(DEFAULT_SITES_OFF);
+    expect(parseSites([])).toEqual([]);
+    expect(parseSites(['b.com', 'https://a.com/x', 'b.com', 3])).toEqual(['a.com', 'b.com']);
+  });
+  test('vale para el sitio y sus subdominios, no para parecidos', () => {
+    const s = ['scba.gov.ar'];
+    expect(isOff('notificaciones.scba.gov.ar', s)).toBe(true);
+    expect(isOff('scba.gov.ar', s)).toBe(true);
+    expect(isOff('www.scba.gov.ar', s)).toBe(true);
+    expect(isOff('noscba.gov.ar', s)).toBe(false);
+    expect(isOff('', s)).toBe(false);
+  });
+  test('en el iframe del editor cuenta el sitio de la página', () => {
+    expect(pageHost({ hostname: '', ancestorOrigins: { length: 1, 0: 'https://notificaciones.scba.gov.ar' } })).toBe('notificaciones.scba.gov.ar');
+    expect(pageHost({ hostname: 'mail.google.com' })).toBe('mail.google.com');
+  });
+});

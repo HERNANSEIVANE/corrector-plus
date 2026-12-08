@@ -2,6 +2,7 @@ import { startCorrector, type Ports } from './controller';
 import { startTemplates } from './plantillas-ui';
 import type { Response } from './engine';
 import type { RewriteResult } from './ia';
+import { isOff, pageHost, parseSites, SITES_OFF_KEY } from './sitios';
 import { TRANSLATE_ERRORS, type TranslateError, type TranslateResult } from './textos';
 
 async function ask(msg: object): Promise<Response | { ok: boolean }> {
@@ -79,9 +80,26 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'selection') sendResponse({ text: lastSelection });
 });
 
-startCorrector(document, ports, undefined, true);
-startTemplates(document, {
-  storage: chrome.storage.local,
-  openManager: () => void ask({ type: 'openTemplates' }),
-  openHelp: () => void ask({ type: 'openHelp' }),
+// En los sitios apagados no arranca nada; si se cambia la lista, se prende o se apaga en el momento.
+const host = pageHost(location);
+let running: Array<{ stop(): void }> = [];
+const start = () => {
+  if (running.length) return;
+  running = [
+    startCorrector(document, ports, undefined, true),
+    startTemplates(document, {
+      storage: chrome.storage.local,
+      openManager: () => void ask({ type: 'openTemplates' }),
+      openHelp: () => void ask({ type: 'openHelp' }),
+    }),
+  ];
+};
+const apply = (sites: string[]) => {
+  if (!isOff(host, sites)) return start();
+  for (const r of running) r.stop();
+  running = [];
+};
+void chrome.storage.local.get(SITES_OFF_KEY).then((r) => apply(parseSites(r[SITES_OFF_KEY])));
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes[SITES_OFF_KEY]) apply(parseSites(changes[SITES_OFF_KEY].newValue));
 });

@@ -5,6 +5,7 @@
 // La primera vez en una compu con datos propios, se suman.
 import { parseLearned } from './learned';
 import { mergeTemplates, parseStore, parseUsage } from './plantillas';
+import { SITES_OFF_KEY } from './sitios';
 import { cleanWords, LANG_KEY, LEARNED_KEY, LEVEL_KEY, mergeImport, RULES_OFF_KEY, WORDS_KEY } from './prefs';
 import { FERIADOS_KEY, parseOverrides } from './feriados';
 
@@ -17,7 +18,7 @@ export const SYNC_BASE_KEY = 'respaldoBase';
 
 export const BACKUP_KEYS = [
   WORDS_KEY, LEARNED_KEY, RULES_OFF_KEY, LANG_KEY, LEVEL_KEY,
-  'plantillas', 'plantillasUso', 'miPerfil', 'plantillasBoton', FERIADOS_KEY, CONTACT_ACCOUNTS_KEY, 'contactosGuardados',
+  'plantillas', 'plantillasUso', 'miPerfil', 'plantillasBoton', FERIADOS_KEY, CONTACT_ACCOUNTS_KEY, 'contactosGuardados', SITES_OFF_KEY,
 ] as const;
 
 export type Entry = { value: unknown; modified: number };
@@ -38,6 +39,7 @@ function merge(key: string, local: unknown, remote: unknown): unknown {
   switch (key) {
     case WORDS_KEY:
     case RULES_OFF_KEY:
+    case SITES_OFF_KEY:
       return [...new Set([...cleanWords(remote), ...cleanWords(local)])];
     case LEARNED_KEY:
       return mergeImport({ userWords: [], learned: parseLearned(remote) }, { userWords: [], learned: parseLearned(local) }).learned;
@@ -116,7 +118,7 @@ export function merge3(b: unknown, l: unknown, r: unknown, newer: 'l' | 'r'): un
 }
 
 // Datos que se suman en vez de ganar por fecha cuando no hay base guardada (compus que venían de una versión anterior).
-const SUMMABLE = new Set<string>([WORDS_KEY, RULES_OFF_KEY, LEARNED_KEY, 'plantillas', 'plantillasUso', FERIADOS_KEY, 'contactosGuardados', CONTACT_ACCOUNTS_KEY]);
+const SUMMABLE = new Set<string>([WORDS_KEY, RULES_OFF_KEY, SITES_OFF_KEY, LEARNED_KEY, 'plantillas', 'plantillasUso', FERIADOS_KEY, 'contactosGuardados', CONTACT_ACCOUNTS_KEY]);
 
 // «Mis datos»: una versión anterior de la extensión no conoce los campos nuevos (cargo, empresa…);
 // que no los traiga no quiere decir que se borraron.

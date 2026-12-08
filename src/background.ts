@@ -5,6 +5,7 @@ import { applyLevel, ruleOf } from './reglas';
 import { handleGoogle, startSync } from './sync-bg';
 import type { Range } from './check';
 import { RULE_IA } from './redaccion';
+import { cleanHost, parseSites, SITES_OFF_KEY } from './sitios';
 import { openUserDict, type Storage } from './userDict';
 
 const OFFSCREEN = 'offscreen.html';
@@ -230,9 +231,20 @@ function createMenus() {
   if (!chrome.contextMenus) return;
   void chrome.contextMenus.removeAll().then(() => {
     for (const [id, title] of MENUS) chrome.contextMenus.create({ id, title, contexts: ['selection', 'link', 'page'] });
+    chrome.contextMenus.create({ id: 'cp-sitio-off', title: 'No usar Corrector Plus en este sitio', contexts: ['page', 'editable', 'selection'] });
   });
 }
 chrome.contextMenus?.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === 'cp-sitio-off') {
+    const site = cleanHost(info.pageUrl ?? '');
+    if (site) {
+      void chrome.storage.local.get(SITES_OFF_KEY).then((r) => {
+        const sites = parseSites(r[SITES_OFF_KEY]);
+        if (!sites.includes(site)) return chrome.storage.local.set({ [SITES_OFF_KEY]: [...sites, site].sort() });
+      });
+    }
+    return;
+  }
   const modo = info.menuItemId === 'cp-parafrasear' ? 'parafrasear' : 'traducir';
   void (async () => {
     let texto = info.selectionText ?? '';
