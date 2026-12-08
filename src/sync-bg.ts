@@ -180,7 +180,8 @@ export function startSync() {
     if (a.name === 'respaldo' || a.name === 'respaldo-subir') void syncNow();
     if (a.name === 'contactos') void refreshAll();
   });
-  chrome.alarms.create('respaldo', { periodInMinutes: 30 });
+  // Cada 5 minutos trae lo de la otra compu (y sube lo pendiente): así lo que agregás en una aparece enseguida en la otra.
+  chrome.alarms.create('respaldo', { periodInMinutes: 5 });
   chrome.alarms.create('contactos', { periodInMinutes: 720 });
   chrome.runtime.onStartup.addListener(() => void syncNow());
 }
