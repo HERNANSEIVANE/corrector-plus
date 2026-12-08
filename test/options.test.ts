@@ -263,8 +263,12 @@ describe('aprendido por contexto: buscar, editar y borrar varias', () => {
 
 describe('sitios donde no usar Corrector Plus', () => {
   const sel = (site: string) => document.querySelector<HTMLSelectElement>(`#sitios select[aria-label="Qué no usar en ${site}"]`)!;
-  it('viene la SCBA sin los dos; se agrega con lo que no se usa, se cambia y se borra', async () => {
-    expect(texts('#sitios')).toEqual(['notificaciones.scba.gov.ar']);
+  it('empieza vacía; se agrega con lo que no se usa, se cambia y se borra', async () => {
+    expect(texts('#sitios')).toEqual([]);
+    const scbaInput = document.querySelector<HTMLInputElement>('#sitios .sitio-nuevo')!;
+    scbaInput.value = 'notificaciones.scba.gov.ar';
+    document.querySelector<HTMLButtonElement>('#sitios .agregar-sitio')!.click();
+    await tick();
     expect(sel('notificaciones.scba.gov.ar').value).toBe('ambos');
     const input = document.querySelector<HTMLInputElement>('#sitios .sitio-nuevo')!;
     input.value = 'https://www.ejemplo.com/editor?id=3';
