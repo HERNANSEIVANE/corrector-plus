@@ -3,7 +3,7 @@
 export const SITES_OFF_KEY = 'sitiosApagados';
 // De entrada: el editor de presentaciones de la SCBA se rompe con escritos largos (avisado por Hernán, 08/12/2026).
 export const DEFAULT_SITES_OFF = ['notificaciones.scba.gov.ar'];
-// Sitios donde solo el botón de plantillas no aparece (el corrector sigue). Empieza vacía.
+// Sitios donde no aparece el botón de plantillas. SITES_OFF_KEY: sitios donde no corrige. De entrada, la SCBA en las dos.
 export const TEMPLATE_SITES_OFF_KEY = 'plantillasSitiosApagados';
 
 // «https://www.ejemplo.com/algo» → «ejemplo.com». Vacío si no parece un sitio.

@@ -149,7 +149,7 @@ export function startTemplates(doc: Document, deps: TemplateDeps) {
   };
 
   const allowedHere = async () => {
-    const off = parseSites((await deps.storage.get(TEMPLATE_SITES_OFF_KEY))[TEMPLATE_SITES_OFF_KEY], []);
+    const off = parseSites((await deps.storage.get(TEMPLATE_SITES_OFF_KEY))[TEMPLATE_SITES_OFF_KEY]);
     if (isOff(pageHost(doc.location), off)) return false;
     const sites = parseButtonSites((await deps.storage.get(BUTTON_KEY))[BUTTON_KEY]);
     const site = siteOf(doc.location.hostname);

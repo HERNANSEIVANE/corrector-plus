@@ -104,17 +104,17 @@ describe('página de plantillas', () => {
     expect(area.data.plantillasBoton).toEqual({ linkedin: true, gmail: true, whatsapp: false, otros: true });
   });
 
-  it('sitios donde no usar plantillas: se agregan pegando el link y se borran', async () => {
-    const area = memory({});
+  it('la misma lista de sitios que en la configuración', async () => {
+    const area = memory({ sitiosApagados: ['a.com'], plantillasSitiosApagados: ['a.com', 'b.com'] });
     await startTemplatesAdmin(document, area, { confirm: () => true, prompt: () => null, download() {} });
-    type('.sitio-nuevo', 'https://www.ejemplo.com/chat');
+    expect([...document.querySelectorAll('.sitios-apagados .texto')].map((e) => e.textContent)).toEqual(['a.com', 'b.com']);
+    expect([...document.querySelectorAll<HTMLSelectElement>('.sitios-apagados .sitio-modo')].map((e) => e.value)).toEqual(['ambos', 'plantillas']);
+    type('.sitio-nuevo', 'c.com');
+    $<HTMLSelectElement>('.sitio-modo-nuevo').value = 'corrector';
     $('.agregar-sitio').click();
     await flush();
-    expect(area.data.plantillasSitiosApagados).toEqual(['ejemplo.com']);
-    expect([...document.querySelectorAll('.sitios-apagados .texto')].map((e) => e.textContent)).toEqual(['ejemplo.com']);
-    $('.borrar-sitio').click();
-    await flush();
-    expect(area.data.plantillasSitiosApagados).toEqual([]);
+    expect(area.data.sitiosApagados).toEqual(['a.com', 'c.com']);
+    expect(area.data.plantillasSitiosApagados).toEqual(['a.com', 'b.com']);
   });
 
   it('respaldo de una variable y fecha en días hábiles con el calendario de feriados', async () => {

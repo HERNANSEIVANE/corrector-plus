@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { cleanHost, DEFAULT_SITES_OFF, isOff, pageHost, parseSites } from '../src/sitios';
+import { listsOf, rowsOf } from '../src/sitios-ui';
 
 describe('sitios apagados', () => {
   test('limpia lo que se escribe o se pega', () => {
@@ -26,4 +27,10 @@ describe('sitios apagados', () => {
     expect(pageHost({ hostname: '', ancestorOrigins: { length: 1, 0: 'https://notificaciones.scba.gov.ar' } })).toBe('notificaciones.scba.gov.ar');
     expect(pageHost({ hostname: 'mail.google.com' })).toBe('mail.google.com');
   });
+});
+
+test('cada sitio con lo que no se usa: ida y vuelta entre filas y listas', () => {
+  const rows = rowsOf(['a.com', 'c.com'], ['a.com', 'b.com']);
+  expect(rows).toEqual([{ site: 'a.com', mode: 'ambos' }, { site: 'b.com', mode: 'plantillas' }, { site: 'c.com', mode: 'corrector' }]);
+  expect(listsOf(rows)).toEqual({ noCorrector: ['a.com', 'c.com'], noTemplates: ['a.com', 'b.com'] });
 });

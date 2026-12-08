@@ -1,4 +1,4 @@
-import { cleanHost, parseSites, TEMPLATE_SITES_OFF_KEY } from './sitios';
+import { sitesSection } from './sitios-ui';
 // Página «Plantillas»: carpetas, buscador, editor con variables, mis datos, importar y exportar.
 import { BOOK_KEY, parseAccounts } from './contactos';
 import { cleanWords } from './prefs';
@@ -405,41 +405,7 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
     });
     siteBoxes.append(h('label', { className: 'sitio' }, box, ` ${label}`));
   }
-  // Sitios puntuales donde no aparece el botón (el corrector sigue funcionando ahí).
-  let offSites = parseSites((await area.get(TEMPLATE_SITES_OFF_KEY))[TEMPLATE_SITES_OFF_KEY], []);
-  const offList = h('ul', { className: 'sitios-apagados' });
-  const offInput = h('input', { type: 'text', className: 'sitio-nuevo', placeholder: 'Por ejemplo: mail.google.com' });
-  offInput.setAttribute('aria-label', 'Sitio donde no mostrar el botón de plantillas');
-  const offAdd = h('button', { type: 'button', className: 'agregar-sitio', textContent: 'Agregar' });
-  const saveOff = async (next: string[], msg: string) => {
-    offSites = [...new Set(next)].sort();
-    await area.set({ [TEMPLATE_SITES_OFF_KEY]: offSites });
-    drawOff();
-    say(msg);
-  };
-  const drawOff = () => {
-    offList.replaceChildren(
-      ...(offSites.length
-        ? offSites.map((site) => {
-            const del = h('button', { type: 'button', className: 'borrar-sitio', textContent: 'Borrar' });
-            del.setAttribute('aria-label', `Borrar «${site}»`);
-            del.addEventListener('click', () => void saveOff(offSites.filter((x) => x !== site), `El botón vuelve a aparecer en ${site}.`));
-            return h('li', {}, h('span', { className: 'texto', textContent: site }), ' ', del);
-          })
-        : [h('li', { className: 'ayuda', textContent: 'Ninguno.' })]),
-    );
-  };
-  const addOff = () => {
-    const site = cleanHost(offInput.value);
-    if (!site) return say('Escribí un sitio, por ejemplo: mail.google.com', true);
-    offInput.value = '';
-    void saveOff([...offSites, site], `Listo: el botón de plantillas no aparece en ${site}.`);
-  };
-  offAdd.addEventListener('click', addOff);
-  offInput.addEventListener('keydown', (e) => {
-    if ((e as KeyboardEvent).key === 'Enter') addOff();
-  });
-  drawOff();
+  const sitesSec = await sitesSection(doc, area, say);
   const holidaysCal = calendar(() => null);
 
   // Países cuyos feriados cuentan. Argentina viene incluida; los otros se bajan de date.nager.at.
@@ -737,10 +703,7 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
           h('h2', { textContent: 'Botón de plantillas' }),
           h('p', { className: 'ayuda', textContent: 'Dónde aparece el botón azul en los campos de texto.' }),
           siteBoxes,
-          h('h3', { textContent: 'Sitios donde no usar plantillas' }),
-          h('p', { className: 'ayuda', textContent: 'En estos sitios no aparece el botón (el corrector sigue funcionando). Pegá el sitio o el link, o en la página: clic derecho → «No mostrar plantillas en este sitio». Para apagar todo Corrector Plus en un sitio, está la lista de la configuración.' }),
-          h('div', { className: 'fila' }, offInput, offAdd),
-          offList,
+          sitesSec,
           h('h2', { textContent: 'Feriados' }),
           h('p', { className: 'ayuda', textContent: 'Se usan para contar días hábiles en las fechas. Cuentan los feriados de todos los países que elijas (Argentina viene incluida). Tocá un día para marcarlo o desmarcarlo.' }),
           countriesRow,

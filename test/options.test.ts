@@ -262,16 +262,27 @@ describe('aprendido por contexto: buscar, editar y borrar varias', () => {
 });
 
 describe('sitios donde no usar Corrector Plus', () => {
-  it('viene la SCBA; se agrega pegando un link y se borra', async () => {
+  const sel = (site: string) => document.querySelector<HTMLSelectElement>(`#sitios select[aria-label="Qué no usar en ${site}"]`)!;
+  it('viene la SCBA sin los dos; se agrega con lo que no se usa, se cambia y se borra', async () => {
     expect(texts('#sitios')).toEqual(['notificaciones.scba.gov.ar']);
+    expect(sel('notificaciones.scba.gov.ar').value).toBe('ambos');
     const input = document.querySelector<HTMLInputElement>('#sitios .sitio-nuevo')!;
     input.value = 'https://www.ejemplo.com/editor?id=3';
-    document.querySelector<HTMLButtonElement>('#sitios button')!.click();
+    document.querySelector<HTMLSelectElement>('#sitios .sitio-modo-nuevo')!.value = 'plantillas';
+    document.querySelector<HTMLButtonElement>('#sitios .agregar-sitio')!.click();
     await tick();
     expect(texts('#sitios')).toEqual(['ejemplo.com', 'notificaciones.scba.gov.ar']);
-    expect(store.data.sitiosApagados).toEqual(['ejemplo.com', 'notificaciones.scba.gov.ar']);
+    expect(store.data.sitiosApagados).toEqual(['notificaciones.scba.gov.ar']);
+    expect(store.data.plantillasSitiosApagados).toEqual(['ejemplo.com', 'notificaciones.scba.gov.ar']);
+    const scba = sel('notificaciones.scba.gov.ar');
+    scba.value = 'corrector';
+    scba.dispatchEvent(new Event('change'));
+    await tick();
+    expect(store.data.plantillasSitiosApagados).toEqual(['ejemplo.com']);
+    expect(store.data.sitiosApagados).toEqual(['notificaciones.scba.gov.ar']);
     document.querySelector<HTMLButtonElement>('#sitios button[aria-label="Borrar «notificaciones.scba.gov.ar»"]')!.click();
     await tick();
-    expect(store.data.sitiosApagados).toEqual(['ejemplo.com']);
+    expect(store.data.sitiosApagados).toEqual([]);
+    expect(texts('#sitios')).toEqual(['ejemplo.com']);
   });
 });

@@ -6,7 +6,7 @@ import {
   cleanLevel, LANG_KEY, LEVEL_KEY, removeFix, removeWord, RULES_OFF_KEY, WORDS_KEY,
 } from './prefs';
 import { ruleMessage } from './reglas';
-import { cleanHost, parseSites, SITES_OFF_KEY } from './sitios';
+import { sitesSection } from './sitios-ui';
 import { cleanLang, LANGS, type Lang } from './idioma';
 import { aiStatus, downloadModel } from './ia';
 import { openUserDict, VALID } from './userDict';
@@ -232,36 +232,7 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
 
   const rulesOffList = h('ul');
 
-  // Sitios donde Corrector Plus no hace nada (ni corrector ni botón de plantillas).
-  let sitesOff = parseSites((await area.get(SITES_OFF_KEY))[SITES_OFF_KEY]);
-  const sitesList = h('ul', { id: 'sitios-apagados' });
-  const siteInput = h('input', { type: 'text', placeholder: 'Por ejemplo: notificaciones.scba.gov.ar', className: 'sitio-nuevo' });
-  siteInput.setAttribute('aria-label', 'Sitio donde no usar Corrector Plus');
-  const siteAdd = h('button', { type: 'button', textContent: 'Agregar' });
-  const saveSites = async (next: string[], msg: string) => {
-    sitesOff = [...new Set(next)].sort();
-    await area.set({ [SITES_OFF_KEY]: sitesOff });
-    drawSites();
-    say(msg);
-  };
-  const drawSites = () => {
-    sitesList.replaceChildren(
-      ...(sitesOff.length
-        ? sitesOff.map((site) => item(site, () => void saveSites(sitesOff.filter((x) => x !== site), `Corrector Plus vuelve a funcionar en ${site}.`)))
-        : [h('li', {}, h('span', { className: 'ayuda', textContent: 'Ninguno: funciona en todos los sitios.' }))]),
-    );
-  };
-  const addSite = () => {
-    const site = cleanHost(siteInput.value);
-    if (!site) return say('Escribí un sitio, por ejemplo: notificaciones.scba.gov.ar', true);
-    siteInput.value = '';
-    void saveSites([...sitesOff, site], `Listo: Corrector Plus no se usa en ${site}.`);
-  };
-  siteAdd.addEventListener('click', addSite);
-  siteInput.addEventListener('keydown', (e) => {
-    if ((e as KeyboardEvent).key === 'Enter') addSite();
-  });
-  drawSites();
+  const sitesSec = await sitesSection(doc, area, say);
 
 
   // Lista con buscador, de a 10 por página, selección para borrar varias y edición en el lugar.
@@ -562,11 +533,7 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
         h('h2', { textContent: 'Reglas de gramática y estilo' }),
         section('reglas-apagadas', h('h3', { textContent: 'Reglas desactivadas' }), h('p', { className: 'ayuda', textContent: 'Borrala de la lista para que vuelva a revisar.' }), rulesOffList),
       ),
-      section('sitios', h('h2', { textContent: 'Sitios donde no usar Corrector Plus' }),
-        h('p', { className: 'ayuda', textContent: 'En estos sitios no corrige ni muestra el botón de plantillas. Sirve para editores que se rompen o se ponen lentos con textos largos. También se agrega con clic derecho en la página: «No usar Corrector Plus en este sitio».' }),
-        h('div', { className: 'fila' }, siteInput, siteAdd),
-        sitesList,
-      ),
+      sitesSec,
       section('uso', h('h2', { textContent: 'Aprendido mientras escribís' }),
         h('div', { className: 'fila' }, typoCount, clearTypos),
         h('div', { className: 'fila' }, bigramCount, clearBigrams),

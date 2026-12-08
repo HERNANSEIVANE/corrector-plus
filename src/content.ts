@@ -80,24 +80,21 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'selection') sendResponse({ text: lastSelection });
 });
 
-// En los sitios apagados no arranca nada; si se cambia la lista, se prende o se apaga en el momento.
+// El botón de plantillas mira su propia lista de sitios; el corrector, la de «no corregir». Si se cambia
+// la lista, el corrector se prende o se apaga en el momento.
+startTemplates(document, {
+  storage: chrome.storage.local,
+  openManager: () => void ask({ type: 'openTemplates' }),
+  openHelp: () => void ask({ type: 'openHelp' }),
+});
 const host = pageHost(location);
-let running: Array<{ stop(): void }> = [];
-const start = () => {
-  if (running.length) return;
-  running = [
-    startCorrector(document, ports, undefined, true),
-    startTemplates(document, {
-      storage: chrome.storage.local,
-      openManager: () => void ask({ type: 'openTemplates' }),
-      openHelp: () => void ask({ type: 'openHelp' }),
-    }),
-  ];
-};
+let corrector: { stop(): void } | null = null;
 const apply = (sites: string[]) => {
-  if (!isOff(host, sites)) return start();
-  for (const r of running) r.stop();
-  running = [];
+  if (!isOff(host, sites)) corrector ??= startCorrector(document, ports, undefined, true);
+  else {
+    corrector?.stop();
+    corrector = null;
+  }
 };
 void chrome.storage.local.get(SITES_OFF_KEY).then((r) => apply(parseSites(r[SITES_OFF_KEY])));
 chrome.storage.onChanged.addListener((changes, area) => {

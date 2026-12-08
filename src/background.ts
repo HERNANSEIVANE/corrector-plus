@@ -231,7 +231,7 @@ function createMenus() {
   if (!chrome.contextMenus) return;
   void chrome.contextMenus.removeAll().then(() => {
     for (const [id, title] of MENUS) chrome.contextMenus.create({ id, title, contexts: ['selection', 'link', 'page'] });
-    chrome.contextMenus.create({ id: 'cp-sitio-off', title: 'No usar Corrector Plus en este sitio', contexts: ['page', 'editable', 'selection'] });
+    chrome.contextMenus.create({ id: 'cp-sitio-off', title: 'No corregir en este sitio', contexts: ['page', 'editable', 'selection'] });
     chrome.contextMenus.create({ id: 'cp-plantillas-off', title: 'No mostrar plantillas en este sitio', contexts: ['page', 'editable', 'selection'] });
   });
 }
@@ -241,7 +241,7 @@ chrome.contextMenus?.onClicked.addListener((info, tab) => {
     const site = cleanHost(info.pageUrl ?? '');
     if (site) {
       void chrome.storage.local.get(key).then((r) => {
-        const sites = key === SITES_OFF_KEY ? parseSites(r[key]) : parseSites(r[key], []);
+        const sites = parseSites(r[key]);
         if (!sites.includes(site)) return chrome.storage.local.set({ [key]: [...sites, site].sort() });
       });
     }
