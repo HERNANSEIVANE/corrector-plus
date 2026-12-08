@@ -3,6 +3,8 @@
 export const SITES_OFF_KEY = 'sitiosApagados';
 // De entrada: el editor de presentaciones de la SCBA se rompe con escritos largos (avisado por Hernán, 08/12/2026).
 export const DEFAULT_SITES_OFF = ['notificaciones.scba.gov.ar'];
+// Sitios donde solo el botón de plantillas no aparece (el corrector sigue). Empieza vacía.
+export const TEMPLATE_SITES_OFF_KEY = 'plantillasSitiosApagados';
 
 // «https://www.ejemplo.com/algo» → «ejemplo.com». Vacío si no parece un sitio.
 export function cleanHost(input: string): string {
@@ -17,8 +19,8 @@ export function cleanHost(input: string): string {
   return /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(s) || s === 'localhost' ? s : '';
 }
 
-export function parseSites(raw: unknown): string[] {
-  if (raw === undefined) return [...DEFAULT_SITES_OFF];
+export function parseSites(raw: unknown, defaults: readonly string[] = DEFAULT_SITES_OFF): string[] {
+  if (raw === undefined) return [...defaults];
   if (!Array.isArray(raw)) return [];
   return [...new Set(raw.map((v) => (typeof v === 'string' ? cleanHost(v) : '')).filter(Boolean))].sort();
 }

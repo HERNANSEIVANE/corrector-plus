@@ -208,6 +208,24 @@ describe('panel de plantillas en el campo', () => {
     ui.stop();
   });
 
+  it('no aparece en los sitios de «Sitios donde no usar plantillas»', async () => {
+    document.body.innerHTML = '<textarea id="t"></textarea>';
+    const ta = document.getElementById('t')!;
+    const shown = async (off: string[]) => {
+      const ui = startTemplates(document, { storage: memory({ plantillasSitiosApagados: off }), openManager() {} });
+      ta.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await flush();
+      await flush();
+      const b = document.querySelector('corrector-plus-plantillas')?.shadowRoot?.querySelector('.boton') as HTMLButtonElement | undefined;
+      const visible = !!b && !b.hidden;
+      ui.stop();
+      return visible;
+    };
+    expect(location.hostname).toBe('localhost');
+    expect(await shown(['localhost'])).toBe(false);
+    expect(await shown(['ejemplo.com'])).toBe(true);
+  });
+
   it('respeta «nunca» y «solo LinkedIn, Gmail y WhatsApp»', async () => {
     document.body.innerHTML = '<textarea id="t"></textarea>';
     const ta = document.getElementById('t')!;

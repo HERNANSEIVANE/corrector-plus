@@ -104,6 +104,19 @@ describe('página de plantillas', () => {
     expect(area.data.plantillasBoton).toEqual({ linkedin: true, gmail: true, whatsapp: false, otros: true });
   });
 
+  it('sitios donde no usar plantillas: se agregan pegando el link y se borran', async () => {
+    const area = memory({});
+    await startTemplatesAdmin(document, area, { confirm: () => true, prompt: () => null, download() {} });
+    type('.sitio-nuevo', 'https://www.ejemplo.com/chat');
+    $('.agregar-sitio').click();
+    await flush();
+    expect(area.data.plantillasSitiosApagados).toEqual(['ejemplo.com']);
+    expect([...document.querySelectorAll('.sitios-apagados .texto')].map((e) => e.textContent)).toEqual(['ejemplo.com']);
+    $('.borrar-sitio').click();
+    await flush();
+    expect(area.data.plantillasSitiosApagados).toEqual([]);
+  });
+
   it('respaldo de una variable y fecha en días hábiles con el calendario de feriados', async () => {
     const area = memory({});
     await startTemplatesAdmin(document, area, { confirm: () => true, prompt: () => null, download() {}, now: () => new Date(2026, 11, 4, 10) });

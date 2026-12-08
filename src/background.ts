@@ -5,7 +5,7 @@ import { applyLevel, ruleOf } from './reglas';
 import { handleGoogle, startSync } from './sync-bg';
 import type { Range } from './check';
 import { RULE_IA } from './redaccion';
-import { cleanHost, parseSites, SITES_OFF_KEY } from './sitios';
+import { cleanHost, parseSites, SITES_OFF_KEY, TEMPLATE_SITES_OFF_KEY } from './sitios';
 import { openUserDict, type Storage } from './userDict';
 
 const OFFSCREEN = 'offscreen.html';
@@ -232,15 +232,17 @@ function createMenus() {
   void chrome.contextMenus.removeAll().then(() => {
     for (const [id, title] of MENUS) chrome.contextMenus.create({ id, title, contexts: ['selection', 'link', 'page'] });
     chrome.contextMenus.create({ id: 'cp-sitio-off', title: 'No usar Corrector Plus en este sitio', contexts: ['page', 'editable', 'selection'] });
+    chrome.contextMenus.create({ id: 'cp-plantillas-off', title: 'No mostrar plantillas en este sitio', contexts: ['page', 'editable', 'selection'] });
   });
 }
 chrome.contextMenus?.onClicked.addListener((info, tab) => {
-  if (info.menuItemId === 'cp-sitio-off') {
+  if (info.menuItemId === 'cp-sitio-off' || info.menuItemId === 'cp-plantillas-off') {
+    const key = info.menuItemId === 'cp-sitio-off' ? SITES_OFF_KEY : TEMPLATE_SITES_OFF_KEY;
     const site = cleanHost(info.pageUrl ?? '');
     if (site) {
-      void chrome.storage.local.get(SITES_OFF_KEY).then((r) => {
-        const sites = parseSites(r[SITES_OFF_KEY]);
-        if (!sites.includes(site)) return chrome.storage.local.set({ [SITES_OFF_KEY]: [...sites, site].sort() });
+      void chrome.storage.local.get(key).then((r) => {
+        const sites = key === SITES_OFF_KEY ? parseSites(r[key]) : parseSites(r[key], []);
+        if (!sites.includes(site)) return chrome.storage.local.set({ [key]: [...sites, site].sort() });
       });
     }
     return;

@@ -1,3 +1,4 @@
+import { isOff, pageHost, parseSites, TEMPLATE_SITES_OFF_KEY } from './sitios';
 // Botón de plantillas en el campo donde escribís: elegís una, se completa con los datos del contacto y se pega.
 import { detect, siteOf, subjectField } from './contacto';
 import { BOOK_KEY, contactKey, lookup, mergeContact, parseBook, parseSaved, SAVED_KEY } from './contactos';
@@ -148,6 +149,8 @@ export function startTemplates(doc: Document, deps: TemplateDeps) {
   };
 
   const allowedHere = async () => {
+    const off = parseSites((await deps.storage.get(TEMPLATE_SITES_OFF_KEY))[TEMPLATE_SITES_OFF_KEY], []);
+    if (isOff(pageHost(doc.location), off)) return false;
     const sites = parseButtonSites((await deps.storage.get(BUTTON_KEY))[BUTTON_KEY]);
     const site = siteOf(doc.location.hostname);
     return site === 'otro' ? sites.otros : sites[site];
