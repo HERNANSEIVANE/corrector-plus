@@ -2,6 +2,7 @@
 // al hacer clic, un panel con todos, su explicación y las correcciones a un clic.
 import type { Range } from './check';
 import { category, COLORS, explain, suggestionLabel } from './menu';
+import { CORNER_SIZE, cornerSpot } from './corner';
 
 export type Badge = {
   show(host: Element, ranges: readonly Range[]): void;
@@ -20,7 +21,7 @@ export type BadgeDeps = {
 
 const BADGE = 'correctorcillo-badge';
 const PANEL = 'correctorcillo-panel';
-const SIZE = 22;
+const SIZE = CORNER_SIZE;
 
 function worst(ranges: readonly Range[]): string {
   if (!ranges.length) return '#188038';
@@ -41,9 +42,10 @@ export function createBadge(doc: Document, deps: BadgeDeps): Badge {
     const r = host.getBoundingClientRect();
     const hidden = r.width < 60 || r.height < 16 || r.bottom < 0 || r.top > (win?.innerHeight ?? Infinity);
     badge.style.display = hidden ? 'none' : 'flex';
-    const inset = r.height < SIZE + 8 ? (r.height - SIZE) / 2 : 6;
-    badge.style.left = `${r.right - SIZE - 6}px`;
-    badge.style.top = `${r.bottom - SIZE - inset}px`;
+    // En la esquina; si el texto llega ahí, afuera del campo (ver corner.ts).
+    const spot = cornerSpot(host);
+    badge.style.left = `${spot.right - SIZE}px`;
+    badge.style.top = `${spot.top}px`;
     if (panel) {
       const w = Math.min(340, (win?.innerWidth ?? 400) - 16);
       panel.style.width = `${w}px`;

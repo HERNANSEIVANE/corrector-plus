@@ -1,3 +1,4 @@
+import { cornerSpot } from './corner';
 import { isOff, pageHost, parseSites, TEMPLATE_SITES_OFF_KEY } from './sitios';
 // Botón de plantillas en el campo donde escribís: elegís una, se completa con los datos del contacto y se pega.
 import { detect, siteOf, subjectField } from './contacto';
@@ -127,10 +128,10 @@ export function startTemplates(doc: Document, deps: TemplateDeps) {
     const r = field.getBoundingClientRect();
     const off = r.width < 120 || r.height < 18 || r.bottom < 0 || r.top > win.innerHeight;
     button.style.display = off ? 'none' : 'flex';
-    const inset = r.height < SIZE + 8 ? (r.height - SIZE) / 2 : 6;
-    // Al lado del contador del corrector, que va en la esquina.
-    button.style.left = `${r.right - SIZE * 2 - 12}px`;
-    button.style.top = `${r.bottom - SIZE - inset}px`;
+    // Al lado del contador del corrector, que va en la esquina (o afuera del campo si el texto llega ahí).
+    const spot = cornerSpot(field);
+    button.style.left = `${spot.right - SIZE * 2 - 6}px`;
+    button.style.top = `${spot.top}px`;
     if (panel) {
       const w = Math.min(380, win.innerWidth - 16);
       panel.style.left = `${Math.max(8, Math.min(r.right - w, win.innerWidth - w - 8))}px`;
