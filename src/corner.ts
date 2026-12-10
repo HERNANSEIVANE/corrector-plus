@@ -37,9 +37,33 @@ function textRects(host: Element): Box[] {
     mirror.remove();
     return out;
   }
+  // Solo los textos: el rectángulo de un bloque (un div que ocupa todo el ancho) no es texto.
+  const out: Box[] = [];
+  const walk = doc.createTreeWalker(host, 4 /* NodeFilter.SHOW_TEXT */);
   const range = doc.createRange();
-  range.selectNodeContents(host);
-  return [...range.getClientRects()];
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (!n.nodeValue?.trim()) continue;
+    range.selectNodeContents(n);
+    out.push(...range.getClientRects());
+  }
+  return out;
+}
+
+// Dónde está el cursor, si está escribiendo en este campo (en editores como el de X el texto puede
+// no medirse bien, pero el cursor sí).
+function caretRect(host: Element): Box[] {
+  const doc = host.ownerDocument;
+  if (host instanceof HTMLTextAreaElement || host instanceof HTMLInputElement) return [];
+  const root = host.getRootNode() as ShadowRoot & { getSelection?: () => Selection | null };
+  const sel = root.getSelection?.() ?? doc.defaultView?.getSelection();
+  if (!sel || !sel.rangeCount || !sel.focusNode || !host.contains(sel.focusNode)) return [];
+  const r = doc.createRange();
+  r.setStart(sel.focusNode, sel.focusOffset);
+  r.collapse(true);
+  const b = r.getBoundingClientRect();
+  if (!b.height) return [];
+  // El cursor es una línea finita: se le da el ancho de una letra.
+  return [{ left: b.left - 2, right: b.right + 10, top: b.top, bottom: b.bottom }];
 }
 
 // Posición de la fila (contador a la derecha, botón de plantillas a su izquierda) para un campo.
@@ -49,9 +73,11 @@ export function cornerSpot(host: Element): { right: number; top: number; outside
   const inset = r.height < CORNER_SIZE + 8 ? (r.height - CORNER_SIZE) / 2 : 6;
   const inside = { right: r.right - 6, top: r.bottom - CORNER_SIZE - inset };
   const zone = { left: inside.right - ZONE_WIDTH, right: inside.right, top: inside.top, bottom: inside.top + CORNER_SIZE };
+  // Un poco más ancha que los botones: que se corran antes de que el texto los toque.
+  const near = { ...zone, left: zone.left - 8 };
   let covered = false;
   try {
-    covered = textRects(host).some((t) => t.right > t.left && hits(t, zone));
+    covered = caretRect(host).some((t) => hits(t, near)) || textRects(host).some((t) => t.right > t.left && hits(t, near));
   } catch {
     covered = false;
   }
