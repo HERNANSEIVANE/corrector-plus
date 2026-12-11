@@ -10,7 +10,8 @@
     "contextMenus",
     "identity",
     "alarms",
-    "unlimitedStorage"
+    "unlimitedStorage",
+    "declarativeNetRequestWithHostAccess"
   ],
   "host_permissions": [
     "https://www.googleapis.com/*",

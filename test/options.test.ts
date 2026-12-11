@@ -290,3 +290,51 @@ describe('sitios donde no usar Corrector Plus', () => {
     expect(texts('#sitios')).toEqual(['ejemplo.com']);
   });
 });
+
+describe('motor de IA', () => {
+  const qwenDeps = (models: string[], granted = true) => ({ ...deps, ollama: { grant: vi.fn(async () => granted), models: vi.fn(async () => models) } });
+
+  it('arranca con la IA de Chrome y sin selector de modelo', () => {
+    expect(document.querySelector<HTMLSelectElement>('#ia-motor')!.value).toBe('chrome');
+    expect(document.querySelector<HTMLSelectElement>('#ia-modelo')!.hidden).toBe(true);
+  });
+
+  it('elegir Qwen pide permiso, lista los modelos y guarda el Qwen más grande', async () => {
+    document.body.innerHTML = '';
+    const d = qwenDeps(['llama3:8b', 'qwen2.5:7b-instruct', 'qwen2.5:14b-instruct']);
+    await startOptions(document, store, d);
+    const engine = document.querySelector<HTMLSelectElement>('#ia-motor')!;
+    engine.value = 'qwen';
+    engine.dispatchEvent(new Event('change'));
+    for (let i = 0; i < 5; i++) await tick();
+    expect(d.ollama.grant).toHaveBeenCalled();
+    expect(store.data.motorIA).toBe('qwen');
+    expect(store.data.modeloQwen).toBe('qwen2.5:14b-instruct');
+    const model = document.querySelector<HTMLSelectElement>('#ia-modelo')!;
+    expect(model.hidden).toBe(false);
+    expect([...model.options].map((o) => o.value)).toEqual(['qwen2.5:14b-instruct', 'qwen2.5:7b-instruct', 'llama3:8b']);
+    model.value = 'qwen2.5:7b-instruct';
+    model.dispatchEvent(new Event('change'));
+    for (let i = 0; i < 5; i++) await tick();
+    expect(store.data.modeloQwen).toBe('qwen2.5:7b-instruct');
+  });
+
+  it('sin permiso se queda con la IA de Chrome', async () => {
+    document.body.innerHTML = '';
+    await startOptions(document, store, qwenDeps(['qwen2.5:7b-instruct'], false));
+    const engine = document.querySelector<HTMLSelectElement>('#ia-motor')!;
+    engine.value = 'qwen';
+    engine.dispatchEvent(new Event('change'));
+    for (let i = 0; i < 5; i++) await tick();
+    expect(store.data.motorIA).toBeUndefined();
+    expect(engine.value).toBe('chrome');
+  });
+
+  it('sin Ollama lo avisa', async () => {
+    document.body.innerHTML = '';
+    store.data.motorIA = 'qwen';
+    await startOptions(document, store, qwenDeps([]));
+    for (let i = 0; i < 5; i++) await tick();
+    expect(document.querySelector('#ia-qwen-estado')!.textContent).toMatch(/No encuentro Ollama/);
+  });
+});

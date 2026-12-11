@@ -2,6 +2,7 @@ type CtxInfo = { menuItemId: string | number; selectionText?: string; linkUrl?: 
 
 declare const chrome: {
   runtime: {
+    id: string;
     getURL(path: string): string;
     sendMessage(message: unknown): Promise<unknown>;
     onMessage: {
@@ -9,7 +10,7 @@ declare const chrome: {
         cb: (
           message: {
             type?: string; target?: string; text?: string; word?: string; prev?: string; choice?: string; kind?: string; additions?: unknown;
-            rule?: string; lang?: string; tone?: string; userWords?: unknown; base?: string; to?: string; mode?: string; email?: string; interactive?: boolean;
+            rule?: string; lang?: string; tone?: string; userWords?: unknown; ai?: unknown; base?: string; to?: string; mode?: string; email?: string; interactive?: boolean;
           },
           sender: unknown,
           sendResponse: (response?: unknown) => void,
@@ -50,6 +51,10 @@ declare const chrome: {
   };
   permissions: {
     request(p: { origins: string[] }): Promise<boolean>;
+    contains?(p: { origins: string[] }): Promise<boolean>;
+  };
+  declarativeNetRequest?: {
+    updateDynamicRules(o: { removeRuleIds?: number[]; addRules?: object[] }): Promise<void>;
   };
   storage: {
     local: {

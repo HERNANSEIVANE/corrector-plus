@@ -7,6 +7,7 @@ import type { Range } from './check';
 import { RULE_IA } from './redaccion';
 import { cleanHost, parseSites, SITES_OFF_KEY, TEMPLATE_SITES_OFF_KEY } from './sitios';
 import { openUserDict, type Storage } from './userDict';
+import { AI_ENGINE_KEY, cleanChoice, ollamaRule, OLLAMA_RULE_ID, QWEN_MODEL_KEY, type AiChoice } from './ollama';
 
 const OFFSCREEN = 'offscreen.html';
 
@@ -32,6 +33,14 @@ const readList = async (key: string) => new Set(cleanWords((await chrome.storage
 let lang: Promise<Lang> = chrome.storage.local.get(LANG_KEY).then((r) => cleanLang(r[LANG_KEY]));
 let rulesOff: Promise<Set<string>> = readList(RULES_OFF_KEY);
 let level = chrome.storage.local.get(LEVEL_KEY).then((r) => cleanLevel(r[LEVEL_KEY]));
+// Motor de IA (Chrome o Qwen local): viaja con cada pedido, el offscreen no lee el almacenamiento.
+const readAi = async (): Promise<AiChoice> => cleanChoice({ ...(await chrome.storage.local.get(AI_ENGINE_KEY)), ...(await chrome.storage.local.get(QWEN_MODEL_KEY)) });
+let ai = readAi();
+
+// Pedidos a Ollama (Qwen local): se presentan como locales, si no Ollama los rechaza (403).
+void chrome.declarativeNetRequest
+  ?.updateDynamicRules({ removeRuleIds: [OLLAMA_RULE_ID], addRules: [ollamaRule(chrome.runtime.id)] })
+  .catch((err: unknown) => console.warn('[corrector-plus] sin regla para Ollama', err));
 
 async function addToList(key: string, value: string): Promise<void> {
   const list = await readList(key);
@@ -80,6 +89,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes[LEARNED_KEY]) learned = Promise.resolve(parseLearned(changes[LEARNED_KEY].newValue));
   if (changes[LANG_KEY]) lang = Promise.resolve(cleanLang(changes[LANG_KEY].newValue));
   if (changes[LEVEL_KEY]) level = Promise.resolve(cleanLevel(changes[LEVEL_KEY].newValue));
+  if (changes[AI_ENGINE_KEY] || changes[QWEN_MODEL_KEY]) ai = readAi();
   if (changes[RULES_OFF_KEY]) rulesOff = Promise.resolve(new Set(cleanWords(changes[RULES_OFF_KEY].newValue)));
 });
 
@@ -147,7 +157,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     void (async () => {
       if ((await rulesOff).has(RULE_IA)) return sendResponse({ ok: true, type: 'check', ranges: [] });
       await ensureOffscreen();
-      sendResponse(await visible(await chrome.runtime.sendMessage({ target: 'offscreen', type: 'proofread', text: msg.text, lang: await lang, userWords: await userWords })));
+      sendResponse(await visible(await chrome.runtime.sendMessage({ target: 'offscreen', type: 'proofread', text: msg.text, lang: await lang, userWords: await userWords, ai: await ai })));
     })().catch((err: unknown) => sendResponse({ ok: false, error: String(err) }));
     return true;
   }
@@ -156,7 +166,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     void (async () => {
       await ensureOffscreen();
       sendResponse(
-        await chrome.runtime.sendMessage({ target: 'offscreen', type: msg.type, word: msg.word, text: msg.text, tone: msg.tone, lang: await lang, userWords: await userWords }),
+        await chrome.runtime.sendMessage({ target: 'offscreen', type: msg.type, word: msg.word, text: msg.text, tone: msg.tone, lang: await lang, userWords: await userWords, ai: await ai }),
       );
     })().catch((err: unknown) => sendResponse({ ok: false, error: 'fallo', detail: String(err) }));
     return true;

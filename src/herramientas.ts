@@ -1,5 +1,6 @@
 // Página «Traducir y parafrasear»: textos largos o links, con la IA local de Chrome.
 import { aiStatus, downloadModel, REWRITE_ERRORS, rewriteChecked, type AIGlobals, type Tone } from './ia';
+import { AI_ENGINE_KEY, aiGlobalsFor, cleanChoice, QWEN_MODEL_KEY } from './ollama';
 import { asUrl, decodeHtml, detectLanguage, extractReadable, joinPieces, langName, splitChunks, translateLong, TRANSLATE_ERRORS, TRANSLATE_LANGS, type TranslatorGlobals } from './textos';
 
 import { TOOL_KEY } from './prefs';
@@ -163,11 +164,14 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   }
 
   async function paraphrase(text: string) {
-    const st = await aiStatus(g);
+    // Qwen local si se eligió en las opciones (con la IA de Chrome de respaldo).
+    const choice = cleanChoice({ ...(await deps.storage.get(AI_ENGINE_KEY)), ...(await deps.storage.get(QWEN_MODEL_KEY)) });
+    const ai = aiGlobalsFor(choice, g);
+    const st = await aiStatus(ai);
     if (st === 'sin-ia' || st === 'unavailable') return setStatus(REWRITE_ERRORS['sin-ia'], true);
     if (st !== 'available') {
       setStatus('Chrome está bajando el modelo de IA (una sola vez)…');
-      await downloadModel((pct) => setStatus(`Chrome está bajando el modelo de IA… ${pct}%`), g);
+      await downloadModel((pct) => setStatus(`Chrome está bajando el modelo de IA… ${pct}%`), ai);
     }
     const lang = (await detectLanguage(text, g).catch(() => null)) ?? 'es';
     const checkable = lang === 'es' || lang === 'en' || lang === 'pt';
@@ -182,7 +186,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
         continue;
       }
       setStatus(pieces.length > 1 ? `Parafraseando… parte ${i + 1} de ${pieces.length}` : 'Parafraseando…');
-      const res = await rewriteChecked(body, tone.value as Tone, lang, (out) => (checkable ? deps.invented(out, lang) : []), g, 2);
+      const res = await rewriteChecked(body, tone.value as Tone, lang, (out) => (checkable ? deps.invented(out, lang) : []), ai, 2);
       if (res.ok) bodies.push(res.text);
       else if (res.error === 'inventa') {
         bodies.push(body);

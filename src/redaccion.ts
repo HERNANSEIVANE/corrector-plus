@@ -143,6 +143,7 @@ export function systemPrompt(lang: string): string {
     'Sos un corrector de español rioplatense. Corregí solo errores gramaticales claros en la oración:',
     'palabras que faltan o sobran (artículos, posesivos, preposiciones), concordancia de género y número, y verbos mal conjugados.',
     'No cambies el estilo, el vocabulario, el voseo («tenés», «mirá»), la puntuación ni las mayúsculas.',
+    'No acortes ni simplifiques: «voy a ir», «tengo que hacer» o «vamos a tener que» están bien.',
     'Si la oración está bien, devolvela igual. Respondé solo con la oración.',
   ].join(' ');
 }
@@ -157,6 +158,10 @@ export function examples(lang: string): Array<{ role: 'user' | 'assistant'; cont
     { role: 'assistant', content: 'Mañana te paso el presupuesto y lo vemos.' },
     { role: 'user', content: 'Los chicos fue a la escuela temprano.' },
     { role: 'assistant', content: 'Los chicos fueron a la escuela temprano.' },
+    { role: 'user', content: 'El lunes vamos a tener que ir a ver al contador.' },
+    { role: 'assistant', content: 'El lunes vamos a tener que ir a ver al contador.' },
+    { role: 'user', content: 'Espero que me llamás cuando llegues.' },
+    { role: 'assistant', content: 'Espero que me llames cuando llegues.' },
     { role: 'user', content: 'Si querés lo coordinamos para semana que viene.' },
     { role: 'assistant', content: 'Si querés lo coordinamos para la semana que viene.' },
   ];

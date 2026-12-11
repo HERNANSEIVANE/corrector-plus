@@ -9,6 +9,7 @@ import { ruleMessage } from './reglas';
 import { sitesSection } from './sitios-ui';
 import { cleanLang, LANGS, type Lang } from './idioma';
 import { aiStatus, downloadModel } from './ia';
+import { AI_ENGINE_KEY, cleanChoice, OLLAMA_ORIGINS, ollamaModels, QWEN_MODEL_KEY, sortModels } from './ollama';
 import { openUserDict, VALID } from './userDict';
 
 export type Area = { get(key: string): Promise<Record<string, unknown>>; set(items: Record<string, unknown>): Promise<void> };
@@ -18,6 +19,8 @@ export type Deps = {
   // Habla con el segundo plano (entrar con Google, copia en Drive).
   google?: (msg: object) => Promise<unknown>;
   reload?: () => void;
+  // Qwen local: permiso para hablar con Ollama (con el clic) y los modelos instalados.
+  ollama?: { grant(): Promise<boolean>; models(): Promise<string[]> };
 };
 
 export async function startOptions(doc: Document, area: Area, deps: Deps = browserDeps(doc)): Promise<void> {
@@ -229,6 +232,56 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
       .finally(() => (aiBtn.disabled = false));
   });
   void showAi().catch(() => undefined);
+
+  // Motor de IA: la de Chrome o Qwen local (Ollama). Sirve para reescribir, parafrasear y la redacción completa.
+  const engineSelect = h('select', { id: 'ia-motor' },
+    h('option', { value: 'chrome', textContent: 'IA de Chrome (Gemini Nano)' }),
+    h('option', { value: 'qwen', textContent: 'Qwen local (Ollama)' }),
+  );
+  engineSelect.setAttribute('aria-label', 'Motor de IA');
+  const modelSelect = h('select', { id: 'ia-modelo' });
+  modelSelect.setAttribute('aria-label', 'Modelo de Qwen');
+  const qwenState = h('p', { className: 'ayuda', id: 'ia-qwen-estado' });
+  const readChoice = async () => cleanChoice({ ...(await area.get(AI_ENGINE_KEY)), ...(await area.get(QWEN_MODEL_KEY)) });
+  const showQwen = async (ask: boolean) => {
+    const choice = await readChoice();
+    engineSelect.value = choice.engine;
+    const on = choice.engine === 'qwen';
+    modelSelect.hidden = !on;
+    qwenState.hidden = !on;
+    if (!on) return;
+    if (!deps.ollama) return void (qwenState.textContent = 'Qwen local no está disponible acá.');
+    if (ask && !(await deps.ollama.grant())) {
+      qwenState.textContent = 'Sin permiso para hablar con Ollama: se sigue usando la IA de Chrome.';
+      return;
+    }
+    const models = sortModels(await deps.ollama.models());
+    modelSelect.replaceChildren(...models.map((m) => h('option', { value: m, textContent: m })));
+    if (!models.length) {
+      qwenState.textContent = 'No encuentro Ollama en esta compu (127.0.0.1:11434). Mientras tanto se usa la IA de Chrome.';
+      return;
+    }
+    const model = models.includes(choice.model) ? choice.model : models[0]!;
+    modelSelect.value = model;
+    if (model !== choice.model) await area.set({ [QWEN_MODEL_KEY]: model });
+    qwenState.textContent = /qwen/i.test(model)
+      ? `Usando ${model} en tu compu. Si Ollama no está abierto, se usa la IA de Chrome.`
+      : `Usando ${model} en tu compu (no encontré un modelo Qwen instalado). Si Ollama no está abierto, se usa la IA de Chrome.`;
+  };
+  engineSelect.addEventListener('change', () => {
+    const next = engineSelect.value === 'qwen' ? 'qwen' : 'chrome';
+    // El permiso se pide ya, con el clic: después el navegador no deja.
+    const grant = next === 'qwen' && deps.ollama ? deps.ollama.grant() : Promise.resolve(true);
+    void grant
+      .then((ok) => (ok ? area.set({ [AI_ENGINE_KEY]: next }) : undefined))
+      .then(() => showQwen(false))
+      .then(() => say(engineSelect.value === 'qwen' ? 'La IA ahora usa Qwen local.' : 'La IA ahora usa la de Chrome.'))
+      .catch((err: unknown) => say(`No se pudo cambiar la IA: ${err instanceof Error ? err.message : String(err)}`, true));
+  });
+  modelSelect.addEventListener('change', () => {
+    void area.set({ [QWEN_MODEL_KEY]: modelSelect.value }).then(() => showQwen(false));
+  });
+  void showQwen(false).catch(() => undefined);
 
   const rulesOffList = h('ul');
 
@@ -521,6 +574,10 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
       ),
       section('ia', h('h2', { textContent: 'Reescribir con IA' }), aiState, h('div', { className: 'fila' }, aiBtn),
         h('p', { className: 'ayuda', textContent: 'Usa la IA que trae el navegador y corre en tu compu: el texto no se manda a ningún servidor. Sinónimos: doble clic sobre una palabra.' }),
+        h('h3', { textContent: 'Motor de IA' }),
+        h('div', { className: 'fila' }, engineSelect, modelSelect),
+        qwenState,
+        h('p', { className: 'ayuda', textContent: 'Qwen local usa un modelo que tenés instalado con Ollama en esta compu: el texto tampoco sale de tu PC. Sirve para reescribir, parafrasear y la redacción completa. La traducción sigue con la IA de Chrome.' }),
       ),
       h('section', { id: 'aprendido' },
         h('h2', { textContent: 'Aprendido por contexto' }),
@@ -575,6 +632,10 @@ function browserDeps(doc: Document): Deps {
     confirm: (msg) => doc.defaultView?.confirm(msg) ?? false,
     google: (msg) => chrome.runtime.sendMessage(msg),
     reload: () => doc.defaultView?.location.reload(),
+    ollama: {
+      grant: () => chrome.permissions.request({ origins: OLLAMA_ORIGINS }),
+      models: () => ollamaModels(),
+    },
     download(name, json) {
       const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
       const a = Object.assign(doc.createElement('a'), { href: url, download: name });

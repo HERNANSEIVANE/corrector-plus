@@ -6,7 +6,8 @@ import { cleanLang, DICTS, LANGS, type Base, type Lang } from './idioma';
 import { loadModule } from 'hunspell-asm';
 import { parseComas } from './comas';
 import { parseOpeners } from './openers';
-import { rewriteChecked, type Tone } from './ia';
+import { rewriteChecked, type AIGlobals, type Tone } from './ia';
+import { aiGlobalsFor, cleanEngine, type AiChoice } from './ollama';
 import { createProofreader } from './redaccion';
 import { parseThesaurus, synonyms, type Thesaurus } from './sinonimos';
 import { translateLong } from './textos';
@@ -109,7 +110,19 @@ const loadThesaurus = () =>
     throw err;
   }));
 
-const proofreader = createProofreader();
+// El motor de IA llega con cada pedido; la redacción guarda sesiones, así que hay una por motor.
+const choiceOf = (raw: unknown): AiChoice => {
+  const o = (typeof raw === 'object' && raw ? raw : {}) as { engine?: unknown; model?: unknown };
+  return { engine: cleanEngine(o.engine), model: typeof o.model === 'string' ? o.model : '' };
+};
+const globalsFor = (raw: unknown) => aiGlobalsFor(choiceOf(raw), globalThis as AIGlobals);
+let proofreader = { key: '', p: createProofreader() };
+const proofreaderFor = (raw: unknown) => {
+  const c = choiceOf(raw);
+  const key = c.engine === 'qwen' ? `qwen:${c.model}` : 'chrome';
+  if (proofreader.key !== key) proofreader = { key, p: createProofreader(globalsFor(raw) as Parameters<typeof createProofreader>[0]) };
+  return proofreader.p;
+};
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg || msg.target !== 'offscreen') return;
@@ -130,7 +143,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       .then((engine) => {
         // Inventada = lo que el corrector marca como error de ortografía en la versión de la IA.
         const invented = (out: string) => engine.check(out, userWords).filter((r) => !r.kind || r.kind === 'spell').map((r) => r.word);
-        return rewriteChecked(text, msg.tone as Tone, LANGS[lang].bases[0], invented);
+        return rewriteChecked(text, msg.tone as Tone, LANGS[lang].bases[0], invented, globalsFor(msg.ai));
       })
       .then(sendResponse)
       .catch((err: unknown) => sendResponse({ ok: false, error: 'fallo', detail: String(err) }));
@@ -142,7 +155,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     void engineFor(lang)
       .then((engine) => {
         const invented = (ws: string[]) => (ws.length ? engine.check(ws.join(' '), userWords).filter((r) => !r.kind || r.kind === 'spell').map((r) => r.word) : []);
-        return proofreader.check(text, LANGS[lang].bases[0], invented);
+        return proofreaderFor(msg.ai).check(text, LANGS[lang].bases[0], invented);
       })
       .then((ranges) => sendResponse({ ok: true, type: 'check', ranges }))
       .catch((err: unknown) => sendResponse({ ok: false, error: String(err) }));
