@@ -1,3 +1,4 @@
+import { placeName, type PlaceSlot } from './reglas';
 import { tokenize } from './tokenize';
 
 export type Dictionary = { correct(word: string): boolean };
@@ -18,13 +19,18 @@ export type Range = {
   message?: string;
   // Va al principio de una oración o párrafo: las sugerencias van con mayúscula.
   cap?: boolean;
+  // Viene después de «en», «desde», «de»…: si la sugerencia es un lugar, va con mayúscula.
+  place?: PlaceSlot;
 };
 
 const upperFirst = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
 export const lowerFirst = (s: string) => s.charAt(0).toLocaleLowerCase() + s.slice(1);
 // Sugerencias para la palabra que abre una oración: «ahi» → «Ahí».
 // Sin repetidas: las ya calculadas y las del corrector pueden traer la misma («referencia» dos veces).
-export const capSuggestions = (r: Pick<Range, 'cap'>, list: readonly string[]) => [...new Set(r.cap ? list.map(upperFirst) : list)];
+export const capSuggestions = (r: Pick<Range, 'cap' | 'place'>, list: readonly string[]) => {
+  const placed = r.place ? list.map((s) => placeName(s, r.place!)) : list;
+  return [...new Set(r.cap ? placed.map(upperFirst) : placed)];
+};
 
 export function findErrors(text: string, dict: Dictionary, userWords: ReadonlySet<string>, opts: { apostrophe?: boolean } = {}): Range[] {
   const known = (w: string) => userWords.has(w) || dict.correct(w);

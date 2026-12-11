@@ -8,7 +8,7 @@ import { expandWords, fold } from './inflect';
 import { emptyLearned, MAX_SUGGESTIONS, MAX_WORD, typoChoices, type Learned } from './learned';
 import type { Openers } from './openers';
 import { findOpeners } from './punct';
-import { atSentenceStart, findRules } from './reglas';
+import { atSentenceStart, findRules, placeSlot } from './reglas';
 import { spanishVariants } from './variants';
 import { isVoseo, voseoFix } from './voseo';
 import { farSuggestions, isDiminutive, isEnclitic } from './encliticos';
@@ -136,7 +136,13 @@ export function createEngine(aff: string, dic: string): SpellEngine {
           ? { ...r, cap: true, suggestions: r.suggestions && capSuggestions({ cap: true }, r.suggestions) }
           : r,
       );
-      return [...capped, ...rules].sort((a, b) => a.start - b.start);
+      // Un lugar mal escrito después de «en», «desde»…: la corrección ya va con mayúscula.
+      const placed = capped.map((r) => {
+        if (r.kind && r.kind !== 'spell' && r.kind !== 'context') return r;
+        const place = placeSlot(text.slice(Math.max(0, r.start - 30), r.start));
+        return place ? { ...r, place, suggestions: r.suggestions && capSuggestions({ cap: r.cap, place }, r.suggestions) } : r;
+      });
+      return [...placed, ...rules].sort((a, b) => a.start - b.start);
     },
     setModel(m) {
       model = m;

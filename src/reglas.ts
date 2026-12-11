@@ -54,6 +54,36 @@ const DET_TILDE = [
 ].map(([det, w]) => `(?<=\\b(?:${det}) )(?=(?:${w})\\b)`).join('|');
 const COP = 'es|son|era|eran|fue|fueron|soy|sos|somos|sea|sean|muy|tan|más|bien';
 
+// Lugares que en minúscula también son una palabra común («argentina» es adjetivo, «salta» es verbo,
+// «rosario» es sustantivo): solo se marcan después de una preposición de lugar, donde son el nombre propio.
+// Los que nunca son palabra común («españa», «brasil») ya los marca la ortografía.
+// FUERTES: después de cualquier preposición de lugar; DEBILES: solo después de en/desde/hasta/hacia.
+const LUGARES_FUERTES = [
+  'república argentina', 'buenos aires', 'gran buenos aires', 'capital federal', 'santa fe', 'mar del plata', 'entre ríos',
+  'río negro', 'san luis', 'san juan', 'santa cruz', 'tierra del fuego', 'la rioja', 'santiago del estero', 'lomas de zamora',
+  'la matanza', 'san isidro', 'vicente lópez', 'tres de febrero', 'estados unidos', 'nueva york', 'reino unido', 'costa rica',
+  'puerto rico', 'nueva zelanda', 'argentina', 'chile', 'cuba', 'china', 'japón', 'córdoba', 'salta', 'chaco', 'santiago',
+  'parís', 'roma', 'morón', 'avellaneda', 'recoleta',
+];
+const LUGARES_DEBILES = ['la plata', 'rosario', 'misiones', 'corrientes', 'ecuador', 'merlo', 'tigre', 'pilar', 'escobar', 'olivos', 'caballito'];
+// «En», «De»…: la preposición puede venir con mayúscula al empezar la oración.
+const anyCase = (w: string) => `[${w[0]}${w[0]!.toUpperCase()}]${w.slice(1)}`;
+const lugar = (preps: string[], places: string[]) =>
+  `(?<=(?<!${L})(?:${preps.map(anyCase).join('|')})\\s+)(?<x>${[...places].sort((a, b) => b.length - a.length).join('|')})(?!${L})`;
+const LUGAR_RE = `(?:${lugar(['en', 'desde', 'hasta', 'hacia', 'de', 'a', 'para', 'por'], LUGARES_FUERTES)}|${lugar(['en', 'desde', 'hasta', 'hacia'], LUGARES_DEBILES)})`;
+// Mayúscula en cada palabra, salvo los conectores del medio («Mar del Plata», «Lomas de Zamora»).
+const properName = (s: string) => s.split(' ').map((w, i) => (i > 0 && ['de', 'del', 'la', 'y'].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
+const PLACE_AFTER = new RegExp(`(?<!${L})(?:en|desde|hasta|hacia)\\s+$`, 'iu');
+const PLACE_AFTER_STRONG = new RegExp(`(?<!${L})(?:de|a|para|por)\\s+$`, 'iu');
+const STRONG = new Set(LUGARES_FUERTES);
+const PLACES = new Set([...LUGARES_FUERTES, ...LUGARES_DEBILES]);
+export type PlaceSlot = 'todos' | 'fuertes';
+/** Qué lugares pueden venir después de este texto: «en» admite todos; «de», «a»… solo los que no se confunden. */
+export const placeSlot = (before: string): PlaceSlot | undefined =>
+  PLACE_AFTER.test(before) ? 'todos' : PLACE_AFTER_STRONG.test(before) ? 'fuertes' : undefined;
+/** La sugerencia que es un lugar va con mayúscula si el hueco lo admite («en argnetina» → «Argentina»). */
+export const placeName = (s: string, slot: PlaceSlot) => ((slot === 'todos' ? PLACES : STRONG).has(s) ? properName(s) : s);
+
 // Las que valen para cualquier idioma; el resto son solo del español.
 const UNIVERSAL = new Set(['PALABRA_REPETIDA', 'ESPACIOS_DOBLES', 'ESPACIO_ANTES_DE_SIGNO', 'FALTA_ESPACIO_COMA', 'FALTA_ESPACIO_PUNTO', 'COMA_DOBLE', 'DOS_PUNTOS', 'MAYUSCULA_INICIO']);
 
@@ -100,6 +130,12 @@ const RULES: Rule[] = [
       const last = /([\p{L}.]+)\.$/u.exec(before)?.[1]?.toLowerCase();
       return !last || !ABBR.has(last.replace(/\.$/, ''));
     },
+  },
+
+  {
+    id: 'MAYUSCULA_LUGAR', kind: 'grammar', message: 'Los nombres de países, provincias y ciudades van con mayúscula.',
+    re: re(LUGAR_RE, ''),
+    fix: (s) => [properName(s)],
   },
 
   // --- Tildes diacríticas ---
