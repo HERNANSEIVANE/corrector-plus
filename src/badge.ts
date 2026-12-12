@@ -41,9 +41,9 @@ export function createBadge(doc: Document, deps: BadgeDeps): Badge {
     if (!host || !badge) return;
     const r = host.getBoundingClientRect();
     const hidden = r.width < 60 || r.height < 16 || r.bottom < 0 || r.top > (win?.innerHeight ?? Infinity);
-    badge.style.display = hidden ? 'none' : 'flex';
-    // En la esquina; si el texto llega ahí, afuera del campo (ver corner.ts).
+    // En la esquina; si el texto llega ahí, afuera del campo (ver corner.ts). Sin lugar libre, no se muestra.
     const spot = cornerSpot(host);
+    badge.style.display = hidden || spot.hidden ? 'none' : 'flex';
     badge.style.left = `${spot.right - SIZE}px`;
     badge.style.top = `${spot.top}px`;
     if (panel) {

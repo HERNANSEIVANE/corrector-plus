@@ -37,4 +37,40 @@ describe('contador y botón de plantillas en la esquina', () => {
     expect(s.outside).toBe(true);
     expect(s.top).toBe(window.innerHeight - 30 - 22 - 4);
   });
+
+  const docsTitle = () => {
+    document.body.innerHTML = '<input id="t" value="La"><div role="menubar" id="m"><span role="menuitem" id="a">Archivo</span></div>';
+    const el = document.getElementById('t')!;
+    el.getBoundingClientRect = () => rect(64, 8, 159, 35);
+    return el;
+  };
+
+  it('en un campo angosto de una línea (nombre del archivo en Docs) no van adentro', () => {
+    const el = docsTitle();
+    const s = cornerSpot(el);
+    expect(s.outside).toBe(true);
+  });
+
+  it('si afuera tapan un menú y arriba no hay lugar, no se muestran', () => {
+    const el = docsTitle();
+    const item = document.getElementById('a')!;
+    (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = () => [item, document.body];
+    try {
+      expect(cornerSpot(el).hidden).toBe(true);
+    } finally {
+      delete (document as unknown as { elementsFromPoint?: unknown }).elementsFromPoint;
+    }
+  });
+
+  it('si abajo está libre, van abajo', () => {
+    const el = docsTitle();
+    (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = () => [document.body];
+    try {
+      const s = cornerSpot(el);
+      expect(s.hidden).toBeFalsy();
+      expect(s.top).toBe(39);
+    } finally {
+      delete (document as unknown as { elementsFromPoint?: unknown }).elementsFromPoint;
+    }
+  });
 });

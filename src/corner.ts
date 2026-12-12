@@ -1,6 +1,8 @@
 // Dónde van el contador del corrector y el botón de plantillas: en la esquina de abajo a la derecha
 // del campo, salvo que el texto llegue hasta ahí (campos de una línea, como el de X): entonces los
 // dos se corren afuera del campo, justo abajo (o arriba si no hay lugar), para no tapar lo que se escribe.
+// En un campo angosto de una línea (el nombre del archivo en Google Docs) no hay esquina libre: van afuera.
+// Afuera, solo donde no tapen botones, menús ni texto de la página; si no hay lugar, no se muestran.
 export const CORNER_SIZE = 22;
 // Ancho de la esquina que ocupan los dos (contador + botón de plantillas, con sus márgenes).
 const ZONE_WIDTH = CORNER_SIZE * 2 + 18;
@@ -66,24 +68,66 @@ function caretRect(host: Element): Box[] {
   return [{ left: b.left - 2, right: b.right + 10, top: b.top, bottom: b.bottom }];
 }
 
+const OURS = '[data-correctorcillo], .correctorcillo-badge, .correctorcillo-panel, corrector-plus-plantillas';
+const CONTROL = 'a[href], button, input, textarea, select, label, [role="button"], [role="menuitem"], [role="menu"], [role="menubar"], [role="tab"], [role="link"], [role="combobox"], [contenteditable=""], [contenteditable="true"]';
+
+// ¿Hay algo de la página (un control o texto) en ese lugar?
+function occupied(doc: Document, host: Element, box: Box): boolean {
+  if (!doc.elementsFromPoint) return false;
+  const ys = [box.top + 3, (box.top + box.bottom) / 2, box.bottom - 3];
+  const xs = [box.left + 3, (box.left + box.right) / 2, box.right - 3];
+  for (const y of ys) {
+    for (const x of xs) {
+      const el = doc.elementsFromPoint(x, y).find((e) => !e.closest(OURS));
+      if (!el || el === doc.body || el === doc.documentElement) continue;
+      if (el === host || host.contains(el) || el.contains(host)) {
+        if (el === host || host.contains(el)) return true;
+        continue;
+      }
+      if (el.closest(CONTROL)) return true;
+      // Texto propio del elemento que cae en el lugar.
+      for (const n of el.childNodes) {
+        if (n.nodeType !== 3 || !n.nodeValue?.trim()) continue;
+        const range = doc.createRange();
+        range.selectNodeContents(n);
+        if ([...range.getClientRects()].some((t) => hits(t, box))) return true;
+      }
+    }
+  }
+  return false;
+}
+
 // Posición de la fila (contador a la derecha, botón de plantillas a su izquierda) para un campo.
 // outside: si quedó afuera del campo porque el texto llegaba a la esquina.
-export function cornerSpot(host: Element): { right: number; top: number; outside: boolean } {
+// hidden: no hay un lugar donde no tapen nada.
+export function cornerSpot(host: Element): { right: number; top: number; outside: boolean; hidden?: boolean } {
   const r = host.getBoundingClientRect();
   const inset = r.height < CORNER_SIZE + 8 ? (r.height - CORNER_SIZE) / 2 : 6;
   const inside = { right: r.right - 6, top: r.bottom - CORNER_SIZE - inset };
   const zone = { left: inside.right - ZONE_WIDTH, right: inside.right, top: inside.top, bottom: inside.top + CORNER_SIZE };
   // Un poco más ancha que los botones: que se corran antes de que el texto los toque.
   const near = { ...zone, left: zone.left - 8 };
-  let covered = false;
+  // Angosto y de una línea: lo que se escriba va a llegar a la esquina.
+  const narrow = r.width < ZONE_WIDTH * 3 && r.height < CORNER_SIZE * 2 + 8;
+  let covered = narrow;
   try {
-    covered = caretRect(host).some((t) => hits(t, near)) || textRects(host).some((t) => t.right > t.left && hits(t, near));
+    covered ||= caretRect(host).some((t) => hits(t, near)) || textRects(host).some((t) => t.right > t.left && hits(t, near));
   } catch {
-    covered = false;
+    covered = narrow;
   }
   if (!covered) return { ...inside, outside: false };
-  const vh = host.ownerDocument.defaultView?.innerHeight ?? Infinity;
-  const below = r.bottom + 4;
-  const top = below + CORNER_SIZE <= vh ? below : Math.max(0, r.top - CORNER_SIZE - 4);
-  return { right: r.right - 2, top, outside: true };
+  const doc = host.ownerDocument;
+  const vh = doc.defaultView?.innerHeight ?? Infinity;
+  const right = r.right - 2;
+  const spots = [r.bottom + 4, r.top - CORNER_SIZE - 4].filter((t) => t >= 0 && t + CORNER_SIZE <= vh);
+  for (const top of spots) {
+    let busy = false;
+    try {
+      busy = occupied(doc, host, { left: right - ZONE_WIDTH, right, top, bottom: top + CORNER_SIZE });
+    } catch {
+      busy = false;
+    }
+    if (!busy) return { right, top, outside: true };
+  }
+  return { right, top: spots[0] ?? r.bottom + 4, outside: true, hidden: true };
 }

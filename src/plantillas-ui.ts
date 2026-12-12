@@ -127,9 +127,9 @@ export function startTemplates(doc: Document, deps: TemplateDeps) {
     if (!field) return;
     const r = field.getBoundingClientRect();
     const off = r.width < 120 || r.height < 18 || r.bottom < 0 || r.top > win.innerHeight;
-    button.style.display = off ? 'none' : 'flex';
     // Al lado del contador del corrector, que va en la esquina (o afuera del campo si el texto llega ahí).
     const spot = cornerSpot(field);
+    button.style.display = off || spot.hidden ? 'none' : 'flex';
     button.style.left = `${spot.right - SIZE * 2 - 6}px`;
     button.style.top = `${spot.top}px`;
     if (panel) {
