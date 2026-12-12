@@ -218,13 +218,13 @@ describe('diccionario propio inteligente', () => {
   }, 30_000);
   const marked = (text: string, words: string[]) => engine.check(text, words).map((r) => r.word);
 
-  it('agregar «pelotudo» acepta plural y femenino, también con mayúscula inicial', () => {
-    expect(marked('pelotudo pelotudos pelotuda Pelotudas', [])).toEqual(['pelotudo', 'pelotudos', 'pelotuda', 'Pelotudas']);
-    expect(marked('pelotudo pelotudos pelotuda Pelotudas', ['pelotudo'])).toEqual([]);
+  it('agregar «fulbitero» acepta plural y femenino, también con mayúscula inicial', () => {
+    expect(marked('fulbitero fulbiteros fulbitera Fulbiteras', [])).toEqual(['fulbitero', 'fulbiteros', 'fulbitera', 'Fulbiteras']);
+    expect(marked('fulbitero fulbiteros fulbitera Fulbiteras', ['fulbitero'])).toEqual([]);
   });
 
   it('agregar el plural acepta el singular; lo derivado raro sigue marcado', () => {
-    expect(marked('pelotudo pelotudez pelotudoss', ['pelotudos'])).toEqual(['pelotudez', 'pelotudoss']);
+    expect(marked('fulbitero fulbiterez fulbiteross', ['fulbiteros'])).toEqual(['fulbiterez', 'fulbiteross']);
   });
 
   it('sugiere de inmediato una palabra agregada, y va antes que las del diccionario base', () => {

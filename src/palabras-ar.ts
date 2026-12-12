@@ -15,11 +15,20 @@ const SUSTANTIVOS = [
   'censista', 'financista', 'garantista', 'animalista', 'femicida', 'feminicida', 'ausentismo', 'presentismo',
   'asistencialismo', 'emprendedurismo', 'negacionismo', 'negacionista', 'extractivismo', 'coleccionismo',
   'fotoperiodismo', 'gremialismo', 'reduccionismo', 'enoturismo', 'agroturismo', 'multilateralismo',
+  // Habla de todos los días.
+  'pibe', 'piba', 'chabón', 'chabona', 'quilombo', 'birra', 'fiaca', 'chamuyo', 'bondi', 'birome', 'monoambiente',
+  'ananá', 'palta', 'placard', 'joggineta', 'celu', 'compu', 'finde', 'tele', 'profe', 'facu', 'escabio', 'mufa',
+  'yeta', 'chanta', 'sorete',
 ];
 
-const ADJETIVOS = ['jubilatorio', 'jubilatoria', 'interjurisdiccional', 'interempresarial', 'gerencial'];
+const ADJETIVOS = [
+  'jubilatorio', 'jubilatoria', 'interjurisdiccional', 'interempresarial', 'gerencial',
+  'petiso', 'petisa', 'boludo', 'boluda', 'pelotudo', 'pelotuda', 'trucho', 'grosa', 'cheto', 'cheta', 'berreta',
+  'fachero', 'fachera', 'atorranta', 'gila',
+];
 
 const VERBOS = [
+  'chamuyar', 'flashear', 'escabiar',
   'accesar', 'agendar', 'aggiornar', 'alivianar', 'arancelar', 'avaluar', 'bancar', 'bardear', 'cacerolear',
   'calefaccionar', 'campeonar', 'cesantear', 'chusmear', 'clicar', 'clickear', 'cliquear', 'complejizar',
   'compostar', 'conceptualizar', 'concesionar', 'concientizar', 'contextualizar', 'customizar', 'demonizar',

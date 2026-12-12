@@ -132,6 +132,13 @@ const RULES: Rule[] = [
     },
   },
 
+  // «ciento de tweets» → «cientos de tweets». «El diez por ciento de los votos» y «un ciento de huevos» están bien.
+  {
+    id: 'CIENTOS_DE', kind: 'grammar', message: 'Para una cantidad indefinida es «cientos de».',
+    re: re('(?<!\\b(?:por|el|un|medio)\\s+)\\b(?<x>ciento)\\s+de\\b'),
+    fix: (s) => [`${s}s`],
+  },
+
   {
     id: 'MAYUSCULA_LUGAR', kind: 'grammar', message: 'Los nombres de países, provincias y ciudades van con mayúscula.',
     re: re(LUGAR_RE, ''),

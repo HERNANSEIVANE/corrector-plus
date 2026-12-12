@@ -109,3 +109,15 @@ describe('mayúscula al empezar y nivel de corrección', () => {
     expect(performance.now() - t0).toBeLessThan(2000);
   });
 });
+
+describe('«cientos de»', () => {
+  it('cantidad indefinida va en plural', () => {
+    expect(hits('Estoy viendo ciento de tweets llorando.')).toEqual([['CIENTOS_DE', 'ciento', 'cientos']]);
+    expect(hits('Ciento de personas vinieron.')).toEqual([['CIENTOS_DE', 'Ciento', 'Cientos']]);
+  });
+  it('porcentajes y el ciento como unidad están bien', () => {
+    expect(hits('El diez por ciento de los votos.')).toEqual([]);
+    expect(hits('El ciento de huevos sale caro.')).toEqual([]);
+    expect(hits('Cientos de tweets.')).toEqual([]);
+  });
+});
