@@ -1,4 +1,4 @@
-import { cornerSpot } from './corner';
+import { cornerSpot, visibleRect } from './corner';
 import { isOff, pageHost, parseSites, TEMPLATE_SITES_OFF_KEY } from './sitios';
 // Botón de plantillas en el campo donde escribís: elegís una, se completa con los datos del contacto y se pega.
 import { detect, siteOf, subjectField } from './contacto';
@@ -125,7 +125,7 @@ export function startTemplates(doc: Document, deps: TemplateDeps) {
 
   const place = () => {
     if (!field) return;
-    const r = field.getBoundingClientRect();
+    const r = visibleRect(field);
     const off = r.width < 120 || r.height < 18 || r.bottom < 0 || r.top > win.innerHeight;
     // Al lado del contador del corrector, que va en la esquina (o afuera del campo si el texto llega ahí).
     const spot = cornerSpot(field);

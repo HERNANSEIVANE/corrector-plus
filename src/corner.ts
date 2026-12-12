@@ -21,7 +21,8 @@ function textRects(host: Element): Box[] {
     const cs = win.getComputedStyle(host);
     const r = host.getBoundingClientRect();
     const mirror = doc.createElement('div');
-    for (const p of ['font', 'letterSpacing', 'wordSpacing', 'lineHeight', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+    // Letra por partes: el atajo «font» a veces viene vacío (el título de Google Docs) y se medía con otra letra.
+    for (const p of ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontVariant', 'fontStretch', 'letterSpacing', 'wordSpacing', 'lineHeight', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
       'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'textIndent', 'textTransform', 'tabSize'] as const) {
       mirror.style[p] = cs[p];
     }
@@ -97,11 +98,47 @@ function occupied(doc: Document, host: Element, box: Box): boolean {
   return false;
 }
 
+// La parte del campo que se ve: un panel con scroll (como los comentarios de Docs) o la ventana pueden
+// cortarlo, y los botones tienen que quedar en la parte visible, no afuera, encima de otra cosa.
+export function visibleRect(host: Element): Box & { width: number; height: number } {
+  const r = host.getBoundingClientRect();
+  const box = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+  const win = host.ownerDocument.defaultView;
+  // Un campo fijo en la pantalla no lo corta el scroll de lo que lo contiene.
+  const fixed = win?.getComputedStyle(host).position === 'fixed';
+  for (let el: Element | null = host.parentElement ?? ((host.getRootNode() as ShadowRoot).host ?? null); el && win; el = el.parentElement ?? ((el.getRootNode() as ShadowRoot).host ?? null)) {
+    if (fixed || el === host.ownerDocument.body || el === host.ownerDocument.documentElement) break;
+    const cs = win.getComputedStyle(el);
+    const clipX = cs.overflowX !== 'visible';
+    const clipY = cs.overflowY !== 'visible';
+    if (!clipX && !clipY) continue;
+    const c = el.getBoundingClientRect();
+    // Sin contar la barra de scroll.
+    const right = c.left + el.clientLeft + (el.clientWidth || c.width);
+    const bottom = c.top + el.clientTop + (el.clientHeight || c.height);
+    if (clipX) {
+      box.left = Math.max(box.left, c.left);
+      box.right = Math.min(box.right, right);
+    }
+    if (clipY) {
+      box.top = Math.max(box.top, c.top);
+      box.bottom = Math.min(box.bottom, bottom);
+    }
+  }
+  if (win) {
+    box.right = Math.min(box.right, win.innerWidth);
+    box.left = Math.max(box.left, 0);
+  }
+  // Si quedó en nada, la cuenta no aplica (algo posicionado aparte): se usa el campo entero.
+  if (box.right - box.left < 1 || box.bottom - box.top < 1) return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+  return { ...box, width: box.right - box.left, height: box.bottom - box.top };
+}
+
 // Posición de la fila (contador a la derecha, botón de plantillas a su izquierda) para un campo.
 // outside: si quedó afuera del campo porque el texto llegaba a la esquina.
 // hidden: no hay un lugar donde no tapen nada.
 export function cornerSpot(host: Element): { right: number; top: number; outside: boolean; hidden?: boolean } {
-  const r = host.getBoundingClientRect();
+  const r = visibleRect(host);
   const inset = r.height < CORNER_SIZE + 8 ? (r.height - CORNER_SIZE) / 2 : 6;
   const inside = { right: r.right - 6, top: r.bottom - CORNER_SIZE - inset };
   const zone = { left: inside.right - ZONE_WIDTH, right: inside.right, top: inside.top, bottom: inside.top + CORNER_SIZE };

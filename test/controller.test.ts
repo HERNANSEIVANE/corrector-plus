@@ -26,6 +26,34 @@ describe('content script: qué revisa y cuándo pinta', () => {
     vi.useRealTimers();
   });
 
+  it('editor que escribe por su cuenta (Google Keep): sin «input» ni «focusin», revisa con las teclas', async () => {
+    document.body.innerHTML = '<div contenteditable="true" role="combobox" id="nota">Nota de prueva</div>';
+    const el = document.getElementById('nota')!;
+    const p = ports([{ word: 'prueva', start: 8, end: 14 }]);
+    const painter = painted();
+    const c = startCorrector(document, p, painter);
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    el.dispatchEvent(new KeyboardEvent('keyup', { key: 'a', bubbles: true }));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(p.check).toHaveBeenCalled();
+    expect(painter.paint).toHaveBeenCalled();
+    c.stop();
+  });
+
+  it('una flecha no dispara una revisión nueva', async () => {
+    document.body.innerHTML = '<div contenteditable="true" id="nota">Nota</div>';
+    const el = document.getElementById('nota')!;
+    const p = ports();
+    const c = startCorrector(document, p, painted());
+    el.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowLeft', bubbles: true }));
+    await vi.advanceTimersByTimeAsync(1000);
+    const calls = p.check.mock.calls.length;
+    el.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowLeft', bubbles: true }));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(p.check.mock.calls.length).toBe(calls);
+    c.stop();
+  });
+
   it('no revisa ni pinta en campos que no son elegibles', async () => {
     document.body.innerHTML = `
       <input id="pw" type="password">

@@ -243,8 +243,24 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
     leave();
   };
 
+  // Editores que escriben el texto por su cuenta (Google Keep) no avisan con «input» ni con «focusin»:
+  // solo llegan las teclas. Con eso se toma el campo y, si la tecla cambió el texto, se revisa.
+  let sawInput = false;
+  const onKeyUp = (ev: Event) => {
+    const ke = ev as KeyboardEvent;
+    const t = origin(ev);
+    if (!inHost(t)) {
+      if (!(t instanceof Element) || !editableHost(t)) return;
+      onFocusIn(ev);
+    }
+    if (sawInput || !host || host instanceof HTMLInputElement || host instanceof HTMLTextAreaElement) return;
+    if (ke.ctrlKey || ke.metaKey || ke.altKey || !(ke.key.length === 1 || ke.key === 'Backspace' || ke.key === 'Delete')) return;
+    onInput(ev);
+  };
+
   const onInput = (ev: Event) => {
     if (!inHost(origin(ev))) return;
+    if (ev.type === 'input') sawInput = true;
     hidePill();
     edited.add(host!);
     closeMenu();
@@ -253,6 +269,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
   };
 
   const onKeyDown = (ev: Event) => {
+    sawInput = false;
     if (!inHost(origin(ev))) return;
     const ke = ev as KeyboardEvent;
     if (ke.key !== 'Enter' || ke.shiftKey) return;
@@ -536,6 +553,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
   doc.addEventListener('focusout', onFocusOut, cap);
   doc.addEventListener('input', onInput, cap);
   doc.addEventListener('keydown', onKeyDown, cap);
+  doc.addEventListener('keyup', onKeyUp, cap);
   doc.addEventListener('submit', onSubmit, cap);
   doc.addEventListener('contextmenu', onContextMenu, cap);
   doc.addEventListener('click', onClick, cap);
@@ -550,6 +568,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
       doc.removeEventListener('focusout', onFocusOut, cap);
       doc.removeEventListener('input', onInput, cap);
       doc.removeEventListener('keydown', onKeyDown, cap);
+      doc.removeEventListener('keyup', onKeyUp, cap);
       doc.removeEventListener('submit', onSubmit, cap);
       doc.removeEventListener('contextmenu', onContextMenu, cap);
       doc.removeEventListener('click', onClick, cap);

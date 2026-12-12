@@ -2,7 +2,7 @@
 // al hacer clic, un panel con todos, su explicación y las correcciones a un clic.
 import type { Range } from './check';
 import { category, COLORS, explain, suggestionLabel } from './menu';
-import { CORNER_SIZE, cornerSpot } from './corner';
+import { CORNER_SIZE, cornerSpot, visibleRect } from './corner';
 
 export type Badge = {
   show(host: Element, ranges: readonly Range[]): void;
@@ -39,7 +39,7 @@ export function createBadge(doc: Document, deps: BadgeDeps): Badge {
 
   const place = () => {
     if (!host || !badge) return;
-    const r = host.getBoundingClientRect();
+    const r = visibleRect(host);
     const hidden = r.width < 60 || r.height < 16 || r.bottom < 0 || r.top > (win?.innerHeight ?? Infinity);
     // En la esquina; si el texto llega ahí, afuera del campo (ver corner.ts). Sin lugar libre, no se muestra.
     const spot = cornerSpot(host);
