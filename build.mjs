@@ -13,6 +13,7 @@ await esbuild.build({
     options: 'src/options-page.ts',
     plantillas: 'src/plantillas-page.ts',
     ayuda: 'src/ayuda-page.ts',
+    bloqueador: 'src/bloqueador-page.ts',
   },
   bundle: true,
   outdir: 'dist',
@@ -47,6 +48,7 @@ cpSync('src/options.html', 'dist/options.html');
 cpSync('src/herramientas.html', 'dist/herramientas.html');
 cpSync('src/plantillas.html', 'dist/plantillas.html');
 cpSync('src/ayuda.html', 'dist/ayuda.html');
+cpSync('src/bloqueador.html', 'dist/bloqueador.html');
 cpSync('ayuda', 'dist/ayuda', { recursive: true });
 cpSync('dict', 'dist/dict', { recursive: true });
 cpSync('model', 'dist/model', { recursive: true });

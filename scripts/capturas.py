@@ -74,7 +74,11 @@ def main():
         foto(op, 'opciones', clip={'x': 0, 'y': 0, 'width': 1100, 'height': 720})
         op.locator('#idioma-sec').scroll_into_view_if_needed()
         foto(op, 'idioma-nivel', clip=caja(op, '#idioma-sec, #nivel-sec'))
-        op.locator('#bloqueo-opciones').screenshot(path=str(SALIDA / 'bloqueador.png'))
+        bl = ctx.new_page()
+        bl.goto(f'{EXT}/bloqueador.html')
+        bl.wait_for_selector('#bloqueo-opciones', timeout=20000)
+        bl.locator('#bloqueo-opciones').screenshot(path=str(SALIDA / 'bloqueador.png'))
+        bl.close()
         hechas.append('bloqueador.png')
         op.close()
 

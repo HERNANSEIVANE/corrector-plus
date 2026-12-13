@@ -1,4 +1,4 @@
-// Filtros con la sintaxis de Adblock Plus (la de EasyList) convertidos a lo que entiende Chrome:
+// Filtros con la sintaxis de EasyList (la de los bloqueadores de terceros) convertidos a lo que entiende Chrome:
 // reglas de red (declarativeNetRequest) y selectores de CSS para ocultar partes de una página.
 // Lo usa el armado de las listas que vienen con la extensión y «Mis filtros» de la configuración.
 
@@ -38,7 +38,7 @@ const OPTIONS = /\$(~?[a-z0-9_-]+(?:=[^,\s]+)?(?:,~?[a-z0-9_-]+(?:=[^,\s]+)?)*)$
 // Lo que el motor de expresiones de Chrome (RE2) no acepta, o le resulta demasiado pesado: repeticiones largas
 // y «.*» con muchas alternativas (probado con isRegexSupported).
 const BAD_REGEX = /\(\?[=!<]|\\[1-9]|\\[bB]\b|\(\?P?<|\{\d{2,}|\{\d+,\d{2,}\}|\.\*.*\(.*\|.*\|/;
-// Selectores que no son CSS: los entienden solo Adblock Plus o uBlock con código propio.
+// Selectores que no son CSS: los entienden solo algunos bloqueadores de terceros, con código propio.
 const NOT_CSS = /:-abp-(?:contains|properties)|:has-text|:contains\(|:xpath|:matches-|:upward|:remove\(|:style\(|:watch-attr|:min-text-length|:others|\+js\(|:nth-ancestor|:if(?:-not)?\(/;
 
 const nada = (why: 'comentario' | 'no-soportado' | 'invalido'): Parsed[] => [{ kind: 'nada', why }];

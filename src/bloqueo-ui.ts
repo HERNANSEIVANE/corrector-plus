@@ -1,4 +1,4 @@
-// La sección «Bloqueador de anuncios» de la configuración.
+// El contenido de la página «Bloqueador de anuncios» (bloqueador.html).
 import { BLOCK_ALLOW_KEY, BLOCK_FILTERS_KEY, BLOCK_KEY, cleanFilters, cleanSettings, LISTS, parseAllowed, validFilter, type BlockSettings, type ListId } from './bloqueo';
 import { cleanHost } from './sitios';
 
@@ -143,7 +143,7 @@ export async function blockerSection(doc: Document, area: Area, say: (msg: strin
   return h(
     'section',
     { id: 'bloqueador', className: 'bloqueador-sec' },
-    h('h2', { textContent: 'Bloqueador de anuncios' }),
+    h('h1', { textContent: 'Bloqueador de anuncios' }),
     h('p', { className: 'ayuda', textContent: 'Elegí qué se bloquea y qué se oculta en las páginas. Todo se resuelve en tu navegador: no se manda a ningún lado qué sitios visitás.' }),
     options,
     h('h3', { textContent: 'Sitios permitidos' }),
@@ -151,7 +151,7 @@ export async function blockerSection(doc: Document, area: Area, say: (msg: strin
     h('div', { className: 'fila' }, siteInput, siteAdd),
     siteList,
     h('h3', { textContent: 'Mis filtros' }),
-    h('p', { className: 'ayuda', textContent: 'Filtros propios, con la misma forma que usa Adblock Plus. Los que agregás con «Bloquear este elemento» aparecen acá.' }),
+    h('p', { className: 'ayuda', textContent: 'Filtros propios, con la misma forma que usan los bloqueadores de terceros. Los que agregás con «Bloquear este elemento» aparecen acá.' }),
     h('div', { className: 'fila' }, filterInput, filterAdd),
     filterList,
     h('h3', { textContent: 'Listas de filtros' }),

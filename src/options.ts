@@ -7,7 +7,6 @@ import {
 } from './prefs';
 import { ruleMessage } from './reglas';
 import { sitesSection } from './sitios-ui';
-import { blockerSection, type BlockerDeps, type ListInfo } from './bloqueo-ui';
 import { cleanLang, LANGS, type Lang } from './idioma';
 import { aiStatus, downloadModel } from './ia';
 import { AI_ENGINE_KEY, cleanChoice, OLLAMA_ORIGINS, ollamaModels, QWEN_MODEL_KEY, sortModels } from './ollama';
@@ -22,8 +21,6 @@ export type Deps = {
   reload?: () => void;
   // Qwen local: permiso para hablar con Ollama (con el clic) y los modelos instalados.
   ollama?: { grant(): Promise<boolean>; models(): Promise<string[]> };
-  // Bloqueador de anuncios: aplicar los cambios y leer el detalle de las listas.
-  bloqueo?: BlockerDeps;
 };
 
 export async function startOptions(doc: Document, area: Area, deps: Deps = browserDeps(doc)): Promise<void> {
@@ -289,7 +286,6 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
   const rulesOffList = h('ul');
 
   const sitesSec = await sitesSection(doc, area, say);
-  const blockerSec = await blockerSection(doc, area, say, deps.bloqueo);
 
 
   // Lista con buscador, de a 10 por página, selección para borrar varias y edición en el lugar.
@@ -563,6 +559,7 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
     h('main', {},
       h('p', { className: 'ayuda-link' }, h('a', { id: 'abrir-ayuda', href: 'ayuda.html', target: '_blank', textContent: '❓ Ayuda' })),
       h('h1', { textContent: 'Navaja Suiza' }),
+      h('p', { className: 'fila' }, h('a', { className: 'boton', id: 'abrir-bloqueador', href: 'bloqueador.html', target: '_blank', textContent: '🛡️ Bloqueador de anuncios' })),
       h('p', { className: 'fila' }, h('a', { className: 'boton', id: 'abrir-herramientas', href: 'herramientas.html', target: '_blank', textContent: '🌐 Traducir y parafrasear textos largos o links' })),
       h('p', { className: 'fila' }, h('a', { className: 'boton', id: 'abrir-plantillas', href: 'plantillas.html', target: '_blank', textContent: '📋 Plantillas de mensajes (LinkedIn, Gmail, WhatsApp)' })),
       status,
@@ -594,7 +591,6 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
         h('h2', { textContent: 'Reglas de gramática y estilo' }),
         section('reglas-apagadas', h('h3', { textContent: 'Reglas desactivadas' }), h('p', { className: 'ayuda', textContent: 'Borrala de la lista para que vuelva a revisar.' }), rulesOffList),
       ),
-      blockerSec,
       sitesSec,
       section('uso', h('h2', { textContent: 'Aprendido mientras escribís' }),
         h('div', { className: 'fila' }, typoCount, clearTypos),
@@ -637,10 +633,6 @@ function browserDeps(doc: Document): Deps {
     confirm: (msg) => doc.defaultView?.confirm(msg) ?? false,
     google: (msg) => chrome.runtime.sendMessage(msg),
     reload: () => doc.defaultView?.location.reload(),
-    bloqueo: {
-      apply: async () => ((await chrome.runtime.sendMessage({ type: 'bloqueo-aplicar' })) as { error?: string } | undefined)?.error ?? '',
-      lists: async () => (await fetch(chrome.runtime.getURL('filtros/listas.json'))).json() as Promise<ListInfo>,
-    },
     ollama: {
       grant: () => chrome.permissions.request({ origins: OLLAMA_ORIGINS }),
       models: () => ollamaModels(),
