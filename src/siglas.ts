@@ -1,3 +1,4 @@
+import { SIGLAS_EXTRA } from './vocabulario-ar';
 // Siglas de uso común en la Argentina y en el trabajo. No van al diccionario (si no, «cmo» dejaría de
 // marcarse y «CMO» aparecería entre las sugerencias): se aceptan solo escritas tal cual («AFIP», «PyME»)
 // o con la «s» del plural («PyMEs», «ONGs»).
@@ -23,5 +24,8 @@ export const SIGLAS = new Set([
   'OK', 'MVP', 'SLA', 'OKR', 'POS', 'ID', 'PIN', 'ATM', 'IP', 'DM', 'CC', 'CCO', 'PD', 'PS', 'NB', 'ASAP', 'FYI', 'EEUU',
   'EE.UU', 'UK',
 ]);
+
+// Las que salieron de revisar el corpus (ver vocabulario-ar.ts).
+for (const s of SIGLAS_EXTRA) SIGLAS.add(s);
 
 export const isSigla = (w: string): boolean => SIGLAS.has(w) || (/^[\p{Lu}\d][\p{L}\d.]*\p{Lu}s$/u.test(w) && SIGLAS.has(w.slice(0, -1)));

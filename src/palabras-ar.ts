@@ -1,6 +1,7 @@
 // Palabras de uso común en la Argentina (trabajo, trámites, oficina, habla diaria) que es_AR no trae,
 // como «relevamiento» o «agendar». Los verbos salen del corpus argentino del modelo de contexto: los que
 // aparecen y el diccionario marcaba. Con prefijo («reprogramar») no hace falta sumarlos: ver prefijos.ts. Los verbos -ar se conjugan en las formas más usadas, con voseo.
+import { VERBOS_EXTRA } from './vocabulario-ar';
 
 const SUSTANTIVOS = [
   'relevamiento', 'gerenciamiento', 'diligenciamiento', 'emprendimiento', 'parametrización', 'tercerización',
@@ -67,5 +68,5 @@ function conjugar(v: string): string[] {
 export const PALABRAS_AR = [
   ...SUSTANTIVOS.flatMap((w) => [w, plural(w)]),
   ...ADJETIVOS.flatMap((w) => [w, plural(w)]),
-  ...VERBOS.flatMap(conjugar),
+  ...[...VERBOS, ...VERBOS_EXTRA].flatMap(conjugar),
 ];

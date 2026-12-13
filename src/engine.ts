@@ -8,6 +8,7 @@ import { expandWords, fold } from './inflect';
 import { emptyLearned, MAX_SUGGESTIONS, MAX_WORD, typoChoices, type Learned } from './learned';
 import type { Openers } from './openers';
 import { findOpeners } from './punct';
+import { COMUNES, PROPIOS } from './vocabulario-ar';
 import { atSentenceStart, findRules, placeSlot } from './reglas';
 import { spanishVariants } from './variants';
 import { isVoseo, voseoFix } from './voseo';
@@ -103,7 +104,7 @@ function nearUserWords(word: string, userWords: Iterable<string>): string[] {
 export function createEngine(aff: string, dic: string): SpellEngine {
   const spell = nspell(aff, dic);
   // Nombres y apellidos con tilde que es_AR no trae («Hernán», «Sánchez»).
-  for (const n of new Set([...NOMBRES, ...NOMBRES_AR, ...ABREVIATURAS, ...PROFESIONES, ...PALABRAS_AR])) spell.add(n);
+  for (const n of new Set([...NOMBRES, ...NOMBRES_AR, ...ABREVIATURAS, ...PROFESIONES, ...PALABRAS_AR, ...PROPIOS, ...COMUNES])) spell.add(n);
   const known = (w: string) => spell.correct(w);
   const base = (w: string) => known(w) || isVoseo(w, known) || isEnclitic(w, known) || isDiminutive(w, known);
   const full = (w: string) => base(w) || isDerived(w, base);

@@ -1,0 +1,109 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'vitest';
+import { createEngine } from '../src/engine';
+const dir = join(import.meta.dirname, '../dict');
+const SP = process.env.SP!;
+const e = createEngine(readFileSync(join(dir, 'es_AR.aff'), 'utf8'), readFileSync(join(dir, 'es_AR.dic'), 'utf8'));
+const bad = (w: string) => e.check(`Hola ${w} hola.`).some((r) => r.start === 5 && (!r.kind || r.kind === 'spell'));
+const ok = (w: string) => !bad(w);
+const up = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+const ACC: Record<string, string> = { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú', n: 'ñ' };
+const DE: Record<string, string> = { á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u' };
+const accentTypo = (w: string) => {
+  for (let i = 0; i < w.length; i++) {
+    const alt = ACC[w[i]!] ?? DE[w[i]!];
+    if (!alt) continue;
+    const v = w.slice(0, i) + alt + w.slice(i + 1);
+    if (ok(v) || ok(up(v))) return true;
+  }
+  return false;
+};
+const read = (f: string) => readFileSync(join(SP, f), 'utf8').split('\n').filter(Boolean);
+const classes = (files: string[]) => {
+  const out: Record<string, string[]> = { R: [], W: [], S: [], B: [], P: [], V: [] };
+  for (const f of files) for (const l of read(f)) { const [k, ...ws] = l.trim().split(/\s+/); out[k!]!.push(...ws); }
+  return out;
+};
+test('x', () => {
+  const C = classes(['c1.txt', 'c2.txt', 'c3.txt', 'c4.txt']);
+  const E = classes(['ce.txt']);
+  const X = classes(['extra.txt']);
+  const R = new Set(C.R), W = new Set(C.W), S = new Set(C.S);
+  const brandByLower = new Map([...C.B, ...E.B, ...X.B].map((b) => [b.toLowerCase(), b]));
+  const all = new Map(read('marcadas.tsv').map((l) => { const [c, w, k] = l.split('\t'); return [w!, { c: Number(c), k }] as const; }));
+  const propios = new Set<string>(), comunes = new Set<string>(), siglas = new Set<string>(), verbos = new Set<string>();
+  const SHORT_NO = new Set(['per', 'sub', 'set', 'led', 'quo', 'bit', 'tag', 'gif', 'bug', 'fax', 'wok', 'bits', 'tags', 'bugs']);
+  const addW = (w: string) => { if (!SHORT_NO.has(w) && bad(w)) comunes.add(w); };
+  const addP = (w: string) => { if (bad(w)) propios.add(w); };
+  const addS = (w: string) => { const U = w.toUpperCase(); siglas.add(U); if (U.length >= 4 && !/^[IVXLC]+$/.test(U) && (w.match(/[aeiou]/g) ?? []).length >= 2 && !/[^aeiou]{3}/.test(w)) addP(up(w)); };
+  // 1. Corpus (candidatas revisadas): por defecto, nombre propio.
+  for (const l of read('keep.tsv')) {
+    const w = l.split('\t')[1]!;
+    if (R.has(w)) continue;
+    if (brandByLower.has(w)) continue;
+    if (W.has(w)) addW(w);
+    else if (S.has(w)) addS(w);
+    else addP(up(w));
+  }
+  // 2. Pegadas.
+  const GR = new Set('popularesargentina electrónicoescribe mercadolibros peripeciassuspicacias latinoamerica solocortos todoascenso crononauta mercadolibre mercadopago'.split(' '));
+  const GP = new Set('calamuchita extremadura miraflores almafuerte cienfuegos altagracia santamarina villaverde salvatierra fontanarrosa piedrabuena villahermosa chicharito blancanieves fuerteventura cuernavaca bellavista sacachispas correcaminos fuentealba monteagudo pasapalabra villafranca buenavista caperucita torrevieja cascallares monteverde martearena metrovalencia barrachina paranacito cablevisión eurovisión eurocámara'.split(' '));
+  for (const l of read('glue.tsv')) { const w = l.split('\t')[1]!; if (GR.has(w)) continue; if (GP.has(w)) addP(up(w)); else addW(w); }
+  // 3. Con tilde, válidas.
+  for (const w of ['nomás', 'ícono', 'íconos', 'récord', 'guion', 'guiones']) addW(w);
+  for (const w of ['Martí', 'René', 'Américas']) addP(w);
+  // 4. Coinciden con el inglés: nombres propios según el diccionario inglés + lo marcado a mano.
+  const enCased = new Map<string, string>();
+  for (const l of readFileSync(join(dir, 'en_US.dic'), 'utf8').split('\n')) { const w = l.split('/')[0]!.trim(); if (/^[a-z]?[A-Z]/.test(w) && /^[A-Za-z]+$/.test(w)) enCased.set(w.toLowerCase(), w); }
+  const EP = new Set(E.P);
+  const autoEn = new Set<string>();
+  for (const [w, { c, k }] of all) {
+    if (k !== 'X' || c < 5) continue;
+    const cased = enCased.get(w);
+    if (!cased || cased === cased.toUpperCase()) continue;
+    if (!EP.has(w) && (accentTypo(w) || w.length <= 3)) continue;
+    if (!EP.has(w)) autoEn.add(cased);
+    addP(cased);
+  }
+  for (const w of E.P) addP(enCased.get(w) ?? up(w));
+  for (const w of E.W) addW(w);
+  for (const w of E.S) addS(w);
+  // 5. Listas propias: préstamos, habla rioplatense, verbos, nombres, marcas.
+  for (const w of X.W) addW(w);
+  for (const w of X.S) addS(w);
+  for (const w of X.V) if (w.endsWith('ar') && bad(w)) verbos.add(w);
+  for (const w of X.P) addP(w);
+  for (const b of brandByLower.values()) {
+    addP(b);
+    const simple = up(b.toLowerCase());
+    if (simple !== b && /^[A-Za-zÀ-ÿ]+$/.test(b)) addP(simple);
+  }
+  // Plurales y femeninos de las comunes que el corpus también trae.
+  for (const w of [...comunes]) for (const v of [`${w}s`, `${w}es`, w.replace(/o$/, 'a'), w.replace(/o$/, 'as'), w.replace(/o$/, 'os')]) {
+    if (v !== w && (all.get(v)?.c ?? 0) >= 3 && !R.has(v) && all.get(v)!.k === 'X') addW(v);
+  }
+  // Del inglés sin tilde cuando existe la forma con tilde («Tucuman» / «Tucumán»): queda solo la correcta.
+  const dropped: string[] = [];
+  for (const p of autoEn) {
+    const w = p.toLowerCase();
+    for (let i = 0; i < w.length; i++) {
+      const alt = ACC[w[i]!];
+      if (!alt) continue;
+      const v = w.slice(0, i) + alt + w.slice(i + 1);
+      if (propios.has(up(v)) || comunes.has(v)) { propios.delete(p); dropped.push(p); break; }
+    }
+  }
+  console.log('SIN TILDE', dropped.join(' '));
+  // Una común en minúscula ya vale con mayúscula.
+  for (const p of [...propios]) if (comunes.has(p.toLowerCase())) propios.delete(p);
+  const sort = (s: Set<string>) => [...s].sort((a, b) => a.localeCompare(b, 'es'));
+  const arr = (name: string, s: Set<string>, doc: string) => `// ${doc}\nexport const ${name} = (\n${(sort(s).join(' ').match(/.{1,118}(?: |$)/g) ?? []).map((l) => `  '${l.replace(/'/g, "\\'")}'`).join(' +\n')}\n).trim().split(' ');\n`;
+  const src = `// Vocabulario de uso real en la Argentina que es_AR no trae. Sale de revisar, una por una, las palabras más\n// frecuentes del corpus del modelo de contexto que el corrector marcaba, más listas de préstamos, habla\n// rioplatense, nombres, apellidos y marcas. Solo formas correctas: lo dudoso quedó afuera.\n// GENERADO (ver el commit que lo agregó): para sumar palabras sueltas, usar palabras-ar.ts.\n\n` +
+    arr('PROPIOS', propios, 'Nombres propios, lugares y marcas: solo con esta grafía (en minúscula se marcan).') + '\n' +
+    arr('COMUNES', comunes, 'Palabras comunes: valen en minúscula y con mayúscula inicial.') + '\n' +
+    arr('SIGLAS_EXTRA', siglas, 'Siglas: solo en mayúsculas (ver siglas.ts).') + '\n' +
+    arr('VERBOS_EXTRA', verbos, 'Verbos -ar: se conjugan en palabras-ar.ts.');
+  writeFileSync(join(import.meta.dirname, '../src/vocabulario-ar.ts'), src);
+  console.log('GEN propios', propios.size, 'comunes', comunes.size, 'siglas', siglas.size, 'verbos', verbos.size, 'bytes', src.length);
+}, 900000);
