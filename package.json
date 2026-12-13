@@ -12,7 +12,8 @@
     "model:aperturas": "esbuild scripts/aperturas-cli.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/aperturas.mjs && node --max-old-space-size=8192 node_modules/.cache/aperturas.mjs",
     "model:sinonimos": "esbuild scripts/sinonimos-cli.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/sinonimos.mjs && node node_modules/.cache/sinonimos.mjs",
     "model:comas": "esbuild scripts/comas-cli.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/comas.mjs && node --max-old-space-size=8192 node_modules/.cache/comas.mjs",
-    "prueba": "pnpm build && node scripts/prueba-local.mjs"
+    "prueba": "pnpm build && node scripts/prueba-local.mjs",
+    "filtros": "esbuild scripts/filtros-cli.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/filtros-cli.mjs && node node_modules/.cache/filtros-cli.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

@@ -1,4 +1,4 @@
-// Sitios donde Corrector Plus no hace nada (ni corrector ni botón de plantillas): editores que se rompen
+// Sitios donde no se usa el corrector ni el botón de plantillas: editores que se rompen
 // o se ponen lentos con un texto largo. Vale para el sitio y sus subdominios.
 export const SITES_OFF_KEY = 'sitiosApagados';
 // Sitios donde no aparece el botón de plantillas. SITES_OFF_KEY: sitios donde no corrige. Las dos empiezan vacías

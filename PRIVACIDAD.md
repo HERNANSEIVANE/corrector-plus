@@ -1,13 +1,17 @@
-# Política de privacidad de Corrector Plus
+# Política de privacidad de Navaja Suiza
 
-Última actualización: 4 de diciembre de 2026 (versión 1.2)
+Última actualización: 13 de diciembre de 2026 (versión 1.3)
 
-Corrector Plus es una extensión para navegador que corrige la ortografía, la gramática y el estilo de lo que escribís en las páginas web.
+Navaja Suiza es una extensión para navegador que bloquea anuncios y corrige la ortografía, la gramática y el estilo de lo que escribís en las páginas web.
 
 ## Qué datos usa
 
 - **El texto que escribís en los campos de las páginas.** La extensión lo lee para buscar errores y mostrar sugerencias. Todo se procesa en tu computadora, dentro del navegador: el texto no se envía a ningún servidor, no se guarda y no se comparte con nadie.
 - **Tus preferencias.** El idioma elegido, las palabras de tu diccionario personal y las reglas que desactivaste se guardan en el almacenamiento local de la extensión (`chrome.storage.local`), en tu computadora. No salen de ahí, salvo que vos mismo uses «Exportar» para bajarlas a un archivo.
+
+## Bloqueador de anuncios
+
+El bloqueador decide qué bloquear y qué ocultar dentro de tu navegador, con listas de filtros que vienen incluidas en la extensión (EasyList, EasyList Spanish, EasyPrivacy y las listas de Fanboy). No registra qué sitios visitás ni qué se bloqueó, y no manda nada a ningún servidor. Los sitios que permitís y los filtros que agregás se guardan en el almacenamiento local de la extensión y, si entraste con Google, en tu copia de Drive.
 
 ## Reescritura con IA
 
@@ -21,7 +25,7 @@ Si pegás un link, la extensión te pide permiso para ese sitio y baja la págin
 
 Los archivos que abrís (PDF, Word, TXT y otros) se leen dentro del navegador y no se suben a ningún lado. «Exportar a PDF» arma el PDF en tu computadora y lo guarda en tu carpeta de Descargas.
 
-El menú del clic derecho («Traducir / Parafrasear con Corrector Plus») solo pasa el texto seleccionado, o la dirección del link o de la página, a esa misma pantalla de la extensión.
+El menú del clic derecho («Traducir / Parafrasear con Navaja Suiza») solo pasa el texto seleccionado, o la dirección del link o de la página, a esa misma pantalla de la extensión.
 
 ## Plantillas
 
@@ -50,10 +54,11 @@ El uso de la información recibida de las APIs de Google cumple la [Política de
 
 ## Permisos
 
-- **Acceso a las páginas que visitás:** para detectar los campos de texto y subrayar los errores mientras escribís.
+- **Acceso a las páginas que visitás:** para detectar los campos de texto y subrayar los errores mientras escribís, y para ocultar los espacios de publicidad.
+- **declarativeNetRequest:** para bloquear los pedidos de publicidad y de seguimiento según las listas de filtros, y para que Ollama (Qwen local) acepte los pedidos de la extensión.
 - **storage:** para guardar tus preferencias y tu diccionario en tu computadora.
 - **offscreen:** para cargar los diccionarios y los modelos de corrección en segundo plano, sin trabar la página.
-- **contextMenus:** para las opciones «Traducir» y «Parafrasear» del clic derecho.
+- **contextMenus:** para las opciones «Traducir», «Parafrasear», «Bloquear este elemento» y «No bloquear anuncios en este sitio» del clic derecho.
 - **identity:** para «Entrar con Google» y conectar cuentas de contactos.
 - **alarms:** para hacer la copia en Drive y actualizar los contactos cada tanto, sin que tengas que hacer nada.
 - **unlimitedStorage:** para guardar contactos de varias cuentas sin quedarse sin lugar.

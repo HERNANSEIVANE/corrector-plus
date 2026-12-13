@@ -74,6 +74,8 @@ def main():
         foto(op, 'opciones', clip={'x': 0, 'y': 0, 'width': 1100, 'height': 720})
         op.locator('#idioma-sec').scroll_into_view_if_needed()
         foto(op, 'idioma-nivel', clip=caja(op, '#idioma-sec, #nivel-sec'))
+        op.locator('#bloqueo-opciones').screenshot(path=str(SALIDA / 'bloqueador.png'))
+        hechas.append('bloqueador.png')
         op.close()
 
         # Corrector sobre un campo de ejemplo.

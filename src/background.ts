@@ -7,6 +7,8 @@ import type { Range } from './check';
 import { RULE_IA } from './redaccion';
 import { cleanHost, parseSites, SITES_OFF_KEY, TEMPLATE_SITES_OFF_KEY } from './sitios';
 import { openUserDict, type Storage } from './userDict';
+import { startBlocker } from './bloqueo-bg';
+import { BLOCK_ALLOW_KEY } from './bloqueo';
 import { AI_ENGINE_KEY, cleanChoice, ollamaRule, OLLAMA_RULE_ID, QWEN_MODEL_KEY, type AiChoice } from './ollama';
 
 const OFFSCREEN = 'offscreen.html';
@@ -234,18 +236,37 @@ async function openTools(texto: string, modo: 'traducir' | 'parafrasear'): Promi
 
 // Clic derecho: sobre lo seleccionado, un link o la página.
 const MENUS: Array<[string, string]> = [
-  ['cp-traducir', 'Traducir con Corrector Plus'],
-  ['cp-parafrasear', 'Parafrasear con Corrector Plus'],
+  ['cp-traducir', 'Traducir con Navaja Suiza'],
+  ['cp-parafrasear', 'Parafrasear con Navaja Suiza'],
 ];
+// Se rearman de a una vez: si se piden dos veces seguidas, la segunda espera a la primera.
+let menus: Promise<void> = Promise.resolve();
 function createMenus() {
   if (!chrome.contextMenus) return;
-  void chrome.contextMenus.removeAll().then(() => {
+  menus = menus.then(() => chrome.contextMenus.removeAll()).then(async () => {
+    if (await blocker.menu()) chrome.contextMenus.create({ id: 'cp-bloquear-elemento', title: 'Bloquear este elemento', contexts: ['page', 'image', 'video', 'frame', 'link'] });
+    chrome.contextMenus.create({ id: 'cp-bloqueo-sitio', title: 'No bloquear anuncios en este sitio', contexts: ['page'] });
     for (const [id, title] of MENUS) chrome.contextMenus.create({ id, title, contexts: ['selection', 'link', 'page'] });
     chrome.contextMenus.create({ id: 'cp-sitio-off', title: 'No corregir en este sitio', contexts: ['page', 'editable', 'selection'] });
     chrome.contextMenus.create({ id: 'cp-plantillas-off', title: 'No mostrar plantillas en este sitio', contexts: ['page', 'editable', 'selection'] });
   });
 }
+const blocker = startBlocker(createMenus);
 chrome.contextMenus?.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === 'cp-bloquear-elemento') {
+    if (tab?.id !== undefined) void chrome.tabs.sendMessage(tab.id, { type: 'bloqueo-elegir' }, { frameId: info.frameId ?? 0 }).catch(() => null);
+    return;
+  }
+  if (info.menuItemId === 'cp-bloqueo-sitio') {
+    const site = cleanHost(info.pageUrl ?? '');
+    if (site) {
+      void chrome.storage.local.get(BLOCK_ALLOW_KEY).then((r) => {
+        const sites = parseSites(r[BLOCK_ALLOW_KEY]);
+        if (!sites.includes(site)) return chrome.storage.local.set({ [BLOCK_ALLOW_KEY]: [...sites, site].sort() });
+      });
+    }
+    return;
+  }
   if (info.menuItemId === 'cp-sitio-off' || info.menuItemId === 'cp-plantillas-off') {
     const key = info.menuItemId === 'cp-sitio-off' ? SITES_OFF_KEY : TEMPLATE_SITES_OFF_KEY;
     const site = cleanHost(info.pageUrl ?? '');

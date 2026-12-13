@@ -1,4 +1,4 @@
-// «← Volver a Corrector Plus»: si ya hay una pestaña con las Opciones abierta, va a esa y cierra esta
+// «← Volver a Navaja Suiza»: si ya hay una pestaña con las Opciones abierta, va a esa y cierra esta
 // (así no se juntan pestañas repetidas); si no, abre las Opciones en esta misma pestaña.
 export function wireBack(doc: Document): void {
   doc.addEventListener('click', (e) => {

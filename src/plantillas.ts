@@ -300,7 +300,7 @@ export function usesContact(body: string): boolean {
 export const exportTemplates = (store: Store) => ({ app: EXPORT_APP, version: 1, folders: store.folders, items: store.items });
 
 export function parseTemplatesImport(raw: unknown): Store {
-  if (!isObj(raw) || raw.app !== EXPORT_APP || !Array.isArray(raw.items)) throw new Error('El archivo no es una exportación de plantillas de Corrector Plus.');
+  if (!isObj(raw) || raw.app !== EXPORT_APP || !Array.isArray(raw.items)) throw new Error('El archivo no es una exportación de plantillas de Navaja Suiza.');
   const store = parseStore(raw);
   if (!store.items.length && !store.folders.length) throw new Error('El archivo no trae plantillas.');
   return store;

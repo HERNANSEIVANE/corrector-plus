@@ -95,7 +95,7 @@ export async function sitesSection(doc: Document, area: Area, say: (msg: string,
   return h(
     'section',
     { id: 'sitios', className: 'sitios-sec' },
-    h('h2', { textContent: 'Sitios donde no usar Corrector Plus' }),
+    h('h2', { textContent: 'Sitios donde no usar el corrector o las plantillas' }),
     h('p', {
       className: 'ayuda',
       textContent:

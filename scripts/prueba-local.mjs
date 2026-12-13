@@ -1,4 +1,4 @@
-// Arma la copia de prueba local («Corrector Plus (prueba)») desde dist/.
+// Arma la copia de prueba local («Navaja Suiza (prueba)») desde dist/.
 // Lleva su propia clave fija (scripts/prueba-local.key): así tiene siempre el mismo ID
 // (klacmblenghbdapbhgchmkjgnopffgjh), convive con la versión de la tienda y puede entrar con Google
 // (ese ID está autorizado en el mismo cliente OAuth): las dos sincronizan por la misma copia en Drive.
@@ -13,6 +13,6 @@ cpSync(join(here, '../dist'), out, { recursive: true });
 const file = join(out, 'manifest.json');
 const m = JSON.parse(readFileSync(file, 'utf8'));
 m.key = readFileSync(join(here, 'prueba-local.key'), 'utf8').trim();
-m.name = 'Corrector Plus (prueba)';
+m.name = 'Navaja Suiza (prueba)';
 writeFileSync(file, JSON.stringify(m, null, 2));
 console.log(`Copia de prueba ${m.version} en ${out}`);

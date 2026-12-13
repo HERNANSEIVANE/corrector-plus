@@ -261,7 +261,7 @@ describe('aprendido por contexto: buscar, editar y borrar varias', () => {
   });
 });
 
-describe('sitios donde no usar Corrector Plus', () => {
+describe('sitios donde no usar el corrector o las plantillas', () => {
   const sel = (site: string) => document.querySelector<HTMLSelectElement>(`#sitios select[aria-label="Qué no usar en ${site}"]`)!;
   it('empieza vacía; se agrega con lo que no se usa, se cambia y se borra', async () => {
     expect(texts('#sitios')).toEqual([]);

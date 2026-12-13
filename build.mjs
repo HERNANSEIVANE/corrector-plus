@@ -9,6 +9,7 @@ await esbuild.build({
     background: 'src/background.ts',
     offscreen: 'src/offscreen.ts',
     content: 'src/content.ts',
+    bloqueo: 'src/bloqueo-content.ts',
     options: 'src/options-page.ts',
     plantillas: 'src/plantillas-page.ts',
     ayuda: 'src/ayuda-page.ts',
@@ -49,4 +50,5 @@ cpSync('src/ayuda.html', 'dist/ayuda.html');
 cpSync('ayuda', 'dist/ayuda', { recursive: true });
 cpSync('dict', 'dist/dict', { recursive: true });
 cpSync('model', 'dist/model', { recursive: true });
+cpSync('filtros', 'dist/filtros', { recursive: true });
 cpSync('icons', 'dist/icons', { recursive: true, filter: (f) => !f.endsWith('.svg') });

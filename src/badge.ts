@@ -143,7 +143,7 @@ export function createBadge(doc: Document, deps: BadgeDeps): Badge {
     panel = doc.createElement('div');
     panel.className = PANEL;
     panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-label', 'Corrector Plus: problemas encontrados');
+    panel.setAttribute('aria-label', 'Navaja Suiza: problemas encontrados');
     Object.assign(panel.style, {
       position: 'fixed', zIndex: '2147483647', background: '#fff', color: '#202124', border: '1px solid #dadce0', borderRadius: '8px',
       boxShadow: '0 4px 16px rgba(0,0,0,.18)', overflow: 'auto', font: '13px/1.4 system-ui,sans-serif', textAlign: 'left',
@@ -161,7 +161,7 @@ export function createBadge(doc: Document, deps: BadgeDeps): Badge {
     badge = doc.createElement('div');
     badge.className = BADGE;
     badge.setAttribute('role', 'button');
-    badge.title = 'Corrector Plus';
+    badge.title = 'Navaja Suiza';
     Object.assign(badge.style, {
       position: 'fixed', zIndex: '2147483646', width: `${SIZE}px`, height: `${SIZE}px`, borderRadius: '50%', color: '#fff',
       font: '700 11px/1 system-ui,sans-serif', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
@@ -187,7 +187,7 @@ export function createBadge(doc: Document, deps: BadgeDeps): Badge {
       const b = ensure();
       b.style.background = worst(list);
       b.textContent = list.length ? String(Math.min(list.length, 99)) : '✓';
-      b.title = list.length ? `Corrector Plus: ${list.length} ${list.length === 1 ? 'problema' : 'problemas'} (clic para ver)` : 'Corrector Plus: sin problemas';
+      b.title = list.length ? `Navaja Suiza: ${list.length} ${list.length === 1 ? 'problema' : 'problemas'} (clic para ver)` : 'Navaja Suiza: sin problemas';
       renderPanel();
       place();
     },

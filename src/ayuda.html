@@ -3,9 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Corrector Plus · Ayuda</title>
+<title>Navaja Suiza · Ayuda</title>
 <link rel="icon" href="icons/icono-32.png">
-<!-- Ayuda de Corrector Plus. Cada vez que cambia algo de lo que se ve, se actualiza este texto
+<!-- Ayuda de Navaja Suiza. Cada vez que cambia algo de lo que se ve, se actualiza este texto
      y se rehacen las capturas con:  npm run build  y  python -X utf8 scripts/capturas.py -->
 <style>
   :root { --fondo: #fff; --lado: #f1f4f9; --texto: #1b1b1b; --suave: #5f6368; --borde: #d0d4d9; --boton: #f1f3f4; --marca: #0b57d0; }
@@ -42,7 +42,7 @@
 <body>
 <div class="pagina">
 <aside>
-  <p class="volver"><a href="options.html">← Volver a Corrector Plus</a></p>
+  <p class="volver"><a href="options.html">← Volver a Navaja Suiza</a></p>
   <h1>Ayuda</h1>
   <nav>
     <a href="#empezar">Primeros pasos</a>
@@ -54,6 +54,7 @@
     <a href="#plantillas">Plantillas de mensajes</a>
     <a href="#mis-datos">Mis datos</a>
     <a href="#variables">Variables</a>
+    <a href="#bloqueador">Bloqueador de anuncios</a>
     <a href="#drive">Copia en Google Drive</a>
     <a href="#problemas">Si algo no anda</a>
   </nav>
@@ -62,14 +63,14 @@
 
 <h2 id="empezar" style="border-top:0;margin-top:0;padding-top:0">Primeros pasos</h2>
 <ol>
-  <li>Fijá el ícono de Corrector Plus en la barra de Chrome: tocá el ícono de rompecabezas (Extensiones), arriba a la derecha, y después el alfiler al lado de «Corrector Plus».</li>
-  <li>Tocá el ícono de Corrector Plus para abrir esta configuración: diccionario, idioma, nivel de corrección, cuenta de Google, plantillas y traductor.</li>
+  <li>Fijá el ícono de Navaja Suiza en la barra de Chrome: tocá el ícono de rompecabezas (Extensiones), arriba a la derecha, y después el alfiler al lado de «Navaja Suiza».</li>
+  <li>Tocá el ícono de Navaja Suiza para abrir esta configuración: diccionario, idioma, nivel de corrección, bloqueador de anuncios, cuenta de Google, plantillas y traductor.</li>
   <li>Si tenías páginas abiertas antes de instalar o actualizar la extensión, recargalas (F5) para que empiece a corregir ahí.</li>
 </ol>
-<img src="ayuda/opciones.png" alt="Pantalla de configuración de Corrector Plus">
+<img src="ayuda/opciones.png" alt="Pantalla de configuración de Navaja Suiza">
 
 <h2 id="corregir">Corregir mientras escribís</h2>
-<p>Escribí en cualquier campo de texto (correo, LinkedIn, WhatsApp Web, formularios…) y Corrector Plus subraya lo que encuentra:</p>
+<p>Escribí en cualquier campo de texto (correo, LinkedIn, WhatsApp Web, formularios…) y Navaja Suiza subraya lo que encuentra:</p>
 <table>
   <tr><th>Subrayado</th><th>Qué significa</th></tr>
   <tr><td><span class="muestra rojo">ondulado rojo</span></td><td>Ortografía: la palabra está mal escrita o le falta la tilde.</td></tr>
@@ -79,7 +80,7 @@
 <img src="ayuda/subrayado.png" alt="Texto con palabras subrayadas">
 
 <h3 id="redaccion">Redacción completa (con IA)</h3>
-<p>Además de las palabras sueltas, Corrector Plus revisa cada oración entera con la IA de Chrome: palabras que faltan o sobran y concordancia. Por ejemplo, en «Esa fue primer computadora» marca «primer» y te propone «mi primer»; en «La reunión fue muy productivo», «productiva». Lo marca con punteado naranja, y en la tarjeta dice «Redacción (IA)».</p>
+<p>Además de las palabras sueltas, Navaja Suiza revisa cada oración entera con la IA de Chrome: palabras que faltan o sobran y concordancia. Por ejemplo, en «Esa fue primer computadora» marca «primer» y te propone «mi primer»; en «La reunión fue muy productivo», «productiva». Lo marca con punteado naranja, y en la tarjeta dice «Redacción (IA)».</p>
 <p>Aparece unos segundos después de que dejás de escribir, porque la IA tarda un poco más que el resto. Corre en tu compu, como Reescribir: necesita Google Chrome 138 o más nuevo y el modelo descargado (ver <a href="#reescribir">Reescribir</a>). Si no la querés, tocá «Desactivar esta regla» en la tarjeta.</p>
 
 <h3>Corregir una palabra</h3>
@@ -94,7 +95,7 @@
 <h3>Ver todos los problemas juntos</h3>
 <p>En la esquina del campo aparece un círculo rojo con la cantidad de problemas. Tocalo para ver la lista completa y corregir todo desde ahí, con las mismas acciones de la tarjeta. El botón azul de al lado es el de <a href="#plantillas">plantillas</a>.</p>
 <img src="ayuda/panel.png" alt="Lista de problemas del campo">
-<div class="nota">Corrector Plus aprende solo: cuando elegís una corrección según la palabra anterior, la próxima vez te la ofrece primero. Lo aprendido se puede revisar y corregir en la configuración, en «Aprendido por contexto».</div>
+<div class="nota">Navaja Suiza aprende solo: cuando elegís una corrección según la palabra anterior, la próxima vez te la ofrece primero. Lo aprendido se puede revisar y corregir en la configuración, en «Aprendido por contexto».</div>
 
 <h2 id="reescribir">Reescribir y sinónimos</h2>
 <ul>
@@ -104,7 +105,7 @@
 <p>Reescribir usa la IA que trae Google Chrome (versión 138 o más nueva) y funciona en tu compu: el texto no se manda a ningún servidor. La primera vez hay que bajar el modelo desde la configuración: en «Reescribir con IA», «Descargar modelo» (una sola vez, ocupa varios GB). Brave no trae esta IA; el corrector y los sinónimos andan igual.</p>
 <h3 id="qwen">Usar Qwen local (Ollama)</h3>
 <p>Si tenés <b>Ollama</b> instalado en tu compu con un modelo <b>Qwen</b> (por ejemplo, qwen2.5:14b-instruct), podés usarlo en lugar de la IA de Chrome. En la configuración, en «Reescribir con IA», elegí <b>Motor de IA: Qwen local (Ollama)</b>. La primera vez Chrome te pide permiso para que la extensión hable con Ollama. Después elegí el modelo: aparecen los que tenés instalados, con los Qwen primero.</p>
-<p>Qwen se usa para Reescribir, Parafrasear y la Redacción completa. La traducción sigue con la IA de Chrome. El texto tampoco sale de tu PC. Si Ollama no está abierto, Corrector Plus usa la IA de Chrome. La elección se copia en Drive: en otra compu sin Ollama, también se usa la de Chrome. El modelo de 14b corrige mejor; el de 7b es más rápido.</p>
+<p>Qwen se usa para Reescribir, Parafrasear y la Redacción completa. La traducción sigue con la IA de Chrome. El texto tampoco sale de tu PC. Si Ollama no está abierto, Navaja Suiza usa la IA de Chrome. La elección se copia en Drive: en otra compu sin Ollama, también se usa la de Chrome. El modelo de 14b corrige mejor; el de 7b es más rápido.</p>
 
 <h2 id="diccionario">Mi diccionario</h2>
 <p>En la configuración, «Mi diccionario» tiene todas las palabras que agregaste. Escribí una palabra en «Palabra nueva» y tocá «Agregar». En la lista podés buscarlas, editarlas y borrarlas, de a una o marcando varias juntas. Al agregar una palabra se aceptan solos su plural y su femenino.</p>
@@ -122,7 +123,7 @@
   <li><b>Traducir</b>: entre español, inglés y portugués. Detecta el idioma solo; con ⇄ invertís los idiomas.</li>
   <li><b>Parafrasear</b>: reescribe el texto completo con el tono que elijas.</li>
   <li>El resultado se copia, se exporta a PDF («📄 Exportar a PDF») o se vuelve a usar con «Usar como texto nuevo».</li>
-  <li><b>Atajo</b>: seleccioná un texto en cualquier página, clic derecho y elegí «Traducir con Corrector Plus» o «Parafrasear con Corrector Plus».</li>
+  <li><b>Atajo</b>: seleccioná un texto en cualquier página, clic derecho y elegí «Traducir con Navaja Suiza» o «Parafrasear con Navaja Suiza».</li>
 </ul>
 <img src="ayuda/traducir.png" alt="Pantalla de Traducir y parafrasear">
 
@@ -135,7 +136,7 @@
 <h3>Usarlas</h3>
 <p>En LinkedIn, Gmail, WhatsApp Web u otro sitio, hacé clic en el campo donde vas a escribir y tocá el <b>botón azul</b> que aparece en la esquina. Arriba se ven nombre, apellido, cargo y empresa del contacto que tenés abierto (los podés corregir; la corrección queda guardada para la próxima). Elegí la plantilla y se pega donde estaba el cursor.</p>
 <img src="ayuda/plantillas-boton.png" alt="Lista de plantillas desde el botón azul">
-<p>En la página de plantillas, en «Botón de plantillas», elegís en qué sitios aparece el botón. Debajo está la lista de <a href="#sitios">sitios donde no usar Corrector Plus</a>, donde elegís sitios puntuales sin plantillas, sin corrector o sin los dos.</p>
+<p>En la página de plantillas, en «Botón de plantillas», elegís en qué sitios aparece el botón. Debajo está la lista de <a href="#sitios">sitios donde no usar el corrector o las plantillas</a>, donde elegís sitios puntuales sin plantillas, sin corrector o sin los dos.</p>
 
 <h3 id="mis-datos">Mis datos</h3>
 <p>En la página de plantillas, «Mis datos» guarda tu título, nombre, apellido, cargo, empresa, teléfono, email y sitio web, para usarlos en las variables «mi …». Completá solo lo que quieras usar.</p>
@@ -161,12 +162,33 @@
   <li><b>Importar y exportar</b>: pasá tus plantillas a un archivo o traelas de otro.</li>
 </ul>
 
-<h2 id="drive">Copia en Google Drive</h2>
-<p>En la configuración, «Entrar con Google». A partir de ahí tu diccionario, lo aprendido, tus ajustes y tus plantillas se copian solos en una carpeta privada de la extensión en tu Google Drive. En otra compu instalás Corrector Plus, entrás con la misma cuenta y aparece todo. Los datos no pasan por ningún servidor nuestro. También podés guardar una copia en un archivo («Copia en archivo»).</p>
-<p><b>Dos o más compus con la misma cuenta</b>: los datos se fusionan. Las palabras, plantillas y lo aprendido que agregues en cualquiera de las dos aparecen en las dos, y lo que borres en una se borra también en la otra. Si cambiás el mismo ajuste distinto en cada una (por ejemplo, el idioma), queda el último cambio. Se sincroniza sola cada 5 minutos y medio minuto después de cada cambio; con «Hacer copia ahora» lo forzás.</p>
-<div class="nota">Para que se fusione bien, las dos compus tienen que tener la misma versión de Corrector Plus (o más nueva).</div>
+<h2 id="bloqueador">Bloqueador de anuncios</h2>
+<p>Navaja Suiza saca la publicidad de las páginas que visitás. Viene activado: no hay que hacer nada. Todo se resuelve en tu navegador y no se manda a ningún lado qué sitios visitás.</p>
+<img src="ayuda/bloqueador.png" alt="Sección «Bloqueador de anuncios» de la configuración">
+<p>En la configuración, en «Bloqueador de anuncios», elegís qué más bloquear:</p>
+<table>
+  <tr><th>Opción</th><th>Qué hace</th></tr>
+  <tr><td>Bloquear anuncios</td><td>Banners, videos de publicidad y espacios de anuncios. Viene tildada.</td></tr>
+  <tr><td>Bloquear el seguimiento adicional</td><td>Frena a las empresas que registran lo que hacés en los sitios.</td></tr>
+  <tr><td>Íconos de redes sociales</td><td>Saca los botones de compartir y «me gusta».</td></tr>
+  <tr><td>Avisos de cookies</td><td>Oculta los carteles que piden aceptar cookies.</td></tr>
+  <tr><td>Pedidos de notificaciones</td><td>Los sitios dejan de preguntarte si querés recibir notificaciones.</td></tr>
+  <tr><td>Otras distracciones</td><td>Carteles de boletines, videos flotantes, encuestas y pedidos de suscripción.</td></tr>
+</table>
+<ul>
+  <li><b>Contador</b>: el ícono de Navaja Suiza muestra cuántos pedidos bloqueó en la página. Se puede sacar en «Personalización».</li>
+  <li><b>Sitios permitidos</b>: para ver los anuncios de un sitio (por ejemplo, un diario que querés apoyar), agregalo en «Sitios permitidos» o, en la página, clic derecho → «No bloquear anuncios en este sitio».</li>
+  <li><b>Bloquear este elemento</b>: clic derecho sobre algo que molesta → «Bloquear este elemento». Aparece un panel con lo que se va a ocultar; con «Agrandar» tomás el bloque que lo contiene y con «Bloquear» queda oculto en ese sitio.</li>
+  <li><b>Mis filtros</b>: lo que bloqueaste a mano queda en esa lista, donde lo podés borrar. También podés escribir filtros propios con la forma que usa Adblock Plus.</li>
+</ul>
+<div class="nota">Las listas de filtros (EasyList, EasyList Spanish, EasyPrivacy y las listas de Fanboy) vienen con la extensión y se renuevan con cada versión nueva. Si un sitio se ve roto, agregalo a «Sitios permitidos».</div>
 
-<h2 id="sitios">Sitios donde no usar Corrector Plus</h2>
+<h2 id="drive">Copia en Google Drive</h2>
+<p>En la configuración, «Entrar con Google». A partir de ahí tu diccionario, lo aprendido, tus ajustes y tus plantillas se copian solos en una carpeta privada de la extensión en tu Google Drive. En otra compu instalás Navaja Suiza, entrás con la misma cuenta y aparece todo. Los datos no pasan por ningún servidor nuestro. También podés guardar una copia en un archivo («Copia en archivo»).</p>
+<p><b>Dos o más compus con la misma cuenta</b>: los datos se fusionan. Las palabras, plantillas y lo aprendido que agregues en cualquiera de las dos aparecen en las dos, y lo que borres en una se borra también en la otra. Si cambiás el mismo ajuste distinto en cada una (por ejemplo, el idioma), queda el último cambio. Se sincroniza sola cada 5 minutos y medio minuto después de cada cambio; con «Hacer copia ahora» lo forzás.</p>
+<div class="nota">Para que se fusione bien, las dos compus tienen que tener la misma versión de Navaja Suiza (o más nueva).</div>
+
+<h2 id="sitios">Sitios donde no usar el corrector o las plantillas</h2>
 <p>Para cada sitio elegís qué no usar: <b>el corrector</b>, <b>las plantillas</b> o <b>ninguno de los dos</b>. Sirve, por ejemplo, para editores que se rompen o se ponen lentos con un texto largo, como el de presentaciones de notificaciones de la SCBA.</p>
 <ul>
   <li><b>Desde la página</b>: clic derecho → <b>No corregir en este sitio</b> o <b>No mostrar plantillas en este sitio</b> (si elegís los dos, no se usa ninguno). Se aplica en el momento.</li>
@@ -179,7 +201,8 @@
   <li><b>No subraya nada en una página</b>: recargá la página (F5). Pasa con las páginas que ya estaban abiertas cuando se instaló o actualizó la extensión.</li>
   <li><b>Marca como error un nombre, un apellido o una palabra técnica</b>: «Agregar al diccionario» y no la marca más.</li>
   <li><b>No aparece «✎ Reescribir» o la IA dice que no está disponible</b>: hace falta Google Chrome 138 o más nuevo y bajar el modelo en la configuración («Reescribir con IA» → «Descargar modelo»). La descarga puede tardar unos minutos.</li>
-  <li><b>No aparece el botón azul de plantillas</b>: fijate en la página de plantillas, «Botón de plantillas», que el sitio esté tildado y que el sitio no esté en «Sitios donde no usar Corrector Plus» con las plantillas apagadas.</li>
+  <li><b>Un sitio se ve roto o no deja entrar si bloqueás anuncios</b>: agregalo a «Sitios permitidos» del bloqueador, o clic derecho en la página → «No bloquear anuncios en este sitio».</li>
+  <li><b>No aparece el botón azul de plantillas</b>: fijate en la página de plantillas, «Botón de plantillas», que el sitio esté tildado y que el sitio no esté en «Sitios donde no usar el corrector o las plantillas» con las plantillas apagadas.</li>
   <li><b>En otra compu no aparecen mis palabras o plantillas</b>: entrá con la misma cuenta de Google en las dos.</li>
 </ul>
 

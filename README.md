@@ -1,25 +1,26 @@
-# Corrector Plus
+# Navaja Suiza
 
 <img src="icons/icono-128.png" width="64" alt="">
 
-Extensión de Chrome que corrige ortografía, gramática y estilo mientras escribís (español rioplatense con voseo, inglés de Estados Unidos y portugués de Brasil), traduce y reescribe con la IA integrada de Chrome, y pega plantillas de mensajes que se completan solas con los datos de cada contacto.
+Extensión de Chrome que bloquea anuncios, corrige ortografía, gramática y estilo mientras escribís (español rioplatense con voseo, inglés de Estados Unidos y portugués de Brasil), traduce y reescribe con la IA integrada de Chrome, y pega plantillas de mensajes que se completan solas con los datos de cada contacto.
 La corrección y la IA corren en tu computadora: lo que escribís no se envía a ningún servidor.
 
 **Instalar:** [Chrome Web Store](https://chromewebstore.google.com/detail/elkhkkfhmncenfjodkmlkbgkglmioflk)
 
-![versión 1.2.5](https://img.shields.io/badge/versión-1.2.5-2563eb)
+![versión 1.3.0](https://img.shields.io/badge/versión-1.3.0-2563eb)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![Vitest](https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white)
 ![pnpm](https://img.shields.io/badge/pnpm-F9A03F?logo=pnpm&logoColor=white)
 ![esbuild](https://img.shields.io/badge/esbuild-FFCF00?logo=esbuild&logoColor=black)
 ![licencia MIT](https://img.shields.io/badge/licencia-MIT-22c55e)
 
-Nació como fork de [Correctorcillo](https://github.com/Fierillo/correctorcillo) (el corrector base) y suma traductor, parafraseo, plantillas de mensajes, copia en Google Drive y ayuda con capturas.
+Nació como fork de [Correctorcillo](https://github.com/Fierillo/correctorcillo) (el corrector base) y suma bloqueador de anuncios, traductor, parafraseo, plantillas de mensajes, copia en Google Drive y ayuda con capturas.
 
-## Lo nuevo de Corrector Plus
+## Lo nuevo de Navaja Suiza
 
-- **Traductor** entre español, inglés y portugués con la IA de Chrome: texto pegado, un link o un documento (por ejemplo, un PDF). Detecta el idioma, invierte con un clic, copia o exporta a PDF. También con clic derecho → «Traducir con Corrector Plus».
-- **Parafrasear** textos largos, links o archivos eligiendo el tono, con exportación a PDF. Clic derecho → «Parafrasear con Corrector Plus».
+- **Bloqueador de anuncios**: bloquea la publicidad y, si querés, el seguimiento, los botones de redes sociales, los avisos de cookies, los pedidos de notificaciones y otras distracciones. Con sitios permitidos, «Bloquear este elemento» con clic derecho, filtros propios y contador en el ícono. Usa las listas [EasyList](https://easylist.to/), EasyList Spanish, EasyPrivacy y las de Fanboy (© sus autores, licencia GPL v3 o CC BY-SA 3.0), que vienen con la extensión en `filtros/` y se rearman con `pnpm filtros`.
+- **Traductor** entre español, inglés y portugués con la IA de Chrome: texto pegado, un link o un documento (por ejemplo, un PDF). Detecta el idioma, invierte con un clic, copia o exporta a PDF. También con clic derecho → «Traducir con Navaja Suiza».
+- **Parafrasear** textos largos, links o archivos eligiendo el tono, con exportación a PDF. Clic derecho → «Parafrasear con Navaja Suiza».
 - **Plantillas de mensajes** en carpetas, con un botón para pegarlas en los sitios que elijas (LinkedIn, WhatsApp Web, Gmail):
   - Variables del contacto abierto (`{{nombre}}`, `{{empresa}}`, `{{cargo}}`…), `{{saludo}}` según la hora y palabra de respaldo cuando falta el dato.
   - Los datos corregidos de un contacto quedan guardados para la próxima.

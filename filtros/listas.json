@@ -1,0 +1,101 @@
+{
+ "armado": "2026-12-13",
+ "listas": [
+  {
+   "id": "anuncios",
+   "fuentes": [
+    {
+     "nombre": "EasyList",
+     "url": "https://easylist.to/easylist/easylist.txt",
+     "fecha": "13 Dec 2026 21:56 UTC",
+     "licencia": "https://easylist.to/pages/licence.html"
+    },
+    {
+     "nombre": "EasyList Spanish",
+     "url": "https://easylist-downloads.adblockplus.org/easylistspanish.txt",
+     "fecha": "13 Dec 2026 21:52 UTC",
+     "licencia": "https://easylist.to/pages/licence.html"
+    }
+   ],
+   "reglas": 4380,
+   "regex": 10,
+   "ocultar": 25812,
+   "salteados": 3246
+  },
+  {
+   "id": "seguimiento",
+   "fuentes": [
+    {
+     "nombre": "EasyPrivacy",
+     "url": "https://easylist.to/easylist/easyprivacy.txt",
+     "fecha": "13 Dec 2026 21:47 UTC",
+     "licencia": "https://easylist.to/pages/licence.html"
+    }
+   ],
+   "reglas": 9358,
+   "regex": 1,
+   "ocultar": 2,
+   "salteados": 94
+  },
+  {
+   "id": "cookies",
+   "fuentes": [
+    {
+     "nombre": "EasyList Cookie List",
+     "url": "https://secure.fanboy.co.nz/fanboy-cookiemonster.txt",
+     "fecha": "2026-12-12 22:35 UTC",
+     "licencia": "http://creativecommons.org/licenses/by/3.0/"
+    }
+   ],
+   "reglas": 1787,
+   "regex": 1,
+   "ocultar": 22384,
+   "salteados": 60
+  },
+  {
+   "id": "redes",
+   "fuentes": [
+    {
+     "nombre": "Fanboy's Social Blocking List",
+     "url": "https://easylist.to/easylist/fanboy-social.txt",
+     "fecha": "13 Dec 2026 21:47 UTC",
+     "licencia": "https://easylist.to/pages/licence.html"
+    }
+   ],
+   "reglas": 597,
+   "regex": 0,
+   "ocultar": 12982,
+   "salteados": 51
+  },
+  {
+   "id": "notificaciones",
+   "fuentes": [
+    {
+     "nombre": "Fanboy's Notifications Blocking List",
+     "url": "https://easylist-downloads.adblockplus.org/fanboy-notifications.txt",
+     "fecha": "2026-12-11 20:35 UTC",
+     "licencia": "http://creativecommons.org/licenses/by/3.0/"
+    }
+   ],
+   "reglas": 204,
+   "regex": 0,
+   "ocultar": 1025,
+   "salteados": 154
+  },
+  {
+   "id": "distracciones",
+   "fuentes": [
+    {
+     "nombre": "Fanboy's Annoyance List",
+     "url": "https://secure.fanboy.co.nz/fanboy-annoyance.txt",
+     "fecha": "2026-12-13 04:35 UTC",
+     "licencia": "http://creativecommons.org/licenses/by/3.0/"
+    }
+   ],
+   "reglas": 631,
+   "regex": 0,
+   "ocultar": 8262,
+   "salteados": 3577
+  }
+ ]
+}

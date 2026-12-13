@@ -10,7 +10,7 @@ declare const chrome: {
         cb: (
           message: {
             type?: string; target?: string; text?: string; word?: string; prev?: string; choice?: string; kind?: string; additions?: unknown;
-            rule?: string; lang?: string; tone?: string; userWords?: unknown; ai?: unknown; base?: string; to?: string; mode?: string; email?: string; interactive?: boolean;
+            rule?: string; lang?: string; host?: string; keys?: unknown; selector?: string; tone?: string; userWords?: unknown; ai?: unknown; base?: string; to?: string; mode?: string; email?: string; interactive?: boolean;
           },
           sender: unknown,
           sendResponse: (response?: unknown) => void,
@@ -30,7 +30,7 @@ declare const chrome: {
     createDocument(opts: { url: string; reasons: string[]; justification: string }): Promise<void>;
   };
   contextMenus: {
-    create(o: { id: string; title: string; contexts: string[] }): void;
+    create(o: { id: string; title: string; contexts: string[] }, cb?: () => void): void;
     removeAll(): Promise<void>;
     onClicked: { addListener(cb: (info: CtxInfo, tab?: { id?: number }) => void): void };
   };
@@ -55,6 +55,9 @@ declare const chrome: {
   };
   declarativeNetRequest?: {
     updateDynamicRules(o: { removeRuleIds?: number[]; addRules?: object[] }): Promise<void>;
+    getDynamicRules?(): Promise<Array<{ id: number }>>;
+    updateEnabledRulesets?(o: { enableRulesetIds?: string[]; disableRulesetIds?: string[] }): Promise<void>;
+    setExtensionActionOptions?(o: { displayActionCountAsBadgeText?: boolean }): Promise<void>;
   };
   storage: {
     local: {

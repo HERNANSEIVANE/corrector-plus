@@ -680,7 +680,7 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
     h(
       'div',
       { className: 'pagina' },
-      h('aside', {}, h('p', { className: 'volver' }, h('a', { href: 'options.html', textContent: '← Volver a Corrector Plus' })),
+      h('aside', {}, h('p', { className: 'volver' }, h('a', { href: 'options.html', textContent: '← Volver a Navaja Suiza' })),
         h('p', { className: 'ayuda-link' }, h('a', { href: 'ayuda.html#plantillas', target: '_blank', textContent: '❓ Ayuda' })),
         h('h1', { textContent: 'Plantillas' }), folders, folderTools),
       h(
@@ -716,7 +716,7 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
           accountsList,
           h('div', { className: 'fila' }, addAccount),
           h('h2', { textContent: 'Copia de seguridad' }),
-          h('p', { className: 'ayuda', textContent: 'Si entraste con Google (en las Opciones de Corrector Plus), las plantillas se copian solas a tu Google Drive. También podés exportarlas a un archivo.' }),
+          h('p', { className: 'ayuda', textContent: 'Si entraste con Google (en las Opciones de Navaja Suiza), las plantillas se copian solas a tu Google Drive. También podés exportarlas a un archivo.' }),
           h('div', { className: 'fila' }, exportBtn, importLabel),
         ),
       ),

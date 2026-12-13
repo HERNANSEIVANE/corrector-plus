@@ -216,7 +216,7 @@ export async function exportPdf(text: string, opts: { title?: string; fileName: 
     if (!para.trim()) continue;
     write(para.replace(/\n/g, ' \n').replace(/ \n/g, '\n'), 11, 'normal', 8);
   }
-  pdf.setProperties({ title: opts.title ?? opts.fileName, creator: 'Corrector Plus' });
+  pdf.setProperties({ title: opts.title ?? opts.fileName, creator: 'Navaja Suiza' });
   const blob = pdf.output('blob');
   opts.save?.(blob, opts.fileName);
   return blob;

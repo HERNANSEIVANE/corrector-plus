@@ -110,7 +110,7 @@ export function startTemplates(doc: Document, deps: TemplateDeps) {
   const button = doc.createElement('button');
   button.type = 'button';
   button.className = 'boton';
-  button.title = 'Corrector Plus: plantillas';
+  button.title = 'Navaja Suiza: plantillas';
   button.setAttribute('aria-label', 'Plantillas');
   button.innerHTML = ICON;
   button.hidden = true;

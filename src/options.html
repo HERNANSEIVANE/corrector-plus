@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Corrector Plus · Mi diccionario</title>
+<title>Navaja Suiza · Configuración</title>
 <style>
   :root { --fondo: #fff; --texto: #1b1b1b; --suave: #5f6368; --borde: #d0d4d9; --boton: #f1f3f4; --error: #b3261e; --ok: #1e7b34; --peligro: #b3261e; }
   @media (prefers-color-scheme: dark) {
@@ -42,6 +42,14 @@
   .palabra { display: flex; align-items: center; gap: .5rem; flex: 1; min-width: 0; cursor: pointer; }
   .palabra input { width: 1rem; height: 1rem; margin: 0; }
   .edicion { flex: 1; min-width: 0; }
+  .opcion { margin: .6rem 0; }
+  .opcion label { cursor: pointer; }
+  .opcion .ayuda { margin: 0 0 0 1.6rem; }
+  .filtro-propio { font-family: ui-monospace, monospace; font-size: .85rem; overflow-wrap: anywhere; }
+  #bloqueador input[type=text] { flex: 1; min-width: 12rem; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  th, td { text-align: left; padding: .3rem .6rem; border-bottom: 1px solid var(--borde); }
+  td:last-child, th:last-child { text-align: right; }
 </style>
 <body>
 <script src="options.js"></script>
