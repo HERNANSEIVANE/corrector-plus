@@ -132,7 +132,7 @@ Código bajo licencia [MIT](LICENSE).
   - `en_US`: SCOWL / wordlist.aspell.net, vía `dictionary-en` (ver `dict/LICENSE-en_US`).
   - `pt_BR`: proyecto VERO de LibreOffice, LGPL-3 o MPL-2 (ver `dict/LICENSE-pt_BR`).
 - Motor de inglés y portugués: [hunspell-asm](https://github.com/kwonoj/hunspell-asm) (MIT) sobre Hunspell (MPL/LGPL/GPL).
-- `icons/`: ícono propio (globo de diálogo con tilde), `icono.svg` es la fuente.
+- `icons/`: ícono propio (navaja roja con las herramientas abiertas y una tilde), `icono.svg` es la fuente.
 - `model/`: armados con corpus de Leipzig (CC BY).
   - `contexto.bin.gz`: bigramas de contexto.
   - `aperturas.tsv.gz`: dónde abre el ¿ o ¡, y abreviaturas (desde `spa-ar_web_2016_1M`, `spa-uy_web_2016_1M` y `spa_news_2024_1M`).

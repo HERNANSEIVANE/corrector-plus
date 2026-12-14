@@ -1,14 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#5BB4F0"/>
-      <stop offset="1" stop-color="#1F7FD1"/>
+    <linearGradient id="mango" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F0483E"/>
+      <stop offset="1" stop-color="#C4161C"/>
+    </linearGradient>
+    <linearGradient id="acero" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F4F7FA"/>
+      <stop offset="1" stop-color="#AEB9C4"/>
     </linearGradient>
   </defs>
-  <!-- Globo de diálogo: lo que escribís -->
-  <path d="M28 10h72a20 20 0 0 1 20 20v48a20 20 0 0 1-20 20H52l-24 20v-20a20 20 0 0 1-20-20V30a20 20 0 0 1 20-20z" fill="url(#g)"/>
-  <!-- Tilde de corrección -->
-  <path d="M38 54l17 17 35-36" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Subrayado ondulado del corrector -->
-  <path d="M34 86q6-6 12 0t12 0 12 0 12 0 12 0" fill="none" stroke="#FFD43B" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Herramientas abiertas en abanico desde el eje izquierdo -->
+  <g stroke="#5B6875" stroke-width="2.5" stroke-linejoin="round">
+    <!-- Hoja grande -->
+    <path d="M30 88 L26 30 Q27 12 40 8 Q46 30 44 88 Z" fill="url(#acero)" transform="rotate(8 34 88)"/>
+    <!-- Hoja chica -->
+    <path d="M30 88 L28 44 Q30 32 40 30 Q44 46 42 88 Z" fill="url(#acero)" transform="rotate(46 34 88)"/>
+    <!-- Destornillador -->
+    <path d="M94 88 L92 40 L90 34 L90 26 L102 26 L102 34 L100 40 L98 88 Z" fill="url(#acero)" transform="rotate(-14 96 88)"/>
+  </g>
+  <!-- Mango -->
+  <rect x="10" y="74" width="108" height="40" rx="20" fill="url(#mango)" stroke="#8E0F14" stroke-width="2.5"/>
+  <path d="M26 82 H102" stroke="#fff" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/>
+  <!-- Ejes -->
+  <circle cx="30" cy="94" r="5.5" fill="#F4F7FA" stroke="#5B6875" stroke-width="2"/>
+  <circle cx="98" cy="94" r="5.5" fill="#F4F7FA" stroke="#5B6875" stroke-width="2"/>
+  <!-- Tilde del corrector en el mango -->
+  <path d="M52 94l8 8 16-17" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
