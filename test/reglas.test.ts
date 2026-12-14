@@ -24,6 +24,8 @@ describe('reglas de gramática', () => {
     ['Se lo di a el.', 'EL_PRONOMBRE', 'el', 'él'],
     ['La casa de el vecino', 'DE_EL', 'de el', 'del'],
     ['No se si voy', 'SE_SABER', 'se', 'sé'],
+    ['No sé que hacer', 'QUE_INDIRECTO', 'que hacer', 'qué hacer'],
+    ['No entiendo que hablar Gianfranco, si el sindicato acordó', 'QUE_INDIRECTO_VERBO', 'que hablar', 'qué hablás'],
     ['Aveces pasa', 'JUNTAS_SEPARADAS', 'Aveces', 'a veces'],
     ['Tal ves mañana', 'VEZ', 'ves', 'vez'],
     ['Por hay anda', 'POR_HAY', 'hay', 'ahí'],
@@ -71,6 +73,10 @@ describe('reglas de gramática', () => {
     'No lo hizo él sino ella',
     'Pagamos el IVA a fin de mes',
     'Y bueno... vamos',
+    'No sé qué hacer',
+    'No entiendo que hablar sea tan difícil',
+    'Entiendo que hablar cuesta',
+    'No tengo que hablar con nadie',
   ])('no marca: %s', (text) => {
     expect(hits(text)).toEqual([]);
   });
