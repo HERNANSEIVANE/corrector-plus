@@ -29,7 +29,7 @@ const ADJETIVOS = [
 ];
 
 const VERBOS = [
-  'chamuyar', 'flashear', 'escabiar',
+  'chamuyar', 'flashear', 'escabiar', 'psicopatear',
   'accesar', 'agendar', 'aggiornar', 'alivianar', 'arancelar', 'avaluar', 'bancar', 'bardear', 'cacerolear',
   'calefaccionar', 'campeonar', 'cesantear', 'chusmear', 'clicar', 'clickear', 'cliquear', 'complejizar',
   'compostar', 'conceptualizar', 'concesionar', 'concientizar', 'contextualizar', 'customizar', 'demonizar',

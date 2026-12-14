@@ -34,6 +34,6 @@ test('los errores de verdad se siguen marcando', () => {
 
 test('habla de todos los días: «petisa», «pibe», «quilombo», «chamuyar»…', () => {
   for (const w of ['petisa', 'petisos', 'pibe', 'pibes', 'chabones', 'quilombo', 'birra', 'fiaca', 'bondi', 'celu', 'finde',
-    'profe', 'palta', 'cheto', 'berreta', 'fachera', 'chamuyar', 'chamuyando', 'flasheá', 'escabiamos'])
+    'profe', 'palta', 'cheto', 'berreta', 'fachera', 'chamuyar', 'chamuyando', 'psicopatea', 'psicopatean', 'psicopateó', 'psicopateando', 'flasheá', 'escabiamos'])
     expect(marca(w), w).toBe(false);
 });
