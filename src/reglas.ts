@@ -27,6 +27,23 @@ const ACCENT: Record<string, string> = {
   que: 'qué', como: 'cómo', donde: 'dónde', cuando: 'cuándo', quien: 'quién', quienes: 'quiénes', cual: 'cuál', cuales: 'cuáles',
   cuanto: 'cuánto', cuanta: 'cuánta', cuantos: 'cuántos', cuantas: 'cuántas', adonde: 'adónde', porque: 'por qué', 'por que': 'por qué',
 };
+// Después de «no sé que + infinitivo»: si sigue un verbo conjugado, «que» no pregunta («no sé que hablar sea fácil»).
+const NO_SUBORDINADA = '(?!\\s+(?:es|sea|son|sean|era|fue|esté|está|tenga|tiene|pueda|puede|sirva|sirve|resulte|resulta|alcance|alcanza|haga|hace)\\b)';
+// Palabras terminadas en -ar, -er, -ir que no son infinitivos: no se conjugan.
+const NO_VERBO = new Set(['lugar', 'mujer', 'ayer', 'hogar', 'bar', 'mar', 'par', 'azar', 'dólar', 'taller', 'placer', 'carácter', 'líder', 'cualquier',
+  'primer', 'tercer', 'militar', 'particular', 'popular', 'familiar', 'similar', 'regular', 'celular', 'titular', 'auxiliar', 'alquiler', 'mártir',
+  'pilar', 'collar', 'altar', 'manjar', 'azúcar', 'ejemplar', 'escolar', 'nuclear', 'solar', 'lunar', 'singular', 'peculiar', 'vulgar', 'póster',
+  'chofer', 'cáncer', 'súper', 'máster', 'váter', 'bazar', 'radar', 'néctar', 'cadáver', 'revólver', 'souvenir', 'porvenir', 'elixir', 'nadir', 'emir']);
+const VOSEO_IRREGULAR: Record<string, string> = { ser: 'sos', ir: 'vas', ver: 'ves', dar: 'das', haber: 'has' };
+const VOSEO_FIN: Record<string, string> = { ar: 'ás', er: 'és', ir: 'ís' };
+/** «hablar» → «hablás»; nada si la palabra no es un infinitivo. */
+const voseoDe = (word: string) => {
+  const w = word.toLowerCase();
+  if (NO_VERBO.has(w)) return undefined;
+  return VOSEO_IRREGULAR[w] ?? (w.length > 3 ? w.slice(0, -2) + VOSEO_FIN[w.slice(-2)] : undefined);
+};
+/** «que hablar» → «qué hablar», respetando la mayúscula. */
+const queTilde = (s: string) => s.replace(/^(q)ue/i, '$1ué').replace(/^(Q)UÉ/, '$1UÉ');
 const PART = 'sido|habido|tenido|estado|hecho|dicho|visto|ido|comido|leído|escrito|pensado|querido|podido|tratado|llegado|venido|pasado|dado|puesto|vuelto|abierto|roto|terminado|trabajado|hablado|encontrado|perdido|ganado|salido|vivido|conocido|recibido|mandado|enviado|olvidado|pedido';
 const QUANT = 'muchos|muchas|varios|varias|algunos|algunas|pocos|pocas|unos|unas|demasiados|demasiadas|tantos|tantas|bastantes|más|menos|\\p{N}+';
 const REPEAT_OK = new Set(['had', 'that', 'ha', 'very', 'so', 'bye', 'não', 'sim', 'muito', 'né', 'kk', 'rs', 'tchau', 'no', 'sí', 'si', 'ya', 'ja', 'je', 'ji', 'jo', 'dale', 'chau', 'muy', 'tan', 'bla', 'pum', 'toc', 'tic', 'ta', 'mmm', 'pero', 'nada', 'bueno', 'vamos', 'cada', 'poco']);
@@ -159,6 +176,22 @@ const RULES: Rule[] = [
     id: 'POR_QUE_INDIRECTO', kind: 'grammar', message: 'En preguntas indirectas se escribe «por qué» (separado y con tilde).',
     re: re('\\b(?:sé|saber|sabés|sabes|sabe|sabemos|entiendo|entendés|pregunto|preguntó|explicame|explícame|decime|dime|contame|cuéntame|averiguar|ver) (?<x>porque|por que)\\b'),
     fix: to('por qué'),
+  },
+  // «No sé que hacer» → «qué hacer». «No sé que hablar sea fácil» no es pregunta: se deja.
+  {
+    id: 'QUE_INDIRECTO', kind: 'grammar', message: 'En preguntas indirectas, «qué» lleva tilde.',
+    re: re(`\\bno (?:sé|se|sabés|sabes|sabe|sabemos|saben|sabía|sabíamos|supe|supo) (?<x>que \\p{L}+(?:ar|er|ir))\\b${NO_SUBORDINADA}`),
+    fix: (s) => [queTilde(s)],
+  },
+  // «No entiendo que hablar» → «qué hablás» (se le habla a alguien) o «qué hablar».
+  {
+    id: 'QUE_INDIRECTO_VERBO', kind: 'grammar',
+    message: 'En preguntas indirectas, «qué» lleva tilde. Si le hablás a alguien, el verbo va conjugado («qué hablás»).',
+    re: re(`\\bno (?:entiendo|entendí|entiende|entendemos|entienden|entendía) (?<x>que \\p{L}+(?:ar|er|ir))\\b${NO_SUBORDINADA}`),
+    fix: (s) => {
+      const vos = voseoDe(s.split(/\s+/)[1]!);
+      return vos ? [queTilde(`${s.split(/\s+/)[0]} ${vos}`), queTilde(s)] : [queTilde(s)];
+    },
   },
   {
     id: 'EL_PORQUE', kind: 'grammar', message: 'Como sustantivo («el motivo») se escribe «porqué», junto y con tilde.',
