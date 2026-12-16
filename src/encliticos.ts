@@ -25,14 +25,15 @@ export function isEnclitic(word: string, known: Known): boolean {
 }
 
 // Diminutivos (grupito, cafecito, poquito, amiguitos, camioncito): se aceptan si la palabra base existe.
-const DIM = /^(.+?)(?:ec|c)?(?:it|ic|ill)(o|a|os|as)$/;
+// Sin -ico: en la Argentina no se usa, y hacía pasar adjetivos sin tilde («robotico», «maratonico»).
+const DIM = /^(.+?)(?:ec|c)?(?:it|ill)(o|a|os|as)$/;
 const ACCENTS: Record<string, string> = { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú' };
 export function isDiminutive(word: string, known: Known): boolean {
   const w = word.toLowerCase();
   const m = DIM.exec(w);
   if (!m || w.length < 6) return false;
   const plural = m[2]!.endsWith('s') ? 's' : '';
-  const stems = new Set([m[1]!, w.replace(/(?:it|ic|ill)(?:o|a|os|as)$/, '')]);
+  const stems = new Set([m[1]!, w.replace(/(?:it|ill)(?:o|a|os|as)$/, '')]);
   const cands: string[] = [];
   for (let st of stems) {
     st = st.replace(/qu$/, 'c').replace(/gu$/, 'g').replace(/c$/, (c) => (/[ei]$/.test(st) ? 'z' : c));

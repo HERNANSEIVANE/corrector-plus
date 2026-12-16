@@ -29,7 +29,8 @@ const ADJETIVOS = [
 ];
 
 const VERBOS = [
-  'chamuyar', 'flashear', 'escabiar', 'psicopatear',
+  'chamuyar', 'flashear', 'escabiar', 'psicopatear', 'coimear', 'porotear', 'farmear', 'maratonear', 'tokenizar', 'anualizar',
+  'aleatorizar', 'ternar', 'audicionar', 'matchear', 'fogonear', 'bocetar', 'factorizar', 'desnazificar', 'mensualizar', 'cascotear',
   'accesar', 'agendar', 'aggiornar', 'alivianar', 'arancelar', 'avaluar', 'bancar', 'bardear', 'cacerolear',
   'calefaccionar', 'campeonar', 'cesantear', 'chusmear', 'clicar', 'clickear', 'cliquear', 'complejizar',
   'compostar', 'conceptualizar', 'concesionar', 'concientizar', 'contextualizar', 'customizar', 'demonizar',
@@ -66,6 +67,8 @@ function conjugar(v: string): string[] {
 }
 
 export const PALABRAS_AR = [
+  // Sin tilde desde 2010 (son de una sílaba). Sin plural: «crios» es «críos» mal escrito.
+  'crio', 'guio',
   ...SUSTANTIVOS.flatMap((w) => [w, plural(w)]),
   ...ADJETIVOS.flatMap((w) => [w, plural(w)]),
   ...[...VERBOS, ...VERBOS_EXTRA].flatMap(conjugar),

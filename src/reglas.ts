@@ -4,12 +4,14 @@
 import type { Range } from './check';
 import type { Base } from './idioma';
 import { mask } from './punct';
+import { NOMBRE_CON_TILDE, TILDE_SIEMPRE, TILDE_TRAS_ARTICULO } from './tildes';
 
 export type RuleKind = 'grammar' | 'style';
 export type RuleRange = Range & { kind: RuleKind; rule: string; message: string; suggestions: string[] };
 
 type Fix = (span: string) => string[];
-type Rule = { id: string; kind: RuleKind; re: RegExp; message: string; fix: Fix; keep?: (text: string, start: number, span: string) => boolean };
+type Rule = { id: string; kind: RuleKind; re: RegExp; message: string; fix: Fix; keep?: (text: string, start: number, span: string, known?: Known) => boolean };
+type Known = (word: string) => boolean;
 
 // \b de JS no entiende tildes ni eñes: se reemplaza por límites de letra Unicode.
 const L = '[\\p{L}\\p{M}\\p{N}_]';
@@ -20,8 +22,13 @@ const lowerMap = (map: Record<string, string>): Fix => (s) => {
   const hit = map[s.toLowerCase()];
   return hit ? [hit] : [];
 };
+/** Como lowerMap, pero conserva la mayúscula inicial («Dolar» → «Dólar»). */
+const sameCase = (map: Record<string, string>): Fix => (s) => {
+  const hit = map[s.toLowerCase()];
+  return hit ? [/^\p{Lu}/u.test(s) ? hit.charAt(0).toUpperCase() + hit.slice(1) : hit] : [];
+};
 // Fin de cláusula: un signo o el final del texto.
-const END = '(?=\\s*(?:[.,;:!?)\\]»”"…]|$))';
+const END = '(?=\\s*(?:[.,;:!?)\\]…]|$)|[»”"])';
 
 const ACCENT: Record<string, string> = {
   que: 'qué', como: 'cómo', donde: 'dónde', cuando: 'cuándo', quien: 'quién', quienes: 'quiénes', cual: 'cuál', cuales: 'cuáles',
@@ -57,7 +64,7 @@ const ESDR: Record<string, string> = Object.fromEntries(
     'título', 'títulos', 'número', 'números', 'depósito', 'depósitos', 'cálculo', 'cálculos', 'círculo', 'vínculo', 'vínculos',
     'válido', 'válida', 'líquido', 'estímulo', 'estímulos', 'íntimo', 'íntima', 'tránsito', 'crédito', 'créditos', 'mérito',
     'méritos', 'artículo', 'artículos', 'catálogo', 'diálogo', 'específico', 'específica', 'genérico', 'genérica', 'cómputo',
-    'pronóstico', 'diagnóstico', 'súplica', 'lástima', 'cómplice', 'cómplices']
+    'pronóstico', 'diagnóstico', 'súplica', 'lástima', 'cómplice', 'cómplices', ...TILDE_TRAS_ARTICULO]
     .map((w) => [w.normalize('NFD').replace(/́/g, '').normalize('NFC'), w]),
 );
 // Artículo y sustantivo tienen que concordar: «los numero» o «la practica» son pronombre + verbo.
@@ -110,7 +117,11 @@ const RULES: Rule[] = [
     id: 'PALABRA_REPETIDA', kind: 'grammar', message: 'Palabra repetida: probablemente sobra una.',
     re: re('\\b(?<x>(\\p{L}+)\\s+\\2)\\b'),
     fix: (s) => [s.split(/\s+/)[0]!],
-    keep: (_t, _s, span) => !REPEAT_OK.has(span.split(/\s+/)[0]!.toLowerCase()),
+    keep: (_t, _s, span) => {
+      const [a, b] = span.split(/\s+/) as [string, string];
+      // «Taca Taca», «el El Niño», «de De Céspedes»: nombres propios.
+      return !REPEAT_OK.has(a.toLowerCase()) && !/^\p{Lu}/u.test(b);
+    },
   },
   {
     id: 'ESPACIOS_DOBLES', kind: 'style', message: 'Hay más de un espacio seguido.',
@@ -118,7 +129,7 @@ const RULES: Rule[] = [
   },
   {
     id: 'ESPACIO_ANTES_DE_SIGNO', kind: 'grammar', message: 'Antes de un signo de puntuación no va espacio.',
-    re: re('(?<=[\\p{L}\\p{N}])(?<x> +(?:[,!?)\\]]|\\.(?!\\.)|[:;](?=\\s|$)))'), fix: (s) => [s.trim()],
+    re: re('(?<=[\\p{L}\\p{N}])(?<x> +(?:[,!?)\\]]|\\.(?![.\\p{N}])|[:;](?=\\s|$)))'), fix: (s) => [s.trim()],
   },
   {
     id: 'FALTA_ESPACIO_COMA', kind: 'grammar', message: 'Después de la coma o el punto y coma va un espacio.',
@@ -144,6 +155,8 @@ const RULES: Rule[] = [
     fix: (s) => [s.charAt(0).toUpperCase() + s.slice(1)],
     keep: (t, start) => {
       const before = t.slice(0, start).replace(/\s+$/, '');
+      // «EE.UU. revisará», «Petrona V. de Cordero», «Washington D. C. tienen», «S.A. y»: es una sigla o una inicial.
+      if (/(?<![\p{L}])(?:\p{Lu}{1,2}\.)$/u.test(before)) return false;
       const last = /([\p{L}.]+)\.$/u.exec(before)?.[1]?.toLowerCase();
       return !last || !ABBR.has(last.replace(/\.$/, ''));
     },
@@ -160,6 +173,11 @@ const RULES: Rule[] = [
     id: 'MAYUSCULA_LUGAR', kind: 'grammar', message: 'Los nombres de países, provincias y ciudades van con mayúscula.',
     re: re(LUGAR_RE, ''),
     fix: (s) => [properName(s)],
+    // «argentina.gob.ar» es un sitio; «en misiones espaciales», «en misiones de paz» es el sustantivo.
+    keep: (t, start, span) => {
+      const after = t.slice(start + span.length);
+      return !/^\.\p{L}/u.test(after) && !(span === 'misiones' && /^\s+(?:de|\p{L}+[ae]s)(?!\p{L})/u.test(after));
+    },
   },
 
   // --- Tildes diacríticas ---
@@ -200,6 +218,8 @@ const RULES: Rule[] = [
   {
     id: 'POR_QUE_SEPARADO', kind: 'grammar', message: '¿Causa o pregunta? «Porque» explica la causa; «por qué» pregunta.',
     re: re('\\b(?<x>por que)\\b'), fix: to('porque', 'por qué'),
+    // «Se inclina por que», «abogó por que», «trabajan por que»: ahí es «por» + «que».
+    keep: (t, start) => !/(?:inclin|abog|vel|luch|trabaj|preocup|interes|apost|apuest|breg|pugn|opt|esforz|esfuerz|pel|pid|ped|rez|mor|muer)\p{L}*\s+$/iu.test(t.slice(Math.max(0, start - 25), start)),
   },
   {
     id: 'MI_PRONOMBRE', kind: 'grammar', message: 'Como pronombre (después de preposición), «mí» lleva tilde.',
@@ -343,6 +363,35 @@ const RULES: Rule[] = [
     fix: lowerMap(ESDR),
   },
   {
+    id: 'TILDE_SIEMPRE', kind: 'grammar', message: 'Esta palabra lleva tilde.',
+    re: re(`\\b(?<x>${Object.keys(TILDE_SIEMPRE).join('|')})\\b`), fix: sameCase(TILDE_SIEMPRE),
+    // Con mayúscula en el medio de la oración es un título o una marca («Magnifica Humanitas», «Linea Time»).
+    keep: (t, start, span) => !/^\p{Lu}/u.test(span) || (!/^\p{Lu}+$/u.test(span) && atSentenceStart(t, start)),
+  },
+  {
+    // Solo con mayúscula y en el medio de la oración: «Tomas» al empezar puede ser el verbo.
+    id: 'NOMBRE_SIN_TILDE', kind: 'grammar', message: 'Este nombre lleva tilde.',
+    re: re(`(?<=[\\p{L},] )(?<x>${Object.keys(NOMBRE_CON_TILDE).join('|')})\\b`, ''), fix: (s) => [NOMBRE_CON_TILDE[s]!],
+    // «Bank of America» está bien: «América» solo después de una preposición castellana o antes de «Latina», «del Sur»…
+    keep: (t, start, span) => span !== 'America' || /(?<!\p{L})(?:en|de|a|por|toda|para|hacia|desde)\s+$/iu.test(t.slice(Math.max(0, start - 8), start)) || /^\s+(?:Latina|del Sur|del Norte|Central)(?!\p{L})/u.test(t.slice(start + span.length)),
+  },
+  {
+    // «Se agoto»: con «se» pegado al verbo, la forma en -o solo puede ser el pasado («se lo dejo» sí puede ser «yo»).
+    id: 'SE_PASADO', kind: 'grammar', message: 'Es un verbo en pasado: lleva tilde («se agotó»).',
+    re: re('\\bse (?<x>\\p{Ll}{2,}[^\\p{Lu}áéíóú\\s]o)\\b', ''),
+    fix: (s) => [`${s.slice(0, -1)}ó`],
+    keep: (_t, _s, span, known) => !!known && !/^(?:cr|gu|f|l|p)io$/.test(span) && known(`${span.slice(0, -1)}ó`) && known(`${span.slice(0, -1)}ar`),
+  },
+  {
+    id: 'AUN_TODAVIA', kind: 'grammar', message: 'Cuando significa «todavía», «aún» lleva tilde.',
+    re: re('\\b(?<x>aun) (?:no|falta|faltan|queda|quedan|hay|sigue|siguen|está|están|se|más|menos|mayor|mejor|peor)\\b'), fix: sameCase({ aun: 'aún' }),
+  },
+  {
+    id: 'INTERROGATIVO_INDIRECTO', kind: 'grammar', message: 'En preguntas indirectas («no sé dónde», «explicó cómo»), el interrogativo lleva tilde.',
+    re: re('\\b(?:(?:saber|sabés|sabe|sabemos|saben|sabía|sabían|averiguar|averiguó|preguntó|preguntan|preguntaba|pregunté|no sé|no entiendo|descubrir) (?<x>como|donde|quien|quienes|cual|cuales|cuanto|cuanta|cuantos|cuantas|cuando)|(?:explicó|explica|explicar|mostró|muestra|mostrar|contó|contar|ver|detalló|reveló|analizar|conocé|mirá|entender|aprender) (?<y>como) (?=(?:se|es|son|fue|era|va|van|está|están|funciona|funcionan|hacer|hacen|hace|evitar|usar|lograr|llegar|llegó|viven|vive|hay|quedó|quedan|será)\\b))(?!\\p{L})(?! (?:sea|fuera|máximo|mínimo|mucho|antes|siempre|nunca|nadie|para|un|una|parte|consecuencia|resultado|si|concepto|buen)\\b)'),
+    fix: sameCase(ACCENT),
+  },
+  {
     id: 'MAS_CANTIDAD', kind: 'grammar', message: 'Si indica cantidad, «más» lleva tilde. «Mas» sin tilde equivale a «pero».',
     re: re('(?<![,;]\\s*)\\b(?<x>mas)\\b'), fix: to('más'),
   },
@@ -394,7 +443,8 @@ export function applyLevel<T extends Range>(ranges: T[], level: 'estricto' | 'su
     .map((r) => (r.cap ? { ...r, cap: false, suggestions: r.suggestions?.map((s) => s.charAt(0).toLocaleLowerCase() + s.slice(1)) } : r));
 }
 
-export function findRules(text: string, lang: Base = 'es'): RuleRange[] {
+/** known: el diccionario, para las reglas que necesitan saber si una forma existe (sin él, esas reglas no marcan). */
+export function findRules(text: string, lang: Base = 'es', known?: Known): RuleRange[] {
   const prose = mask(text);
   const out: RuleRange[] = [];
   const taken: Array<[number, number]> = [];
@@ -402,11 +452,11 @@ export function findRules(text: string, lang: Base = 'es'): RuleRange[] {
     if (lang !== 'es' && !UNIVERSAL.has(rule.id)) continue;
     rule.re.lastIndex = 0;
     for (const m of prose.matchAll(rule.re)) {
-      const [start, end] = m.indices?.groups?.x ?? [m.index, m.index + m[0].length];
+      const [start, end] = m.indices?.groups?.x ?? m.indices?.groups?.y ?? [m.index, m.index + m[0].length];
       if (end <= start) continue;
       const span = text.slice(start, end);
       if (span.includes('\u0001') || prose.slice(start, end).includes('\u0001')) continue;
-      if (rule.keep && !rule.keep(prose, start, span)) continue;
+      if (rule.keep && !rule.keep(prose, start, span, known)) continue;
       if (taken.some(([s, e]) => start < e && end > s)) continue;
       const suggestions = rule.fix(span).filter((s) => s !== span);
       if (!suggestions.length) continue;
