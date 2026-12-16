@@ -10,7 +10,7 @@ export const SIGLAS = new Set([
   'ENARGAS', 'INDEC', 'INTA', 'INTI', 'CONICET', 'BCRA', 'BNA', 'BICE', 'CNV', 'UIF', 'SSN', 'SRT', 'ART', 'PAMI',
   'IOMA', 'OSDE', 'SMVM', 'AUH', 'ATP', 'REPRO', 'PBI', 'IPC', 'CER', 'UVA', 'UVI', 'BADLAR', 'TNA', 'TEA', 'CFT',
   'MEP', 'CCL', 'ARS', 'USD', 'EUR', 'CABA', 'AMBA', 'PBA', 'GBA', 'CPCE', 'CPACF', 'CASI', 'CSJN', 'PJN', 'MPF',
-  'SCBA', 'TOC', 'TOF', 'IPP', 'UFI', 'PFA', 'PNA', 'GNA', 'PSA', 'ANAC', 'AySA', 'YPF', 'ARSAT', 'ENARSA', 'EDENOR',
+  'DIU', 'SCBA', 'TOC', 'TOF', 'IPP', 'UFI', 'PFA', 'PNA', 'GNA', 'PSA', 'ANAC', 'AySA', 'YPF', 'ARSAT', 'ENARSA', 'EDENOR',
   'EDESUR', 'ABL', 'ARCO', 'COMEX', 'SIRA', 'SIMI', 'DJAI', 'MERCOSUR', 'ONU', 'OEA', 'FMI', 'BID', 'OMS', 'OIT', 'UE',
   'CGT', 'CTA', 'UOCRA', 'UOM', 'SMATA', 'UTA', 'UIA', 'CAME', 'CAC', 'CAMARCO', 'CAFMA', 'UNEPP', 'UBA', 'UTN',
   'UNLP', 'UNC', 'UADE', 'UCA', 'ITBA', 'UADE',
