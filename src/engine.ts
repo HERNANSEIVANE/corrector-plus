@@ -9,6 +9,7 @@ import { emptyLearned, MAX_SUGGESTIONS, MAX_WORD, typoChoices, type Learned } fr
 import type { Openers } from './openers';
 import { findOpeners } from './punct';
 import { COMUNES, PROPIOS } from './vocabulario-ar';
+import { COMUNES_DIARIOS, PROPIOS_DIARIOS } from './vocabulario-diarios';
 import { atSentenceStart, findRules, placeSlot } from './reglas';
 import { spanishVariants } from './variants';
 import { isVoseo, voseoFix } from './voseo';
@@ -101,16 +102,31 @@ function nearUserWords(word: string, userWords: Iterable<string>): string[] {
   return hits.map((h) => h.word);
 }
 
+const ACUTE: Record<string, string> = { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú' };
+/** ¿La palabra está sin tilde y con una tilde en alguna vocal es una del diccionario? */
+function lacksAccent(word: string, known: (w: string) => boolean): boolean {
+  const w = word.toLowerCase();
+  if (/[áéíóú]/.test(w)) return false;
+  for (let i = 0; i < w.length; i++) {
+    const v = ACUTE[w[i]!];
+    if (v && known(w.slice(0, i) + v + w.slice(i + 1))) return true;
+  }
+  return false;
+}
+
 export function createEngine(aff: string, dic: string): SpellEngine {
   const spell = nspell(aff, dic);
   // Nombres y apellidos con tilde que es_AR no trae («Hernán», «Sánchez»).
-  for (const n of new Set([...NOMBRES, ...NOMBRES_AR, ...ABREVIATURAS, ...PROFESIONES, ...PALABRAS_AR, ...PROPIOS, ...COMUNES])) spell.add(n);
+  for (const n of new Set([...NOMBRES, ...NOMBRES_AR, ...ABREVIATURAS, ...PROFESIONES, ...PALABRAS_AR, ...PROPIOS, ...COMUNES, ...PROPIOS_DIARIOS, ...COMUNES_DIARIOS])) spell.add(n);
   const known = (w: string) => spell.correct(w);
   const base = (w: string) => known(w) || isVoseo(w, known) || isEnclitic(w, known) || isDiminutive(w, known);
-  const full = (w: string) => base(w) || isDerived(w, base);
+  // Lo que solo pasa por diminutivo, derivado o prefijo no vale si la misma palabra existe con tilde:
+  // «creditos» no es el diminutivo de «credo», es «créditos» mal escrito.
+  const sure = (w: string) => known(w) || isVoseo(w, known) || isEnclitic(w, known);
+  const full = (w: string) => sure(w) || ((isDiminutive(w, known) || isDerived(w, base)) && !lacksAccent(w, known));
   // Tras un prefijo, sin diminutivos: «nomico» pasa como diminutivo y dejaría pasar «economico».
   const afterPrefix = (w: string) => known(w) || isVoseo(w, known) || isEnclitic(w, known) || isDerived(w, base);
-  const dict = { correct: (w: string) => full(w) || isSigla(w) || isPrefixed(w, afterPrefix) };
+  const dict = { correct: (w: string) => full(w) || isSigla(w) || (isPrefixed(w, afterPrefix) && !lacksAccent(w, known)) };
   let model: Bigram | null = null;
   let openers: Openers | undefined;
   let comas: Comas | undefined;
@@ -128,7 +144,7 @@ export function createEngine(aff: string, dic: string): SpellEngine {
       });
       // Las reglas explican mejor el problema: si pisan otro hallazgo, quedan ellas.
       // Salvo la mayúscula: si la palabra además está mal escrita, primero va la ortografía.
-      const rules = findRules(text).filter((g) => g.rule !== 'MAYUSCULA_INICIO' || !spell.some((r) => r.start < g.end && r.end > g.start));
+      const rules = findRules(text, 'es', known).filter((g) => g.rule !== 'MAYUSCULA_INICIO' || !spell.some((r) => r.start < g.end && r.end > g.start));
       const free = (r: Range) => !rules.some((g) => r.start < g.end && r.end > g.start);
       const rest = [...merged, ...at.values(), ...findOpeners(text, openers), ...findComas(text, comas)].filter(free);
       // La palabra mal escrita que abre una oración ofrece las correcciones con mayúscula.

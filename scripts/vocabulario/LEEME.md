@@ -10,3 +10,10 @@
    listas de `src/vocabulario-ar.ts`, copiarlo a `test/` como `.test.ts` y pasarle la carpeta de trabajo en `SP`.
 
 Para sumar palabras sueltas no hace falta nada de esto: van en `src/palabras-ar.ts`.
+
+## Diarios (diciembre de 2026)
+
+`src/vocabulario-diarios.ts` sale de 2.100 notas de Clarín, La Nación y El Economista: las palabras que el corrector
+marcaba, clasificadas con su contexto. Con las mismas notas se midieron los umbrales de `src/context.ts`
+(se le saca la tilde a cada palabra y se cuenta cuántas detecta) y salieron las listas de `src/tildes.ts`.
+Las notas no se guardan en el repositorio.

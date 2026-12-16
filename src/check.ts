@@ -39,6 +39,8 @@ export function findErrors(text: string, dict: Dictionary, userWords: ReadonlySe
 
 function isAccepted(word: string, known: (w: string) => boolean): boolean {
   if (known(word)) return true;
+  // Una inicial: «Petrona V. de Cordero».
+  if (/^\p{Lu}$/u.test(word)) return true;
   const lower = word.toLowerCase();
   const capitalized = lower.charAt(0).toUpperCase() + lower.slice(1);
   if (word === capitalized) return known(lower);

@@ -47,15 +47,29 @@ export function findContext(text: string, { model, known, learned, threshold = T
   return out;
 }
 
+// Cuánto más (o menos) hay que exigir según el cambio, medido sobre 2.100 notas de diarios argentinos: lo que se
+// olvida es la tilde, así que agregarla pide menos; sacar una tilde o una eñe que alguien se tomó el trabajo de
+// poner casi siempre es un error del corrector.
+const unaccent = (w: string) => w.replace(/[áéíóú]/g, (c) => c.normalize('NFD')[0]!);
+const INTERROGATIVES = new Set(['qué', 'cómo', 'cuándo', 'dónde', 'adónde', 'quién', 'quiénes', 'cuál', 'cuáles', 'cuánto', 'cuánta', 'cuántos', 'cuántas', 'sí', 'está']);
+// Tildes optativas o en desuso: «sólo», «éste», «guión» no se sugieren nunca.
+const OPTIONAL = new Set(['sólo', 'éste', 'ésta', 'éstos', 'éstas', 'ése', 'ésa', 'ésos', 'ésas', 'aquél', 'aquélla', 'aquéllos', 'aquéllas', 'guión']);
+function strictness(word: string, fix: string): number {
+  if (/ñ/.test(word) && !/ñ/.test(fix)) return Infinity;
+  if (unaccent(word) !== unaccent(fix)) return 3;
+  if (word === unaccent(word)) return 0.2;
+  return INTERROGATIVES.has(word) ? Infinity : 50;
+}
+
 // Variantes que superan a la palabra escrita, de mejor a peor; vacío si la mejor no pasa el umbral.
 function rank(model: Bigram, known: (w: string) => boolean, prev: string, word: string, next: string, threshold: number): string[] {
   const score = (w: string) => model.pBi(prev, w) * model.pBi(w, next);
   const base = score(word);
   const better = spanishVariants(word, (c) => model.has(c) && known(c))
     .map((c) => [c, score(c)] as const)
-    .filter(([, s]) => s > base)
+    .filter(([c, s]) => s > base && !OPTIONAL.has(c))
     .sort((a, b) => b[1] - a[1]);
-  return better.length && better[0][1] / base > threshold ? better.map(([c]) => c) : [];
+  return better.length && better[0][1] / base > threshold * strictness(word, better[0][0]) ? better.map(([c]) => c) : [];
 }
 
 // Pares adyacentes del texto, sin contar una palabra marcada (empieza en skipStarts).
