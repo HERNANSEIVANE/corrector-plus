@@ -18,6 +18,7 @@ import { ABREVIATURAS, NOMBRES } from './nombres';
 import { NOMBRES_AR } from './nombres-ar';
 import { PROFESIONES } from './oficios';
 import { PALABRAS_AR } from './palabras-ar';
+import { enSuFrase } from './vocabulario-argentinismos';
 import { isSigla } from './siglas';
 import { isPrefixed } from './prefijos';
 import { isDerived } from './derivadas';
@@ -133,7 +134,8 @@ export function createEngine(aff: string, dic: string): SpellEngine {
   return {
     check(text, userWords = [], learned = emptyLearned()) {
       if (text.length > MAX_CHECK_LEN) return [];
-      const spell = findErrors(text, dict, expandWords(userWords));
+      const spell = findErrors(text, dict, expandWords(userWords))
+        .filter((r) => !enSuFrase(r.word, text.slice(Math.max(0, r.start - 20), r.start), text.slice(r.end, r.end + 20)));
       const context = findContext(text, { model, known: dict.correct, learned });
       const at = new Map(context.map((c) => [c.start, c]));
       // Si la palabra ya es error común, lo aprendido solo adelanta su sugerencia.

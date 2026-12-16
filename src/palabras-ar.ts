@@ -2,6 +2,7 @@
 // como «relevamiento» o «agendar». Los verbos salen del corpus argentino del modelo de contexto: los que
 // aparecen y el diccionario marcaba. Con prefijo («reprogramar») no hace falta sumarlos: ver prefijos.ts. Los verbos -ar se conjugan en las formas más usadas, con voseo.
 import { VERBOS_EXTRA } from './vocabulario-ar';
+import { ARGENTINISMOS, CHOCAN, VERBOS_ARGENTINISMOS } from './vocabulario-argentinismos';
 
 const SUSTANTIVOS = [
   'relevamiento', 'gerenciamiento', 'diligenciamiento', 'emprendimiento', 'parametrización', 'tercerización',
@@ -72,4 +73,6 @@ export const PALABRAS_AR = [
   ...SUSTANTIVOS.flatMap((w) => [w, plural(w)]),
   ...ADJETIVOS.flatMap((w) => [w, plural(w)]),
   ...[...VERBOS, ...VERBOS_EXTRA].flatMap(conjugar),
+  ...VERBOS_ARGENTINISMOS.flatMap(conjugar).filter((w) => !CHOCAN.has(w)),
+  ...ARGENTINISMOS,
 ];

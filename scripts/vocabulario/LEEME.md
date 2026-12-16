@@ -17,3 +17,15 @@ Para sumar palabras sueltas no hace falta nada de esto: van en `src/palabras-ar.
 marcaba, clasificadas con su contexto. Con las mismas notas se midieron los umbrales de `src/context.ts`
 (se le saca la tilde a cada palabra y se cuenta cuántas detecta) y salieron las listas de `src/tildes.ts`.
 Las notas no se guardan en el repositorio.
+
+## Argentinismos (diciembre de 2026)
+
+`src/vocabulario-argentinismos.ts` sale de tres PDF que pasó Hernán: «Argentinismos aprobados recientemente por la Comisión
+Habla de los argentinos», «Más palabras que se usan en la Argentina» y el *Diccionario del habla de los argentinos*. Este último
+trae solo el estudio preliminar (hasta la página 73, escaneado): de ahí se tomaron únicamente las voces que cita.
+Se sumaron las entradas, sus femeninos, plurales y conjugaciones, y las voces de los ejemplos que el corrector marcaba.
+
+Quedaron afuera, porque taparían un error más común: `apropósito` (a propósito), `palto` (plato), `mansaje` (mensaje), `grilo`
+(grillo), `naca` (nada), `narda` (nada), `pai` (país), `tuy` (muy), `game` (gane), `master` (máster), `cheno`, `fesa`, `isa`, `logi`, `man`, `cap`,
+`pris`, `paragua` y los nombres propios en minúscula (`diego`, `cayetano`, `matienzo`, `chacabuco`, `solari`, `vejarano`, `bartolo`).
+`telo`, `aceto`, `crosta` y `pari passu` valen solo en su frase (`enSuFrase`).
