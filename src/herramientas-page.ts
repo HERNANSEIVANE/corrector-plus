@@ -1,4 +1,5 @@
 import { wireBack } from './volver';
+import type { Range } from './check';
 import { startTools } from './herramientas';
 import { downloadBlob, exportPdf, readFile } from './archivos';
 
@@ -16,6 +17,19 @@ void startTools(document, {
     const r = await fetch(url, { credentials: 'omit', redirect: 'follow' });
     if (!r.ok) throw new Error(`el sitio respondió ${r.status}`);
     return { bytes: new Uint8Array(await r.arrayBuffer()), contentType: r.headers.get('content-type') };
+  },
+  // Revisar errores: el mismo corrector que en los campos (con el idioma, el diccionario y las reglas del usuario).
+  async check(text) {
+    const res = (await chrome.runtime.sendMessage({ type: 'check', text }).catch(() => null)) as { ok?: boolean; ranges?: Range[] } | null;
+    return res?.ok && Array.isArray(res.ranges) ? res.ranges : [];
+  },
+  async suggest(word) {
+    const res = (await chrome.runtime.sendMessage({ type: 'suggest', word }).catch(() => null)) as { ok?: boolean; suggestions?: string[] } | null;
+    return res?.ok && Array.isArray(res.suggestions) ? res.suggestions : [];
+  },
+  async proofread(text) {
+    const res = (await chrome.runtime.sendMessage({ type: 'proofread', text }).catch(() => null)) as { ok?: boolean; ranges?: Range[] } | null;
+    return res?.ok && Array.isArray(res.ranges) ? res.ranges : [];
   },
   copy: (text) => navigator.clipboard.writeText(text),
   readFile: (file) => readFile(file, { pdfWorker: chrome.runtime.getURL('pdf.worker.min.mjs') }),

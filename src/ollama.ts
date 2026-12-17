@@ -18,7 +18,7 @@ export const cleanChoice = (r: Record<string, unknown>): AiChoice => ({
 type Fetch = typeof fetch;
 type Msg = { role: string; content: string };
 type Avail = 'unavailable' | 'downloadable' | 'downloading' | 'available';
-export type LMSession = { prompt(text: string): Promise<string>; clone(): Promise<LMSession>; destroy(): void };
+export type LMSession = { prompt(text: string, o?: { responseConstraint?: object }): Promise<string>; clone(): Promise<LMSession>; destroy(): void };
 export type LMFactory = { availability(o?: object): Promise<Avail>; create(o?: object): Promise<LMSession> };
 
 /** Modelos instalados en Ollama; vacío si no está corriendo. */
@@ -45,13 +45,14 @@ type CreateOpts = { initialPrompts?: Msg[]; temperature?: number; topK?: number 
 /** Un modelo de Ollama con la forma de la Prompt API de Chrome. */
 export function ollamaLM(model: string, f: Fetch = fetch): LMFactory {
   const session = (history: Msg[], options: Record<string, number>): LMSession => ({
-    async prompt(text) {
+    async prompt(text, o) {
       const messages = [...history, { role: 'user', content: text }];
       const r = await f(`${OLLAMA_URL}/api/chat`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         // keep_alive: el modelo queda cargado un rato y la oración siguiente no espera.
-        body: JSON.stringify({ model, messages, stream: false, options, keep_alive: '30m' }),
+        // Con responseConstraint (como en la IA de Chrome), Ollama responde con esa forma de JSON.
+        body: JSON.stringify({ model, messages, stream: false, options, keep_alive: '30m', ...(o?.responseConstraint ? { format: o.responseConstraint } : {}) }),
       });
       if (!r.ok) throw new Error(`Ollama respondió ${r.status}`);
       const data = (await r.json()) as { message?: { content?: string } };

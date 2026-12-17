@@ -559,7 +559,7 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
     h('main', {},
       h('p', { className: 'ayuda-link' }, h('a', { id: 'abrir-ayuda', href: 'ayuda.html', target: '_blank', textContent: '❓ Ayuda' })),
       h('h1', { textContent: 'Corrector Plus' }),
-      h('p', { className: 'fila' }, h('a', { className: 'boton', id: 'abrir-herramientas', href: 'herramientas.html', target: '_blank', textContent: '🌐 Traducir y parafrasear textos largos o links' })),
+      h('p', { className: 'fila' }, h('a', { className: 'boton', id: 'abrir-herramientas', href: 'herramientas.html', target: '_blank', textContent: '🌐 Traducir, revisar errores y sentido, parafrasear y reformular' })),
       h('p', { className: 'fila' }, h('a', { className: 'boton', id: 'abrir-plantillas', href: 'plantillas.html', target: '_blank', textContent: '📋 Plantillas de mensajes (LinkedIn, Gmail, WhatsApp)' })),
       status,
       section('google', h('h2', { textContent: 'Cuenta de Google' }), accountBox),

@@ -476,7 +476,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
             c.heading('Traducir');
             for (const [to, label] of [['en', 'Al inglés'], ['es', 'Al español'], ['pt', 'Al portugués']] as const) c.chip(label, () => translate(to), true);
           }
-          if (ports.openTools) c.chip('Abrir en «Traducir y parafrasear»', () => void ports.openTools!(original, 'parafrasear'), true);
+          if (ports.openTools) c.chip('Abrir en «Traducir y revisar»', () => void ports.openTools!(original, 'parafrasear'), true);
         }
         for (const [t, label] of tones) c.chip(label, () => run(t), true);
         extras();
