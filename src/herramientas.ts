@@ -1,11 +1,22 @@
-// Página «Traducir y parafrasear»: textos largos o links, con la IA local de Chrome.
+// Página «Traducir y revisar»: textos largos o links. Traducir, parafrasear y reformular con IA, revisar
+// errores con el corrector y revisar el sentido con IA (la de Chrome o Qwen local).
 import { aiStatus, downloadModel, REWRITE_ERRORS, rewriteChecked, type AIGlobals, type Tone } from './ia';
 import { AI_ENGINE_KEY, aiGlobalsFor, cleanChoice, QWEN_MODEL_KEY } from './ollama';
 import { asUrl, decodeHtml, detectLanguage, extractReadable, joinPieces, langName, splitChunks, translateLong, TRANSLATE_ERRORS, TRANSLATE_LANGS, type TranslatorGlobals } from './textos';
 
 import { TOOL_KEY } from './prefs';
+import type { Range } from './check';
+import { ASK_ERRORS, checkSense, rephrase, REPHRASE_MAX, type PromptGlobals } from './analisis';
 import { ACCEPT } from './archivos';
-export type Mode = 'traducir' | 'parafrasear';
+export type Mode = 'traducir' | 'parafrasear' | 'reformular' | 'errores' | 'sentido';
+const MODES: Array<[Mode, string, string]> = [
+  ['traducir', 'Traducir', 'Traducir'],
+  ['parafrasear', 'Parafrasear', 'Parafrasear'],
+  ['reformular', 'Reformular', 'Reformular'],
+  ['errores', 'Revisar errores', 'Revisar errores'],
+  ['sentido', 'Revisar sentido', 'Revisar el sentido'],
+];
+const isMode = (v: unknown): v is Mode => MODES.some(([m]) => m === v);
 export type ToolDeps = {
   storage: { get(key: string): Promise<Record<string, unknown>>; set(items: Record<string, unknown>): Promise<void>; remove?(key: string): Promise<void> };
   // Palabras inventadas según el corrector (para que el parafraseo no las muestre).
@@ -16,6 +27,10 @@ export type ToolDeps = {
   // Abrir un archivo (PDF, Word, texto…) y guardar el resultado como PDF.
   readFile(file: File): Promise<{ text: string; name: string }>;
   exportPdf(text: string, fileName: string): Promise<void>;
+  // El corrector, para «Revisar errores»: errores del texto, sugerencias de una palabra y la redacción con IA.
+  check(text: string): Promise<Range[]>;
+  suggest(word: string): Promise<string[]>;
+  proofread?(text: string): Promise<Range[]>;
   g?: AIGlobals & TranslatorGlobals;
   hash?: string;
 };
@@ -38,9 +53,9 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   const g = deps.g ?? (globalThis as AIGlobals & TranslatorGlobals);
   const H = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...kids: Array<Node | string>) => h(doc, tag, props, ...kids);
 
-  let mode: Mode = deps.hash === '#parafrasear' ? 'parafrasear' : 'traducir';
-  const tabT = H('button', { type: 'button', id: 'modo-traducir', textContent: 'Traducir' });
-  const tabP = H('button', { type: 'button', id: 'modo-parafrasear', textContent: 'Parafrasear' });
+  const fromHash = deps.hash?.slice(1);
+  let mode: Mode = isMode(fromHash) ? fromHash : 'traducir';
+  const tabs = new Map(MODES.map(([m, label]) => [m, H('button', { type: 'button', id: `modo-${m}`, textContent: label })]));
 
   const input = H('textarea', { id: 'entrada', rows: 12, placeholder: 'Pegá acá el texto (puede ser largo), un link a una página web (https://…) o abrí un archivo PDF, Word o TXT.' });
   input.setAttribute('aria-label', 'Texto o link');
@@ -64,6 +79,10 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
 
   const transRow = H('div', { className: 'fila', id: 'fila-traducir' }, 'De ', from, swap, ' a ', to);
   const paraRow = H('div', { className: 'fila', id: 'fila-parafrasear' }, 'Tono: ', tone);
+  const withAi = H('input', { type: 'checkbox', id: 'con-ia' });
+  const errRow = H('div', { className: 'fila', id: 'fila-errores' }, H('label', {}, withAi, ' Revisar también la redacción con IA (palabras que faltan o sobran; más lento)'));
+  // Resultados de revisar y reformular: lista para elegir qué aplicar; el texto final queda en «Resultado».
+  const findings = H('div', { id: 'hallazgos', hidden: true });
   const run = H('button', { type: 'button', id: 'ejecutar', className: 'principal' });
   const stop = H('button', { type: 'button', id: 'detener', textContent: 'Detener', hidden: true });
   const status = H('p', { className: 'estado', id: 'estado', role: 'status' });
@@ -83,13 +102,14 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   };
 
   const refreshMode = () => {
-    tabT.classList.toggle('activo', mode === 'traducir');
-    tabP.classList.toggle('activo', mode === 'parafrasear');
-    tabT.setAttribute('aria-pressed', String(mode === 'traducir'));
-    tabP.setAttribute('aria-pressed', String(mode === 'parafrasear'));
+    for (const [m, tab] of tabs) {
+      tab.classList.toggle('activo', m === mode);
+      tab.setAttribute('aria-pressed', String(m === mode));
+    }
     transRow.hidden = mode !== 'traducir';
     paraRow.hidden = mode !== 'parafrasear';
-    run.textContent = mode === 'traducir' ? 'Traducir' : 'Parafrasear';
+    errRow.hidden = mode !== 'errores';
+    run.textContent = MODES.find(([m]) => m === mode)![2];
   };
   const refreshInput = () => {
     const url = asUrl(input.value);
@@ -97,16 +117,25 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     const n = input.value.trim() ? input.value.trim().split(/\s+/).length : 0;
     count.textContent = url ? 'Link detectado: traé el texto de la página o tocá directamente el botón de abajo.' : n ? `${n} palabras · ${input.value.length} caracteres` : '';
   };
-  tabT.addEventListener('click', () => ((mode = 'traducir'), refreshMode()));
-  tabP.addEventListener('click', () => ((mode = 'parafrasear'), refreshMode()));
+  for (const [m, tab] of tabs) tab.addEventListener('click', () => ((mode = m), refreshMode()));
   input.addEventListener('input', refreshInput);
+  // Nunca «de español a español»: el idioma de «De» no se puede elegir en «a», y si coinciden «a» pasa a otro.
+  const other = (lang: string) => (lang === 'es' ? 'en' : 'es');
+  const syncLangs = () => {
+    if (from.value !== 'auto' && to.value === from.value) to.value = other(from.value);
+    for (const o of Array.from(to.options)) o.disabled = o.value === from.value;
+  };
   swap.addEventListener('click', () => {
     if (from.value === 'auto') return;
     [from.value, to.value] = [to.value, from.value];
+    syncLangs();
   });
+  from.addEventListener('change', () => (syncLangs(), setStatus('')));
+  to.addEventListener('change', () => setStatus(''));
 
   // Destino por defecto: español (o inglés si el texto ya está en español).
   to.value = 'es';
+  syncLangs();
 
   async function loadLink(): Promise<boolean> {
     const url = asUrl(input.value);
@@ -145,8 +174,17 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   stop.addEventListener('click', () => (signal.aborted = true));
 
   async function translate(text: string) {
+    let src = from.value;
+    if (src === 'auto') {
+      // Si el texto ya está en el idioma de destino, el destino pasa a otro (nunca «de español a español»).
+      const found = await detectLanguage(text, g, (pct) => setStatus(`Chrome está bajando el detector de idioma… ${pct}%`)).catch(() => null);
+      if (found) {
+        src = found;
+        if (found === to.value) to.value = other(found);
+      }
+    }
     const res = await translateLong(text, {
-      from: from.value,
+      from: src,
       to: to.value,
       g,
       allowDownload: true,
@@ -163,10 +201,11 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     } else setStatus(TRANSLATE_ERRORS[res.error] + (res.detail ? ` (${res.detail})` : ''), res.error !== 'cancelado');
   }
 
+  // Qwen local si se eligió en las opciones (con la IA de Chrome de respaldo).
+  const aiFor = async () => aiGlobalsFor(cleanChoice({ ...(await deps.storage.get(AI_ENGINE_KEY)), ...(await deps.storage.get(QWEN_MODEL_KEY)) }), g);
+
   async function paraphrase(text: string) {
-    // Qwen local si se eligió en las opciones (con la IA de Chrome de respaldo).
-    const choice = cleanChoice({ ...(await deps.storage.get(AI_ENGINE_KEY)), ...(await deps.storage.get(QWEN_MODEL_KEY)) });
-    const ai = aiGlobalsFor(choice, g);
+    const ai = await aiFor();
     const st = await aiStatus(ai);
     if (st === 'sin-ia' || st === 'unavailable') return setStatus(REWRITE_ERRORS['sin-ia'], true);
     if (st !== 'available') {
@@ -198,6 +237,145 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     setStatus(kept ? `Listo. ${kept} ${kept === 1 ? 'parte quedó' : 'partes quedaron'} como estaban porque la IA inventaba palabras.` : 'Listo.');
   }
 
+  const KIND: Record<string, string> = { spell: 'Ortografía', grammar: 'Gramática', context: 'Palabra fuera de contexto', style: 'Estilo' };
+  const kindOf = (r: Range) => KIND[r.kind ?? 'spell'] ?? 'Gramática';
+  // Un renglón de contexto alrededor del hallazgo, con lo marcado entre corchetes.
+  const around = (text: string, start: number, end: number) => {
+    const a = Math.max(0, start - 40);
+    const b = Math.min(text.length, end + 40);
+    return `${a > 0 ? '…' : ''}${text.slice(a, start)}[${text.slice(start, end)}]${text.slice(end, b)}${b < text.length ? '…' : ''}`.replace(/\s+/g, ' ');
+  };
+  const item = (...kids: Array<Node | string>) => H('li', {}, ...kids);
+
+  // Revisar errores: el corrector (y, si se pide, la redacción con IA) sobre todo el texto. Cada
+  // hallazgo con su corrección para tildar o destildar; el texto corregido queda en «Resultado».
+  async function reviewErrors(text: string) {
+    setStatus('Revisando…');
+    let ranges = await deps.check(text);
+    if (withAi.checked && deps.proofread) {
+      setStatus('Revisando la redacción con IA… (puede tardar unos segundos por oración)');
+      const extra = await deps.proofread(text).catch(() => [] as Range[]);
+      ranges = [...ranges, ...extra.filter((x) => !ranges.some((r) => r.start < x.end && x.start < r.end))];
+    }
+    if (signal.aborted) return setStatus('Revisión detenida.');
+    ranges = ranges.sort((a, b) => a.start - b.start);
+    const rows: Array<{ r: Range; on: HTMLInputElement; pick: HTMLSelectElement }> = [];
+    const apply = () => {
+      let out = '';
+      let at = 0;
+      for (const { r, on, pick } of rows) {
+        if (!on.checked || !pick.value || r.start < at) continue;
+        out += text.slice(at, r.start) + pick.value;
+        at = r.end;
+      }
+      output.value = out + text.slice(at);
+    };
+    const list = H('ol', { className: 'lista-hallazgos' });
+    for (let i = 0; i < ranges.length; i++) {
+      if (signal.aborted) break;
+      const r = ranges[i]!;
+      setStatus(`Buscando correcciones… ${i + 1} de ${ranges.length}`);
+      const sugs = r.suggestions?.length ? r.suggestions : await deps.suggest(r.word).catch(() => [] as string[]);
+      const on = H('input', { type: 'checkbox', checked: sugs.length > 0, disabled: !sugs.length });
+      on.setAttribute('aria-label', `Aplicar la corrección de «${r.word}»`);
+      const pick = H('select', {});
+      for (const s of sugs.slice(0, 6)) pick.append(H('option', { value: s, textContent: s }));
+      pick.hidden = !sugs.length;
+      on.addEventListener('change', apply);
+      pick.addEventListener('change', () => ((on.checked = true), apply()));
+      rows.push({ r, on, pick });
+      list.append(
+        item(
+          H('label', {}, on, ' ', H('b', { textContent: kindOf(r) }), `: «${r.word}» `, sugs.length ? '→ ' : '', pick),
+          H('div', { className: 'ayuda', textContent: r.message ?? 'Posible error ortográfico.' }),
+          H('div', { className: 'contexto', textContent: around(text, r.start, r.end) }),
+        ),
+      );
+    }
+    findings.replaceChildren(list);
+    findings.hidden = !ranges.length;
+    apply();
+    setStatus(
+      ranges.length
+        ? `Encontré ${ranges.length} ${ranges.length === 1 ? 'posible error' : 'posibles errores'}. Tildá o destildá cada corrección; el texto corregido queda en «Resultado».`
+        : 'No encontré errores.',
+    );
+  }
+
+  // Revisar el sentido: la IA marca ambigüedades, contradicciones y palabras con otro significado.
+  async function reviewSense(text: string) {
+    const ai = (await aiFor()) as PromptGlobals;
+    const pieces = splitChunks(text, 2500);
+    output.value = text;
+    const list = H('ol', { className: 'lista-hallazgos' });
+    let total = 0;
+    let offset = 0;
+    for (let i = 0; i < pieces.length; i++) {
+      if (signal.aborted) return setStatus('Revisión detenida.');
+      const body = pieces[i]!.body;
+      const base = text.indexOf(body, offset);
+      offset = base >= 0 ? base + body.length : offset;
+      if (body.trim().split(/\s+/).length < 4) continue;
+      setStatus(pieces.length > 1 ? `Revisando el sentido… parte ${i + 1} de ${pieces.length}` : 'Revisando el sentido…');
+      const res = await checkSense(ai, body);
+      if (!res.ok) return setStatus(ASK_ERRORS[res.error] + (res.detail ? ` (${res.detail})` : ''), true);
+      for (const p of res.value) {
+        total++;
+        const use = H('button', { type: 'button', className: 'aplicar', textContent: `Aplicar: «${p.replacement}»`, hidden: !p.replacement });
+        use.addEventListener('click', () => {
+          // Se reemplaza en el resultado, que puede ya tener otros cambios: se busca el fragmento.
+          const at = output.value.indexOf(p.fragment);
+          if (at < 0) return setStatus(`Ese fragmento ya cambió en el resultado: «${p.fragment}».`, true);
+          output.value = output.value.slice(0, at) + p.replacement + output.value.slice(at + p.fragment.length);
+          use.disabled = true;
+          use.textContent = 'Aplicado';
+        });
+        list.append(
+          item(
+            H('div', {}, H('b', { textContent: `«${p.fragment}»` })),
+            H('div', { textContent: p.problem }),
+            H('div', { className: 'contexto', textContent: base >= 0 ? around(text, base + p.start, base + p.end) : '' }),
+            use,
+          ),
+        );
+      }
+    }
+    findings.replaceChildren(list);
+    findings.hidden = !total;
+    setStatus(
+      total
+        ? `La IA marcó ${total} ${total === 1 ? 'punto' : 'puntos'} para revisar. Es una sugerencia: leelos y aplicá solo los que correspondan; los cambios quedan en «Resultado».`
+        : 'La IA no encontró problemas de sentido.',
+    );
+  }
+
+  // Reformular: tres versiones distintas, con el mismo significado, para elegir una.
+  async function reformulate(text: string) {
+    if (text.length > REPHRASE_MAX) {
+      return setStatus(`Reformular trabaja con textos de hasta ${REPHRASE_MAX} caracteres (un párrafo o dos). Pegá una parte, o usá «Parafrasear» para el texto completo.`, true);
+    }
+    const ai = (await aiFor()) as PromptGlobals;
+    const lang = (await detectLanguage(text, g).catch(() => null)) ?? 'es';
+    const checkable = lang === 'es' || lang === 'en' || lang === 'pt';
+    setStatus('Reformulando…');
+    const res = await rephrase(ai, text, lang, (out) => (checkable ? deps.invented(out, lang) : []));
+    if (!res.ok) return setStatus(ASK_ERRORS[res.error] + (res.detail ? ` (${res.detail})` : ''), true);
+    if (!res.value.length) return setStatus('La IA no dio versiones que se puedan usar (inventaba palabras). Probá de nuevo.', true);
+    const list = H('ol', { className: 'lista-hallazgos' });
+    res.value.forEach((v, i) => {
+      const use = H('button', { type: 'button', className: 'aplicar', textContent: 'Usar esta' });
+      use.addEventListener('click', () => {
+        output.value = v;
+        setStatus(`Elegiste la versión ${i + 1}.`);
+      });
+      list.append(item(H('div', { className: 'version', textContent: v }), use));
+    });
+    findings.replaceChildren(list);
+    findings.hidden = false;
+    output.value = res.value[0]!;
+    setStatus(`${res.value.length} ${res.value.length === 1 ? 'versión' : 'versiones'}: elegí la que más te guste con «Usar esta».${res.dropped ? ' Descarté las que inventaban palabras.' : ''}`);
+  }
+
   run.addEventListener('click', () => {
     void (async () => {
       signal = { aborted: false };
@@ -207,7 +385,10 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
         const text = input.value;
         if (!text.trim()) return setStatus('Pegá un texto o un link primero.', true);
         output.value = '';
-        await (mode === 'traducir' ? translate(text) : paraphrase(text));
+        findings.replaceChildren();
+        findings.hidden = true;
+        const job = { traducir: translate, parafrasear: paraphrase, reformular: reformulate, errores: reviewErrors, sentido: reviewSense }[mode];
+        await job(text);
       } finally {
         busy(false);
       }
@@ -249,7 +430,8 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   pdfBtn.addEventListener('click', () => {
     if (!output.value.trim()) return setStatus('Todavía no hay resultado para exportar.', true);
     const base = (sourceName.replace(/\.[^.]+$/, '') || 'corrector-plus').replace(/[\\/:*?"<>|]+/g, '-');
-    const name = `${base}-${mode === 'traducir' ? `traducido-${to.value}` : 'parafraseado'}.pdf`;
+    const suffix = { traducir: `traducido-${to.value}`, parafrasear: 'parafraseado', reformular: 'reformulado', errores: 'corregido', sentido: 'revisado' }[mode];
+    const name = `${base}-${suffix}.pdf`;
     void deps
       .exportPdf(output.value, name)
       .then(() => setStatus(`Guardado «${name}» en Descargas.`))
@@ -262,12 +444,15 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   useBtn.addEventListener('click', () => {
     input.value = output.value;
     output.value = '';
+    findings.replaceChildren();
+    findings.hidden = true;
+    // El aviso de lo anterior ya no corresponde al texto nuevo.
+    setStatus('');
     refreshInput();
   });
 
   // Mismo formato que Plantillas: columna a la izquierda con «Volver», el título y los modos.
-  tabT.className = 'carpeta-item';
-  tabP.className = 'carpeta-item';
+  for (const tab of tabs.values()) tab.className = 'carpeta-item';
   doc.body.append(
     H(
       'div',
@@ -277,20 +462,22 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
         {},
         H('p', { className: 'volver' }, H('a', { href: 'options.html', id: 'volver', textContent: '← Volver a Navaja Suiza' })),
         H('p', { className: 'ayuda-link' }, H('a', { href: 'ayuda.html#traducir', target: '_blank', textContent: '❓ Ayuda' })),
-        H('h1', { textContent: 'Traducir y parafrasear' }),
-        H('div', { className: 'carpetas', role: 'group' }, tabT, tabP),
+        H('h1', { textContent: 'Traducir y revisar' }),
+        H('div', { className: 'carpetas', role: 'group' }, ...tabs.values()),
       ),
       H(
         'main',
         {},
-        H('p', { className: 'ayuda', textContent: 'Textos largos o links a páginas web. Usa la IA integrada de Google Chrome: corre en tu compu y el texto no sale del navegador.' }),
+        H('p', { className: 'ayuda', textContent: 'Textos largos o links a páginas web. Usa el corrector y la IA de Google Chrome (o Qwen local): corren en tu compu y el texto no sale de tu PC.' }),
         H('div', { className: 'fila' }, fileBtn, fileInput, H('span', { className: 'ayuda', textContent: 'o arrastrá el archivo sobre el cuadro' })),
         input,
         H('div', { className: 'fila' }, fetchBtn, count),
         transRow,
         paraRow,
+        errRow,
         H('div', { className: 'fila' }, run, stop),
         status,
+        findings,
         output,
         H('div', { className: 'fila' }, copyBtn, pdfBtn, useBtn),
       ),
@@ -302,7 +489,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   const pending = (await deps.storage.get(TOOL_KEY))[TOOL_KEY] as { texto?: unknown; modo?: unknown } | undefined;
   if (pending && typeof pending.texto === 'string') {
     input.value = pending.texto;
-    if (pending.modo === 'parafrasear' || pending.modo === 'traducir') mode = pending.modo;
+    if (isMode(pending.modo)) mode = pending.modo;
     refreshMode();
     await (deps.storage.remove ? deps.storage.remove(TOOL_KEY) : deps.storage.set({ [TOOL_KEY]: null }));
   }

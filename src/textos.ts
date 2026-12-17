@@ -139,7 +139,7 @@ export type TranslateResult = { ok: true; text: string; from: string } | { ok: f
 
 export const TRANSLATE_ERRORS: Record<TranslateError, string> = {
   'sin-ia': 'Este navegador no trae el traductor integrado. Funciona en Google Chrome 138 o más nuevo (Brave no lo incluye).',
-  descargar: 'Falta descargar el idioma: abrí «Traducir y parafrasear» y tocá Traducir una vez para que Chrome lo baje.',
+  descargar: 'Falta descargar el idioma: abrí «Traducir y revisar» y tocá Traducir una vez para que Chrome lo baje.',
   par: 'Chrome todavía no traduce entre esos dos idiomas.',
   detectar: 'No pude darme cuenta del idioma del texto: elegilo en «De».',
   mismo: 'El texto ya está en ese idioma: elegí otro en «a».',

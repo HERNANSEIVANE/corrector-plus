@@ -102,7 +102,7 @@ describe('translateLong', () => {
   });
 });
 
-describe('página «Traducir y parafrasear»', () => {
+describe('página «Traducir y revisar»', () => {
   const tick = () => new Promise((r) => setTimeout(r, 0));
   async function setup(extra: Partial<Parameters<typeof startTools>[1]> = {}, g: object = {}) {
     document.body.replaceChildren();
@@ -112,6 +112,8 @@ describe('página «Traducir y parafrasear»', () => {
       storage: { get: async (k) => ({ [k]: store[k] }), set: async (i) => void Object.assign(store, i), remove: async (k) => void delete store[k] },
       invented: async () => [],
       fetchPage: async () => 'sin-permiso',
+      check: async () => [],
+      suggest: async () => [],
       copy: async () => {},
       readFile: async (f) => ({ text: `contenido de ${f.name}`, name: f.name }),
       exportPdf: async () => {},
@@ -129,6 +131,76 @@ describe('página «Traducir y parafrasear»', () => {
     for (let i = 0; i < 10; i++) await tick();
     expect($<HTMLTextAreaElement>('#salida').value).toBe('[Hello big world.]\n\n[Second paragraph here.]');
     expect($('#estado').textContent).toContain('Traducido de Inglés (Estados Unidos) a Español (Rioplatense)');
+  });
+
+  it('nunca deja traducir al mismo idioma: «a» no ofrece el idioma de «De» y cambia solo', async () => {
+    const { $ } = await setup();
+    const from = $<HTMLSelectElement>('#de');
+    const to = $<HTMLSelectElement>('#a');
+    expect(to.value).toBe('es');
+    from.value = 'es';
+    from.dispatchEvent(new Event('change'));
+    expect(to.value).toBe('en');
+    expect(Array.from(to.options).find((o) => o.value === 'es')!.disabled).toBe(true);
+    $('#invertir').click();
+    expect([from.value, to.value]).toEqual(['en', 'es']);
+    expect(Array.from(to.options).find((o) => o.value === 'en')!.disabled).toBe(true);
+  });
+
+  it('con «Detectar idioma», un texto que ya está en el idioma de destino se traduce a otro', async () => {
+    const detector = { availability: async () => 'available', create: async () => ({ detect: async () => [{ detectedLanguage: 'es', confidence: 0.9 }], destroy() {} }) };
+    const { $ } = await setup({}, { LanguageDetector: detector });
+    $<HTMLTextAreaElement>('#entrada').value = 'Hace dos semanas que estoy programando de nuevo.';
+    $('#ejecutar').click();
+    for (let i = 0; i < 10; i++) await tick();
+    expect($<HTMLSelectElement>('#a').value).toBe('en');
+    expect($('#estado').textContent).toContain('Traducido de Español (Rioplatense) a Inglés (Estados Unidos)');
+  });
+
+  it('revisar errores: lista cada error con su corrección y arma el texto corregido', async () => {
+    const text = 'Ya arme la herramient.';
+    const check = async () => [
+      { word: 'arme', start: 3, end: 7, kind: 'grammar' as const, message: 'Lleva tilde.', suggestions: ['armé'] },
+      { word: 'herramient', start: 11, end: 21 },
+    ];
+    const { $ } = await setup({ check, suggest: async (w) => (w === 'herramient' ? ['herramienta', 'herramientas'] : []) });
+    $<HTMLTextAreaElement>('#entrada').value = text;
+    $('#modo-errores').click();
+    $('#ejecutar').click();
+    for (let i = 0; i < 10; i++) await tick();
+    expect($<HTMLTextAreaElement>('#salida').value).toBe('Ya armé la herramienta.');
+    expect($('#hallazgos').textContent).toContain('Lleva tilde.');
+    const boxes = document.querySelectorAll<HTMLInputElement>('#hallazgos input[type=checkbox]');
+    boxes[0]!.checked = false;
+    boxes[0]!.dispatchEvent(new Event('change'));
+    expect($<HTMLTextAreaElement>('#salida').value).toBe('Ya arme la herramienta.');
+    const pick = document.querySelectorAll<HTMLSelectElement>('#hallazgos select')[1]!;
+    pick.value = 'herramientas';
+    pick.dispatchEvent(new Event('change'));
+    expect($<HTMLTextAreaElement>('#salida').value).toBe('Ya arme la herramientas.');
+  });
+
+  it('revisar sentido y reformular usan la IA y dejan elegir qué aplicar', async () => {
+    const replies = [
+      JSON.stringify({ problemas: [{ fragmento: 'la hice web', problema: 'No queda claro qué se hizo web.', reemplazo: 'la pasé a la web' }] }),
+      JSON.stringify({ versiones: ['Ya la llevé a la web y le hice muchos cambios.', 'La pasé a la web y la cambié mucho.'] }),
+    ];
+    const LanguageModel = { availability: async () => 'available', create: async () => ({ prompt: async () => replies.shift()!, destroy() {} }) };
+    const detector = { availability: async () => 'available', create: async () => ({ detect: async () => [{ detectedLanguage: 'es', confidence: 0.9 }], destroy() {} }) };
+    const { $ } = await setup({}, { LanguageModel, LanguageDetector: detector });
+    $<HTMLTextAreaElement>('#entrada').value = 'La herramienta ya la hice web y le introduje muchos cambios.';
+    $('#modo-sentido').click();
+    $('#ejecutar').click();
+    for (let i = 0; i < 10; i++) await tick();
+    expect($('#hallazgos').textContent).toContain('No queda claro qué se hizo web.');
+    document.querySelector<HTMLButtonElement>('#hallazgos .aplicar')!.click();
+    expect($<HTMLTextAreaElement>('#salida').value).toBe('La herramienta ya la pasé a la web y le introduje muchos cambios.');
+    $('#modo-reformular').click();
+    $('#ejecutar').click();
+    for (let i = 0; i < 10; i++) await tick();
+    expect(document.querySelectorAll('#hallazgos li')).toHaveLength(2);
+    document.querySelectorAll<HTMLButtonElement>('#hallazgos .aplicar')[1]!.click();
+    expect($<HTMLTextAreaElement>('#salida').value).toBe('La pasé a la web y la cambié mucho.');
   });
 
   it('parafrasea por partes con la IA y deja igual la parte en la que inventa palabras', async () => {
@@ -174,6 +246,8 @@ describe('página: archivos y PDF', () => {
       storage: { get: async () => ({}), set: async () => {} },
       invented: async () => [],
       fetchPage: async () => 'sin-permiso',
+      check: async () => [],
+      suggest: async () => [],
       copy: async () => {},
       readFile: async (f) => ({ text: 'Hello from the file.', name: f.name }),
       exportPdf: async (_t, name) => void saved.push(name),

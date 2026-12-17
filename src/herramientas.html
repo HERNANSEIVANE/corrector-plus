@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Navaja Suiza · Traducir y parafrasear</title>
+<title>Navaja Suiza · Traducir y revisar</title>
 <link rel="icon" href="icons/icono-32.png">
 <style>
   /* Mismos colores y estructura que Plantillas. */
@@ -37,6 +37,14 @@
   button:disabled { opacity: .45; cursor: default; }
   button[hidden] { display: none; }
   .principal { background: var(--marca); border-color: var(--marca); color: #fff; font-weight: 600; }
+  #hallazgos { border: 1px solid var(--borde); border-radius: 6px; padding: .5rem .75rem; margin: .25rem 0 .75rem; max-height: 26rem; overflow: auto; }
+  .lista-hallazgos { margin: 0; padding-left: 1.4rem; }
+  .lista-hallazgos li { padding: .45rem 0; border-bottom: 1px solid var(--borde); }
+  .lista-hallazgos li:last-child { border-bottom: 0; }
+  .lista-hallazgos select { padding: .1rem .3rem; }
+  .lista-hallazgos .contexto { font-size: .85em; opacity: .75; margin-top: .15rem; }
+  .lista-hallazgos .version { white-space: pre-wrap; margin-bottom: .3rem; }
+  .lista-hallazgos .aplicar { margin-top: .3rem; }
   textarea.soltar { border: 2px dashed var(--marca); background: rgba(11,87,208,.06); }
   @media (max-width: 700px) { .pagina { grid-template-columns: 1fr; } aside { border-right: 0; border-bottom: 1px solid var(--borde); } }
 </style>
