@@ -95,6 +95,9 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   fileInput.setAttribute('aria-label', 'Archivo para abrir');
   let sourceName = '';
   const useBtn = H('button', { type: 'button', id: 'usar', textContent: 'Usar como texto nuevo' });
+  // Llevar el resultado a otra función con un clic: pasa a ser el texto y se ejecuta (ej.: parafrasear y después traducir).
+  const sendBtns = new Map(MODES.map(([m, label]) => [m, H('button', { type: 'button', id: `llevar-${m}`, textContent: label })]));
+  const sendRow = H('div', { className: 'fila', id: 'llevar' }, 'Llevar el resultado a: ', ...sendBtns.values());
 
   const setStatus = (text: string, error = false) => {
     status.textContent = text;
@@ -110,6 +113,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     paraRow.hidden = mode !== 'parafrasear';
     errRow.hidden = mode !== 'errores';
     run.textContent = MODES.find(([m]) => m === mode)![2];
+    for (const [m, b] of sendBtns) b.hidden = m === mode;
   };
   const refreshInput = () => {
     const url = asUrl(input.value);
@@ -441,7 +445,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   copyBtn.addEventListener('click', () => {
     void deps.copy(output.value).then(() => setStatus('Copiado.'));
   });
-  useBtn.addEventListener('click', () => {
+  const useOutput = () => {
     input.value = output.value;
     output.value = '';
     findings.replaceChildren();
@@ -449,7 +453,18 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     // El aviso de lo anterior ya no corresponde al texto nuevo.
     setStatus('');
     refreshInput();
-  });
+  };
+  useBtn.addEventListener('click', useOutput);
+  for (const [m, b] of sendBtns) {
+    b.addEventListener('click', () => {
+      if (run.disabled) return;
+      if (!output.value.trim()) return setStatus('Todavía no hay resultado para llevar.', true);
+      useOutput();
+      mode = m;
+      refreshMode();
+      run.click();
+    });
+  }
 
   // Mismo formato que Plantillas: columna a la izquierda con «Volver», el título y los modos.
   for (const tab of tabs.values()) tab.className = 'carpeta-item';
@@ -480,6 +495,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
         findings,
         output,
         H('div', { className: 'fila' }, copyBtn, pdfBtn, useBtn),
+        sendRow,
       ),
     ),
   );

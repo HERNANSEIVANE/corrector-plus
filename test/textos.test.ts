@@ -157,6 +157,22 @@ describe('página «Traducir y revisar»', () => {
     expect($('#estado').textContent).toContain('Traducido de Español (Rioplatense) a Inglés (Estados Unidos)');
   });
 
+  it('lleva el resultado a otra función con un clic y la ejecuta', async () => {
+    const prompt = vi.fn(async () => 'Hola mundo grande.');
+    const LanguageModel = { availability: async () => 'available', create: async () => ({ prompt, destroy() {} }) };
+    const detector = { availability: async () => 'available', create: async () => ({ detect: async () => [{ detectedLanguage: 'es', confidence: 0.9 }], destroy() {} }) };
+    const { $ } = await setup({}, { LanguageModel, LanguageDetector: detector });
+    $<HTMLTextAreaElement>('#entrada').value = 'Hola mundo.';
+    $('#modo-parafrasear').click();
+    expect($('#llevar-parafrasear').hidden).toBe(true);
+    $<HTMLTextAreaElement>('#salida').value = 'Hola mundo grande.';
+    $('#llevar-traducir').click();
+    for (let i = 0; i < 10; i++) await tick();
+    expect($<HTMLTextAreaElement>('#entrada').value).toBe('Hola mundo grande.');
+    expect($('#modo-traducir').getAttribute('aria-pressed')).toBe('true');
+    expect($<HTMLTextAreaElement>('#salida').value).toBe('[Hola mundo grande.]');
+  });
+
   it('revisar errores: lista cada error con su corrección y arma el texto corregido', async () => {
     const text = 'Ya arme la herramient.';
     const check = async () => [
