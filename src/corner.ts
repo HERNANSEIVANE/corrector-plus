@@ -11,7 +11,7 @@ type Box = { left: number; top: number; right: number; bottom: number };
 const hits = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 // Rectángulos del texto del campo en la pantalla.
-function textRects(host: Element): Box[] {
+function textRects(host: Element, zone?: Box): Box[] {
   const doc = host.ownerDocument;
   if (host instanceof HTMLTextAreaElement || host instanceof HTMLInputElement) {
     if (!host.value) return [];
@@ -42,13 +42,24 @@ function textRects(host: Element): Box[] {
   }
   // Solo los textos: el rectángulo de un bloque (un div que ocupa todo el ancho) no es texto.
   const out: Box[] = [];
-  const walk = doc.createTreeWalker(host, 4 /* NodeFilter.SHOW_TEXT */);
   const range = doc.createRange();
-  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-    if (!n.nodeValue?.trim()) continue;
-    range.selectNodeContents(n);
-    out.push(...range.getClientRects());
-  }
+  // En un texto largo casi todos los párrafos están lejos de la esquina: se saltean enteros sin medir sus letras.
+  const visit = (node: Node) => {
+    for (let n = node.firstChild; n; n = n.nextSibling) {
+      if (n.nodeType === 3) {
+        if (!n.nodeValue?.trim()) continue;
+        range.selectNodeContents(n);
+        for (const r of range.getClientRects()) out.push(r);
+      } else if (n.nodeType === 1) {
+        if (zone && n.firstChild) {
+          const b = (n as Element).getBoundingClientRect();
+          if ((b.width > 0 || b.height > 0) && !hits(b, zone) && (n as Element).scrollHeight <= (n as Element).clientHeight + 1) continue;
+        }
+        visit(n);
+      }
+    }
+  };
+  visit(host);
   return out;
 }
 
@@ -137,7 +148,24 @@ export function visibleRect(host: Element): Box & { width: number; height: numbe
 // Posición de la fila (contador a la derecha, botón de plantillas a su izquierda) para un campo.
 // outside: si quedó afuera del campo porque el texto llegaba a la esquina.
 // hidden: no hay un lugar donde no tapen nada.
-export function cornerSpot(host: Element): { right: number; top: number; outside: boolean; hidden?: boolean } {
+type Spot = { right: number; top: number; outside: boolean; hidden?: boolean };
+// El contador y el botón de plantillas preguntan lo mismo en el mismo cuadro de pantalla: se mide una sola vez.
+let memo: WeakMap<Element, Spot> | null = null;
+export function cornerSpot(host: Element): Spot {
+  const win = host.ownerDocument.defaultView;
+  if (!win || typeof win.requestAnimationFrame !== 'function') return measureSpot(host);
+  if (!memo) {
+    memo = new WeakMap();
+    win.requestAnimationFrame(() => {
+      memo = null;
+    });
+  }
+  let spot = memo.get(host);
+  if (!spot) memo.set(host, (spot = measureSpot(host)));
+  return spot;
+}
+
+export function measureSpot(host: Element): Spot {
   const r = visibleRect(host);
   const inset = r.height < CORNER_SIZE + 8 ? (r.height - CORNER_SIZE) / 2 : 6;
   const inside = { right: r.right - 6, top: r.bottom - CORNER_SIZE - inset };
@@ -148,7 +176,7 @@ export function cornerSpot(host: Element): { right: number; top: number; outside
   const narrow = r.width < ZONE_WIDTH * 3 && r.height < CORNER_SIZE * 2 + 8;
   let covered = narrow;
   try {
-    covered ||= caretRect(host).some((t) => hits(t, near)) || textRects(host).some((t) => t.right > t.left && hits(t, near));
+    covered ||= caretRect(host).some((t) => hits(t, near)) || textRects(host, near).some((t) => t.right > t.left && hits(t, near));
   } catch {
     covered = narrow;
   }

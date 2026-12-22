@@ -5,7 +5,7 @@ import { applyLevel, ruleOf } from './reglas';
 import { handleGoogle, startSync } from './sync-bg';
 import type { Range } from './check';
 import { RULE_IA } from './redaccion';
-import { cleanHost, parseSites, SITES_OFF_KEY, TEMPLATE_SITES_OFF_KEY } from './sitios';
+import { cleanHost, parseActive, parseSites, SITES_OFF_KEY, SITES_ON_KEY, TEMPLATE_SITES_OFF_KEY } from './sitios';
 import { openUserDict, type Storage } from './userDict';
 import { AI_ENGINE_KEY, cleanChoice, ollamaRule, OLLAMA_RULE_ID, QWEN_MODEL_KEY, type AiChoice } from './ollama';
 
@@ -241,11 +241,26 @@ function createMenus() {
   if (!chrome.contextMenus) return;
   void chrome.contextMenus.removeAll().then(() => {
     for (const [id, title] of MENUS) chrome.contextMenus.create({ id, title, contexts: ['selection', 'link', 'page'] });
+    chrome.contextMenus.create({ id: 'cp-sitio-on', title: 'Usar el corrector y las plantillas en este sitio', contexts: ['page', 'editable', 'selection'] });
     chrome.contextMenus.create({ id: 'cp-sitio-off', title: 'No corregir en este sitio', contexts: ['page', 'editable', 'selection'] });
     chrome.contextMenus.create({ id: 'cp-plantillas-off', title: 'No mostrar plantillas en este sitio', contexts: ['page', 'editable', 'selection'] });
   });
 }
 chrome.contextMenus?.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === 'cp-sitio-on') {
+    // Lo agrega a la lista de sitios donde funciona y lo saca de las de «no usar».
+    const site = cleanHost(info.pageUrl ?? '');
+    if (site) {
+      void chrome.storage.local.get([SITES_ON_KEY, SITES_OFF_KEY, TEMPLATE_SITES_OFF_KEY]).then((r) =>
+        chrome.storage.local.set({
+          [SITES_ON_KEY]: [...new Set([...parseActive(r[SITES_ON_KEY]), site])].sort(),
+          [SITES_OFF_KEY]: parseSites(r[SITES_OFF_KEY]).filter((s) => s !== site),
+          [TEMPLATE_SITES_OFF_KEY]: parseSites(r[TEMPLATE_SITES_OFF_KEY]).filter((s) => s !== site),
+        }),
+      );
+    }
+    return;
+  }
   if (info.menuItemId === 'cp-sitio-off' || info.menuItemId === 'cp-plantillas-off') {
     const key = info.menuItemId === 'cp-sitio-off' ? SITES_OFF_KEY : TEMPLATE_SITES_OFF_KEY;
     const site = cleanHost(info.pageUrl ?? '');

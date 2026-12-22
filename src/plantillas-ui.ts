@@ -1,4 +1,5 @@
 import { cornerSpot, visibleRect } from './corner';
+import { porCuadro } from './cuadro';
 import { isOff, pageHost, parseSites, TEMPLATE_SITES_OFF_KEY } from './sitios';
 // Botón de plantillas en el campo donde escribís: elegís una, se completa con los datos del contacto y se pega.
 import { detect, siteOf, subjectField } from './contacto';
@@ -439,7 +440,11 @@ export function startTemplates(doc: Document, deps: TemplateDeps) {
       hide();
     }, 150);
   };
-  const onMove = () => place();
+  // Solo si el botón está a la vista, y una vez por cuadro: esto corre con cada tecla y cada desplazamiento.
+  const move = porCuadro(win, () => place());
+  const onMove = () => {
+    if (field) move();
+  };
 
   const cap = { capture: true };
   doc.addEventListener('focusin', onFocusIn, cap);

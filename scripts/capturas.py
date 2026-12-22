@@ -67,7 +67,7 @@ def main():
         # Datos de ejemplo (perfil temporal): plantillas y mi nombre.
         op = ctx.new_page()
         op.goto(f'{EXT}/options.html')
-        op.evaluate('(d) => chrome.storage.local.set(d)', {'plantillas': PLANTILLAS, 'miPerfil': {'titulo': 'Lic.', 'nombre': 'Juan', 'apellido': 'Pérez', 'cargo': 'Gerente Comercial', 'empresa': 'Ejemplo S.A.', 'telefono': '11 5555-5555', 'email': 'juan@ejemplo.com', 'web': 'ejemplo.com'}})
+        op.evaluate('(d) => chrome.storage.local.set(d)', {'sitiosActivos': ['docs.google.com', 'linkedin.com', 'web.whatsapp.com', 'ejemplo.corrector'], 'plantillas': PLANTILLAS, 'miPerfil': {'titulo': 'Lic.', 'nombre': 'Juan', 'apellido': 'Pérez', 'cargo': 'Gerente Comercial', 'empresa': 'Ejemplo S.A.', 'telefono': '11 5555-5555', 'email': 'juan@ejemplo.com', 'web': 'ejemplo.com'}})
         op.reload()
         op.wait_for_selector('#palabras', timeout=20000)
         time.sleep(1)

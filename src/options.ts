@@ -6,7 +6,7 @@ import {
   cleanLevel, LANG_KEY, LEVEL_KEY, removeFix, removeWord, RULES_OFF_KEY, WORDS_KEY,
 } from './prefs';
 import { ruleMessage } from './reglas';
-import { sitesSection } from './sitios-ui';
+import { activeSitesSection, sitesSection } from './sitios-ui';
 import { cleanLang, LANGS, type Lang } from './idioma';
 import { aiStatus, downloadModel } from './ia';
 import { AI_ENGINE_KEY, cleanChoice, OLLAMA_ORIGINS, ollamaModels, QWEN_MODEL_KEY, sortModels } from './ollama';
@@ -286,6 +286,7 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
   const rulesOffList = h('ul');
 
   const sitesSec = await sitesSection(doc, area, say);
+  const activeSec = await activeSitesSection(doc, area, say);
 
 
   // Lista con buscador, de a 10 por página, selección para borrar varias y edición en el lugar.
@@ -590,6 +591,7 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
         h('h2', { textContent: 'Reglas de gramática y estilo' }),
         section('reglas-apagadas', h('h3', { textContent: 'Reglas desactivadas' }), h('p', { className: 'ayuda', textContent: 'Borrala de la lista para que vuelva a revisar.' }), rulesOffList),
       ),
+      activeSec,
       sitesSec,
       section('uso', h('h2', { textContent: 'Aprendido mientras escribís' }),
         h('div', { className: 'fila' }, typoCount, clearTypos),
