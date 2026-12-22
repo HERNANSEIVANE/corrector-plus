@@ -1,4 +1,4 @@
-import { sitesSection } from './sitios-ui';
+import { activeSitesSection, sitesSection } from './sitios-ui';
 // Página «Plantillas»: carpetas, buscador, editor con variables, mis datos, importar y exportar.
 import { BOOK_KEY, parseAccounts } from './contactos';
 import { cleanWords } from './prefs';
@@ -406,6 +406,7 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
     siteBoxes.append(h('label', { className: 'sitio' }, box, ` ${label}`));
   }
   const sitesSec = await sitesSection(doc, area, say);
+  const activeSec = await activeSitesSection(doc, area, say);
   const holidaysCal = calendar(() => null);
 
   // Países cuyos feriados cuentan. Argentina viene incluida; los otros se bajan de date.nager.at.
@@ -703,6 +704,7 @@ export async function startTemplatesAdmin(doc: Document, area: Area, deps: Admin
           h('h2', { textContent: 'Botón de plantillas' }),
           h('p', { className: 'ayuda', textContent: 'Dónde aparece el botón azul en los campos de texto.' }),
           siteBoxes,
+          activeSec,
           sitesSec,
           h('h2', { textContent: 'Feriados' }),
           h('p', { className: 'ayuda', textContent: 'Se usan para contar días hábiles en las fechas. Cuentan los feriados de todos los países que elijas (Argentina viene incluida). Tocá un día para marcarlo o desmarcarlo.' }),

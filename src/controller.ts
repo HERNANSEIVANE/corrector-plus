@@ -12,6 +12,7 @@ import { replaceInField } from './replaceField';
 import { createScheduler } from './scheduler';
 import { shiftRanges } from './shift';
 import { RULE_IA } from './redaccion';
+import { porCuadro } from './cuadro';
 
 export type Ports = {
   check(text: string): Promise<Range[]>;
@@ -182,14 +183,16 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
 
   // Repinta al instante lo ya marcado, sin esperar la próxima revisión:
   // los editores que reconstruyen su DOM rompen los subrayados viejos.
-  const refresh = () => {
-    if (!host || !ranges.length) return;
+  // Devuelve el texto si lo leyó, para no volver a recorrer el campo.
+  const refresh = (): string | null => {
+    if (!host || !ranges.length) return null;
     const { text } = readField(host);
     if (text !== lastText) {
       ranges = shiftRanges(lastText, text, ranges);
       lastText = text;
     }
     paint(host, ranges);
+    return text;
   };
 
   const watch = (el: Element) => {
@@ -197,14 +200,15 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
     if (typeof MutationObserver === 'undefined') return;
     // Algunos editores insertan el texto sin disparar input: el cambio de DOM también cuenta.
     let seen = readField(el).text;
-    observer = new MutationObserver(() => {
+    // Un editor puede cambiar su DOM decenas de veces por tecla: se mira una vez por cuadro de pantalla.
+    const changed = porCuadro(doc.defaultView, () => {
       if (host !== el) return;
-      refresh();
-      const { text } = readField(el);
+      const text = refresh() ?? readField(el).text;
       if (text === seen) return;
       seen = text;
       scheduler.touch();
     });
+    observer = new MutationObserver(changed);
     observer.observe(el, { childList: true, subtree: true, characterData: true });
   };
 

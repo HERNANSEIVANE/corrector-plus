@@ -1,5 +1,6 @@
 import type { Range } from './check';
 import { mapEditable, pointsForRange } from './offsets';
+import { porCuadro } from './cuadro';
 
 export type Painter = {
   paint(host: Element, ranges: Range[]): void;
@@ -140,7 +141,7 @@ function paintMirror(host: HTMLTextAreaElement | HTMLInputElement, ranges: Range
     doc.body.append(wrap);
 
     const onScroll = () => syncScroll(host, inner);
-    const onWin = () => syncBox(host, wrap, inner);
+    const onWin = porCuadro(doc.defaultView, () => syncBox(host, wrap, inner));
     host.addEventListener('scroll', onScroll);
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onWin) : undefined;
     ro?.observe(host);

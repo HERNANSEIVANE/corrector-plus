@@ -5,6 +5,17 @@ export const SITES_OFF_KEY = 'sitiosApagados';
 // (decisión de Hernán, 08/12/2026: la extensión no trae sitios cargados de entrada). Se copian en Drive como el resto.
 export const TEMPLATE_SITES_OFF_KEY = 'plantillasSitiosApagados';
 
+// Dónde funcionan el corrector y las plantillas (decisión de Hernán, 22/12/2026): de entrada solo en una lista corta
+// de sitios, porque en todos se ponía pesado y rompía páginas; el resto se va agregando. 'todos' = como antes.
+export const SITES_MODE_KEY = 'sitiosModo';
+export const SITES_ON_KEY = 'sitiosActivos';
+export type SitesMode = 'lista' | 'todos';
+export const DEFAULT_SITES: readonly string[] = ['docs.google.com', 'linkedin.com', 'web.whatsapp.com'];
+export const parseMode = (raw: unknown): SitesMode => (raw === 'todos' ? 'todos' : 'lista');
+// Sin nada guardado, la lista de entrada. Una lista vacía guardada se respeta: no funciona en ningún sitio.
+export const parseActive = (raw: unknown): string[] => (Array.isArray(raw) ? parseSites(raw) : [...DEFAULT_SITES]);
+export const runsHere = (host: string, mode: SitesMode, active: readonly string[]) => mode === 'todos' || isOff(host, active);
+
 // «https://www.ejemplo.com/algo» → «ejemplo.com». Vacío si no parece un sitio.
 export function cleanHost(input: string): string {
   let s = input.trim().toLowerCase();

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, test } from 'vitest';
 import { cleanHost, isOff, pageHost, parseSites, SITES_OFF_KEY, TEMPLATE_SITES_OFF_KEY } from '../src/sitios';
 import { BACKUP_KEYS } from '../src/respaldo';
@@ -39,4 +40,63 @@ test('cada sitio con lo que no se usa: ida y vuelta entre filas y listas', () =>
 test('las dos listas de sitios se copian en Google Drive', () => {
   expect(BACKUP_KEYS).toContain(SITES_OFF_KEY);
   expect(BACKUP_KEYS).toContain(TEMPLATE_SITES_OFF_KEY);
+});
+
+describe('sitios donde funciona', () => {
+  test('de entrada, solo WhatsApp Web, LinkedIn y Google Docs', async () => {
+    const { DEFAULT_SITES, parseActive, parseMode, runsHere, SITES_MODE_KEY, SITES_ON_KEY } = await import('../src/sitios');
+    expect(DEFAULT_SITES).toEqual(['docs.google.com', 'linkedin.com', 'web.whatsapp.com']);
+    const on = parseActive(undefined);
+    const mode = parseMode(undefined);
+    expect(mode).toBe('lista');
+    for (const h of ['web.whatsapp.com', 'www.linkedin.com', 'docs.google.com']) expect(runsHere(h, mode, on)).toBe(true);
+    for (const h of ['mail.google.com', 'x.com', 'clarin.com', 'whatsapp.com', '']) expect(runsHere(h, mode, on)).toBe(false);
+    expect(runsHere('clarin.com', 'todos', on)).toBe(true);
+    // Una lista vacía guardada se respeta; lo que se agrega suma.
+    expect(parseActive([])).toEqual([]);
+    expect(runsHere('mail.google.com', 'lista', parseActive(['https://mail.google.com/mail', 'linkedin.com']))).toBe(true);
+    expect(BACKUP_KEYS).toContain(SITES_MODE_KEY);
+    expect(BACKUP_KEYS).toContain(SITES_ON_KEY);
+  });
+
+  test('la sección de la configuración agrega, borra y cambia el modo', async () => {
+    const { activeSitesSection } = await import('../src/sitios-ui');
+    const data: Record<string, unknown> = {};
+    const area = { get: async (k: string) => ({ [k]: data[k] }), set: async (o: Record<string, unknown>) => void Object.assign(data, o) };
+    const said: string[] = [];
+    const sec = await activeSitesSection(document, area, (m) => said.push(m));
+    const sites = () => [...sec.querySelectorAll('.sitios-activos .texto')].map((e) => e.textContent);
+    expect(sites()).toEqual(['docs.google.com', 'linkedin.com', 'web.whatsapp.com']);
+    sec.querySelector<HTMLInputElement>('.sitio-activo-nuevo')!.value = 'https://mail.google.com/mail/u/0/';
+    sec.querySelector<HTMLButtonElement>('.agregar-sitio-activo')!.click();
+    await new Promise((r) => setTimeout(r));
+    expect(data.sitiosActivos).toEqual(['docs.google.com', 'linkedin.com', 'mail.google.com', 'web.whatsapp.com']);
+    sec.querySelector<HTMLButtonElement>('button[aria-label="Dejar de usar en «linkedin.com»"]')!.click();
+    await new Promise((r) => setTimeout(r));
+    expect(sites()).toEqual(['docs.google.com', 'mail.google.com', 'web.whatsapp.com']);
+    const todos = sec.querySelector<HTMLInputElement>('input[value="todos"]')!;
+    todos.checked = true;
+    todos.dispatchEvent(new Event('change'));
+    await new Promise((r) => setTimeout(r));
+    expect(data.sitiosModo).toBe('todos');
+    expect(sec.querySelector<HTMLElement>('.sitios-activos')!.hidden).toBe(true);
+  });
+});
+
+describe('una vez por cuadro', () => {
+  test('la primera corre en el momento y las seguidas se juntan en una', async () => {
+    const { porCuadro } = await import('../src/cuadro');
+    const frames: Array<() => void> = [];
+    const win = { requestAnimationFrame: (f: () => void) => frames.push(f), cancelAnimationFrame: () => {} } as unknown as Window;
+    let n = 0;
+    const f = porCuadro(win, () => n++);
+    f(); f(); f(); f();
+    expect(n).toBe(1);
+    frames.shift()!();
+    expect(n).toBe(2);
+    frames.shift()!();
+    expect(n).toBe(2);
+    f();
+    expect(n).toBe(3);
+  });
 });

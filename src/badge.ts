@@ -3,6 +3,7 @@
 import type { Range } from './check';
 import { category, COLORS, explain, suggestionLabel } from './menu';
 import { CORNER_SIZE, cornerSpot, visibleRect } from './corner';
+import { porCuadro } from './cuadro';
 
 export type Badge = {
   show(host: Element, ranges: readonly Range[]): void;
@@ -37,7 +38,7 @@ export function createBadge(doc: Document, deps: BadgeDeps): Badge {
   let panel: HTMLElement | null = null;
   const win = doc.defaultView;
 
-  const place = () => {
+  const placeNow = () => {
     if (!host || !badge) return;
     const r = visibleRect(host);
     const hidden = r.width < 60 || r.height < 16 || r.bottom < 0 || r.top > (win?.innerHeight ?? Infinity);
@@ -64,6 +65,8 @@ export function createBadge(doc: Document, deps: BadgeDeps): Badge {
     }
   };
 
+  // Medir dónde va obliga al navegador a recalcular la página: una vez por cuadro alcanza.
+  const place = porCuadro(win, placeNow);
   const onMove = () => place();
 
   // Escape o un clic afuera (que no sea en el contador) cierran el panel.

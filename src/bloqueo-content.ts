@@ -92,28 +92,44 @@ export function startBlocking(doc: Document, ask: Ask, host: string): { reset():
     if (sh && fresh.length) insertHidden(sh, fresh);
   };
 
+  // Claves nuevas que ya se vieron y falta pedir.
+  let fresh: string[] = [];
   const flush = () => {
     timer = undefined;
     if (!active) return;
     const nodes = pending;
     pending = [];
-    const all: Element[] = [];
     for (const n of nodes) {
-      all.push(n);
-      for (const k of n.querySelectorAll('[id],[class]')) all.push(k);
+      // Lo agregado y después sacado antes de llegar acá no hace falta mirarlo.
+      if (!n.isConnected) continue;
+      fresh = fresh.concat(keysOf([n], seen), keysOf(n.querySelectorAll('[id],[class]'), seen));
     }
-    void request(keysOf(all, seen));
+    const keys = fresh;
+    fresh = [];
+    void request(keys);
+  };
+  // Cuando el navegador esté libre (o a los 300 ms): las páginas que cambian todo el tiempo no se frenan por esto.
+  const idle = (doc.defaultView as (Window & { requestIdleCallback?: (fn: () => void, o: { timeout: number }) => number }) | null)?.requestIdleCallback;
+  const later = () => {
+    if (timer !== undefined) return;
+    timer = setTimeout(() => (idle ? idle(flush, { timeout: 300 }) : flush()), 60);
   };
   const queue = (el: Element) => {
     pending.push(el);
-    timer ??= setTimeout(flush, 60);
+    later();
   };
 
   const observer = new MutationObserver((records) => {
     if (!active) return;
     for (const r of records) {
-      if (r.type === 'attributes') queue(r.target as Element);
-      else for (const n of r.addedNodes) if (n.nodeType === 1) queue(n as Element);
+      if (r.type === 'attributes') {
+        // Cambió la clase o el id de un elemento: alcanza con mirar ese elemento, no todo lo que tiene adentro.
+        const k = keysOf([r.target as Element], seen);
+        if (k.length) {
+          fresh = fresh.concat(k);
+          later();
+        }
+      } else for (const n of r.addedNodes) if (n.nodeType === 1) queue(n as Element);
     }
   });
 
@@ -137,6 +153,7 @@ export function startBlocking(doc: Document, ask: Ask, host: string): { reset():
       style?.remove();
       style = null;
       pending = [];
+      fresh = [];
       begin();
     },
   };

@@ -2,7 +2,7 @@ import { startCorrector, type Ports } from './controller';
 import { startTemplates } from './plantillas-ui';
 import type { Response } from './engine';
 import type { RewriteResult } from './ia';
-import { isOff, pageHost, parseSites, SITES_OFF_KEY } from './sitios';
+import { isOff, pageHost, parseActive, parseMode, parseSites, runsHere, SITES_MODE_KEY, SITES_OFF_KEY, SITES_ON_KEY } from './sitios';
 import { TRANSLATE_ERRORS, type TranslateError, type TranslateResult } from './textos';
 
 async function ask(msg: object): Promise<Response | { ok: boolean }> {
@@ -80,23 +80,33 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'selection') sendResponse({ text: lastSelection });
 });
 
-// El botón de plantillas mira su propia lista de sitios; el corrector, la de «no corregir». Si se cambia
-// la lista, el corrector se prende o se apaga en el momento.
-startTemplates(document, {
-  storage: chrome.storage.local,
-  openManager: () => void ask({ type: 'openTemplates' }),
-  openHelp: () => void ask({ type: 'openHelp' }),
-});
+// El corrector y las plantillas arrancan solo en los sitios elegidos (ver sitios.ts): en el resto la página
+// no carga nada de esto. Dentro de esos sitios, el botón de plantillas mira su propia lista y el corrector,
+// la de «no corregir». Si se cambia algo, se prende o se apaga en el momento.
 const host = pageHost(location);
 let corrector: { stop(): void } | null = null;
-const apply = (sites: string[]) => {
-  if (!isOff(host, sites)) corrector ??= startCorrector(document, ports, undefined, true);
+let templates: { stop(): void } | null = null;
+const KEYS = [SITES_MODE_KEY, SITES_ON_KEY, SITES_OFF_KEY];
+const apply = (r: Record<string, unknown>) => {
+  const here = runsHere(host, parseMode(r[SITES_MODE_KEY]), parseActive(r[SITES_ON_KEY]));
+  if (here) {
+    templates ??= startTemplates(document, {
+      storage: chrome.storage.local,
+      openManager: () => void ask({ type: 'openTemplates' }),
+      openHelp: () => void ask({ type: 'openHelp' }),
+    });
+  } else {
+    templates?.stop();
+    templates = null;
+  }
+  if (here && !isOff(host, parseSites(r[SITES_OFF_KEY]))) corrector ??= startCorrector(document, ports, undefined, true);
   else {
     corrector?.stop();
     corrector = null;
   }
 };
-void chrome.storage.local.get(SITES_OFF_KEY).then((r) => apply(parseSites(r[SITES_OFF_KEY])));
+const load = () => void chrome.storage.local.get(KEYS).then(apply);
+load();
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes[SITES_OFF_KEY]) apply(parseSites(changes[SITES_OFF_KEY].newValue));
+  if (area === 'local' && KEYS.some((k) => changes[k])) load();
 });

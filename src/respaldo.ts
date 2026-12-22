@@ -6,7 +6,7 @@ import { BLOCK_ALLOW_KEY, BLOCK_FILTERS_KEY, BLOCK_KEY } from './bloqueo';
 // La primera vez en una compu con datos propios, se suman.
 import { parseLearned } from './learned';
 import { mergeTemplates, parseStore, parseUsage } from './plantillas';
-import { SITES_OFF_KEY, TEMPLATE_SITES_OFF_KEY } from './sitios';
+import { SITES_MODE_KEY, SITES_OFF_KEY, SITES_ON_KEY, TEMPLATE_SITES_OFF_KEY } from './sitios';
 import { AI_ENGINE_KEY, QWEN_MODEL_KEY } from './ollama';
 import { cleanWords, LANG_KEY, LEARNED_KEY, LEVEL_KEY, mergeImport, RULES_OFF_KEY, WORDS_KEY } from './prefs';
 import { FERIADOS_KEY, parseOverrides } from './feriados';
@@ -20,7 +20,7 @@ export const SYNC_BASE_KEY = 'respaldoBase';
 
 export const BACKUP_KEYS = [
   WORDS_KEY, LEARNED_KEY, RULES_OFF_KEY, LANG_KEY, LEVEL_KEY,
-  'plantillas', 'plantillasUso', 'miPerfil', 'plantillasBoton', FERIADOS_KEY, CONTACT_ACCOUNTS_KEY, 'contactosGuardados', SITES_OFF_KEY, TEMPLATE_SITES_OFF_KEY,
+  'plantillas', 'plantillasUso', 'miPerfil', 'plantillasBoton', FERIADOS_KEY, CONTACT_ACCOUNTS_KEY, 'contactosGuardados', SITES_OFF_KEY, TEMPLATE_SITES_OFF_KEY, SITES_MODE_KEY, SITES_ON_KEY,
   AI_ENGINE_KEY, QWEN_MODEL_KEY, BLOCK_KEY, BLOCK_ALLOW_KEY, BLOCK_FILTERS_KEY,
 ] as const;
 
