@@ -10,10 +10,21 @@ export const TEMPLATE_SITES_OFF_KEY = 'plantillasSitiosApagados';
 export const SITES_MODE_KEY = 'sitiosModo';
 export const SITES_ON_KEY = 'sitiosActivos';
 export type SitesMode = 'lista' | 'todos';
-export const DEFAULT_SITES: readonly string[] = ['docs.google.com', 'linkedin.com', 'web.whatsapp.com'];
+export const DEFAULT_SITES: readonly string[] = ['docs.google.com', 'facebook.com', 'instagram.com', 'linkedin.com', 'web.whatsapp.com', 'x.com'];
 export const parseMode = (raw: unknown): SitesMode => (raw === 'todos' ? 'todos' : 'lista');
 // Sin nada guardado, la lista de entrada. Una lista vacía guardada se respeta: no funciona en ningún sitio.
 export const parseActive = (raw: unknown): string[] => (Array.isArray(raw) ? parseSites(raw) : [...DEFAULT_SITES]);
+// Sitios de entrada sumados después (24/12/2026): a quien ya tenía su lista guardada se le agregan una sola vez, al
+// actualizar. La marca queda en esta compu; si después los borra, no vuelven. Una lista vacía («en ninguno») no se toca.
+export const SITES_ADDED_KEY = 'sitiosSumados';
+const ADDED = ['facebook.com', 'instagram.com', 'x.com'];
+export function addNewDefaults(stored: Record<string, unknown>): Record<string, unknown> | null {
+  if (stored[SITES_ADDED_KEY]) return null;
+  const raw = stored[SITES_ON_KEY];
+  const mark = { [SITES_ADDED_KEY]: true };
+  if (!Array.isArray(raw) || !raw.length) return mark;
+  return { ...mark, [SITES_ON_KEY]: parseSites([...raw, ...ADDED]) };
+}
 export const runsHere = (host: string, mode: SitesMode, active: readonly string[]) => mode === 'todos' || isOff(host, active);
 
 // «https://www.ejemplo.com/algo» → «ejemplo.com». Vacío si no parece un sitio.

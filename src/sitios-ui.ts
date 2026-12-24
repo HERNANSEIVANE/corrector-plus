@@ -172,7 +172,7 @@ export async function activeSitesSection(doc: Document, area: Area, say: (msg: s
     h('p', {
       className: 'ayuda',
       textContent:
-        'Para que el navegador no se ponga lento, el corrector y las plantillas arrancan solo en los sitios de esta lista. Vienen cargados WhatsApp Web, LinkedIn y Google Docs; el resto lo agregás vos, acá o desde la página con clic derecho: «Usar el corrector y las plantillas en este sitio». Vale también para los subdominios. El bloqueador de anuncios no depende de esta lista.',
+        'Para que el navegador no se ponga lento, el corrector y las plantillas arrancan solo en los sitios de esta lista. Vienen cargados WhatsApp Web, LinkedIn, Google Docs, X (Twitter), Facebook e Instagram; el resto lo agregás vos, acá o desde la página con clic derecho: «Usar el corrector y las plantillas en este sitio». Vale también para los subdominios. El bloqueador de anuncios no depende de esta lista.',
     }),
     h('div', { className: 'fila sitios-modo' }, radio('lista', 'Solo en los sitios de esta lista'), radio('todos', 'En todos los sitios (más pesado)')),
     row,

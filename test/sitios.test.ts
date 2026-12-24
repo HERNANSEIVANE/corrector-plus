@@ -43,14 +43,14 @@ test('las dos listas de sitios se copian en Google Drive', () => {
 });
 
 describe('sitios donde funciona', () => {
-  test('de entrada, solo WhatsApp Web, LinkedIn y Google Docs', async () => {
+  test('de entrada, solo WhatsApp Web, LinkedIn, Google Docs, X, Facebook e Instagram', async () => {
     const { DEFAULT_SITES, parseActive, parseMode, runsHere, SITES_MODE_KEY, SITES_ON_KEY } = await import('../src/sitios');
-    expect(DEFAULT_SITES).toEqual(['docs.google.com', 'linkedin.com', 'web.whatsapp.com']);
+    expect(DEFAULT_SITES).toEqual(['docs.google.com', 'facebook.com', 'instagram.com', 'linkedin.com', 'web.whatsapp.com', 'x.com']);
     const on = parseActive(undefined);
     const mode = parseMode(undefined);
     expect(mode).toBe('lista');
-    for (const h of ['web.whatsapp.com', 'www.linkedin.com', 'docs.google.com']) expect(runsHere(h, mode, on)).toBe(true);
-    for (const h of ['mail.google.com', 'x.com', 'clarin.com', 'whatsapp.com', '']) expect(runsHere(h, mode, on)).toBe(false);
+    for (const h of ['web.whatsapp.com', 'www.linkedin.com', 'docs.google.com', 'x.com', 'www.facebook.com', 'www.instagram.com']) expect(runsHere(h, mode, on)).toBe(true);
+    for (const h of ['mail.google.com', 'netflix.com', 'clarin.com', 'whatsapp.com', '']) expect(runsHere(h, mode, on)).toBe(false);
     expect(runsHere('clarin.com', 'todos', on)).toBe(true);
     // Una lista vacía guardada se respeta; lo que se agrega suma.
     expect(parseActive([])).toEqual([]);
@@ -66,20 +66,30 @@ describe('sitios donde funciona', () => {
     const said: string[] = [];
     const sec = await activeSitesSection(document, area, (m) => said.push(m));
     const sites = () => [...sec.querySelectorAll('.sitios-activos .texto')].map((e) => e.textContent);
-    expect(sites()).toEqual(['docs.google.com', 'linkedin.com', 'web.whatsapp.com']);
+    expect(sites()).toEqual(['docs.google.com', 'facebook.com', 'instagram.com', 'linkedin.com', 'web.whatsapp.com', 'x.com']);
     sec.querySelector<HTMLInputElement>('.sitio-activo-nuevo')!.value = 'https://mail.google.com/mail/u/0/';
     sec.querySelector<HTMLButtonElement>('.agregar-sitio-activo')!.click();
     await new Promise((r) => setTimeout(r));
-    expect(data.sitiosActivos).toEqual(['docs.google.com', 'linkedin.com', 'mail.google.com', 'web.whatsapp.com']);
+    expect(data.sitiosActivos).toEqual(['docs.google.com', 'facebook.com', 'instagram.com', 'linkedin.com', 'mail.google.com', 'web.whatsapp.com', 'x.com']);
     sec.querySelector<HTMLButtonElement>('button[aria-label="Dejar de usar en «linkedin.com»"]')!.click();
     await new Promise((r) => setTimeout(r));
-    expect(sites()).toEqual(['docs.google.com', 'mail.google.com', 'web.whatsapp.com']);
+    expect(sites()).toEqual(['docs.google.com', 'facebook.com', 'instagram.com', 'mail.google.com', 'web.whatsapp.com', 'x.com']);
     const todos = sec.querySelector<HTMLInputElement>('input[value="todos"]')!;
     todos.checked = true;
     todos.dispatchEvent(new Event('change'));
     await new Promise((r) => setTimeout(r));
     expect(data.sitiosModo).toBe('todos');
     expect(sec.querySelector<HTMLElement>('.sitios-activos')!.hidden).toBe(true);
+  });
+});
+
+describe('sitios de entrada nuevos', () => {
+  test('se suman una sola vez a una lista guardada', async () => {
+    const { addNewDefaults } = await import('../src/sitios');
+    expect(addNewDefaults({ sitiosActivos: ['linkedin.com', 'mail.google.com'] })).toEqual({ sitiosSumados: true, sitiosActivos: ['facebook.com', 'instagram.com', 'linkedin.com', 'mail.google.com', 'x.com'] });
+    expect(addNewDefaults({ sitiosSumados: true, sitiosActivos: ['linkedin.com'] })).toBeNull();
+    expect(addNewDefaults({})).toEqual({ sitiosSumados: true });
+    expect(addNewDefaults({ sitiosActivos: [] })).toEqual({ sitiosSumados: true });
   });
 });
 
