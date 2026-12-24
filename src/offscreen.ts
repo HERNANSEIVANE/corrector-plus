@@ -119,7 +119,7 @@ const globalsFor = (raw: unknown) => aiGlobalsFor(choiceOf(raw), globalThis as A
 let proofreader = { key: '', p: createProofreader() };
 const proofreaderFor = (raw: unknown) => {
   const c = choiceOf(raw);
-  const key = c.engine === 'qwen' ? `qwen:${c.model}` : 'chrome';
+  const key = c.engine === 'chrome' ? 'chrome' : `${c.engine}:${c.model}`;
   if (proofreader.key !== key) proofreader = { key, p: createProofreader(globalsFor(raw) as Parameters<typeof createProofreader>[0]) };
   return proofreader.p;
 };

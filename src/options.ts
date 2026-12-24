@@ -9,7 +9,7 @@ import { ruleMessage } from './reglas';
 import { activeSitesSection, sitesSection } from './sitios-ui';
 import { cleanLang, LANGS, type Lang } from './idioma';
 import { aiStatus, downloadModel } from './ia';
-import { AI_ENGINE_KEY, cleanChoice, OLLAMA_ORIGINS, ollamaModels, QWEN_MODEL_KEY, sortModels } from './ollama';
+import { AI_ENGINE_KEY, cleanChoice, cleanEngine, ENGINE_NAMES, modelsFor, OLLAMA_DOWNLOAD, OLLAMA_ORIGINS, ollamaModels, ollamaRunning, pullModel, QWEN_MODEL_KEY, SUGGESTED } from './ollama';
 import { openUserDict, VALID } from './userDict';
 
 export type Area = { get(key: string): Promise<Record<string, unknown>>; set(items: Record<string, unknown>): Promise<void> };
@@ -19,8 +19,8 @@ export type Deps = {
   // Habla con el segundo plano (entrar con Google, copia en Drive).
   google?: (msg: object) => Promise<unknown>;
   reload?: () => void;
-  // Qwen local: permiso para hablar con Ollama (con el clic) y los modelos instalados.
-  ollama?: { grant(): Promise<boolean>; models(): Promise<string[]> };
+  // IA local: permiso para hablar con Ollama (con el clic), los modelos instalados e instalar uno.
+  ollama?: { grant(): Promise<boolean>; models(): Promise<string[]>; running?(): Promise<boolean>; pull?(model: string, onProgress: (pct: number) => void): Promise<void> };
 };
 
 export async function startOptions(doc: Document, area: Area, deps: Deps = browserDeps(doc)): Promise<void> {
@@ -233,51 +233,98 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
   });
   void showAi().catch(() => undefined);
 
-  // Motor de IA: la de Chrome o Qwen local (Ollama). Sirve para reescribir, parafrasear y la redacción completa.
+  // Motor de IA: la de Chrome, o Qwen o Gemma locales (Ollama). Sirve para reescribir, parafrasear y la redacción completa.
   const engineSelect = h('select', { id: 'ia-motor' },
     h('option', { value: 'chrome', textContent: 'IA de Chrome (Gemini Nano)' }),
     h('option', { value: 'qwen', textContent: 'Qwen local (Ollama)' }),
+    h('option', { value: 'gemma', textContent: 'Gemma 3 de Google, local y más liviano (Ollama)' }),
   );
   engineSelect.setAttribute('aria-label', 'Motor de IA');
   const modelSelect = h('select', { id: 'ia-modelo' });
-  modelSelect.setAttribute('aria-label', 'Modelo de Qwen');
+  modelSelect.setAttribute('aria-label', 'Modelo local');
   const qwenState = h('p', { className: 'ayuda', id: 'ia-qwen-estado' });
+  // Si falta algo, se instala desde acá: el modelo con un clic; Ollama, que es un programa, desde su página.
+  const installBtn = h('button', { type: 'button', id: 'ia-instalar', hidden: true });
+  const ollamaLink = h('a', { id: 'ia-bajar-ollama', href: OLLAMA_DOWNLOAD, target: '_blank', rel: 'noopener', textContent: '1. Descargar Ollama (gratis)' });
+  const retryBtn = h('button', { type: 'button', id: 'ia-reintentar', textContent: '2. Ya lo instalé: buscar de nuevo' });
+  const ollamaRow = h('div', { className: 'fila', id: 'ia-falta-ollama', hidden: true }, ollamaLink, retryBtn);
+  let installing = false;
   const readChoice = async () => cleanChoice({ ...(await area.get(AI_ENGINE_KEY)), ...(await area.get(QWEN_MODEL_KEY)) });
   const showQwen = async (ask: boolean) => {
     const choice = await readChoice();
     engineSelect.value = choice.engine;
-    const on = choice.engine === 'qwen';
-    modelSelect.hidden = !on;
-    qwenState.hidden = !on;
-    if (!on) return;
-    if (!deps.ollama) return void (qwenState.textContent = 'Qwen local no está disponible acá.');
+    // Mientras se instala, no se toca el avance que se está mostrando.
+    if (installing) return;
+    modelSelect.hidden = qwenState.hidden = choice.engine === 'chrome';
+    installBtn.hidden = ollamaRow.hidden = true;
+    if (choice.engine === 'chrome') return;
+    const name = ENGINE_NAMES[choice.engine];
+    if (!deps.ollama) return void (qwenState.textContent = `${name} no está disponible acá.`);
     if (ask && !(await deps.ollama.grant())) {
       qwenState.textContent = 'Sin permiso para hablar con Ollama: se sigue usando la IA de Chrome.';
       return;
     }
-    const models = sortModels(await deps.ollama.models());
+    const installed = await deps.ollama.models();
+    const models = modelsFor(choice.engine, installed);
+    modelSelect.hidden = !models.length;
     modelSelect.replaceChildren(...models.map((m) => h('option', { value: m, textContent: m })));
     if (!models.length) {
-      qwenState.textContent = 'No encuentro Ollama en esta compu (127.0.0.1:11434). Mientras tanto se usa la IA de Chrome.';
+      // Ollama abierto pero sin modelos responde igual que cerrado para la lista: se pregunta aparte.
+      const running = installed.length > 0 || (await deps.ollama.running?.()) === true;
+      const { model, size } = SUGGESTED[choice.engine];
+      if (running) {
+        installBtn.hidden = !deps.ollama.pull;
+        installBtn.textContent = `Instalar ${model} (gratis, ${size})`;
+        qwenState.textContent = `No tenés ${name} instalado. Se baja una sola vez; mientras tanto se usa la IA de Chrome.`;
+      } else {
+        ollamaRow.hidden = false;
+        qwenState.textContent = `No encuentro Ollama en esta compu (127.0.0.1:11434). ${name} lo necesita: es un programa gratis que corre la IA en tu PC. Mientras tanto se usa la IA de Chrome.`;
+      }
       return;
     }
     const model = models.includes(choice.model) ? choice.model : models[0]!;
     modelSelect.value = model;
     if (model !== choice.model) await area.set({ [QWEN_MODEL_KEY]: model });
-    qwenState.textContent = /qwen/i.test(model)
+    qwenState.textContent = choice.engine === 'gemma' || /qwen/i.test(model)
       ? `Usando ${model} en tu compu. Si Ollama no está abierto, se usa la IA de Chrome.`
       : `Usando ${model} en tu compu (no encontré un modelo Qwen instalado). Si Ollama no está abierto, se usa la IA de Chrome.`;
   };
   engineSelect.addEventListener('change', () => {
-    const next = engineSelect.value === 'qwen' ? 'qwen' : 'chrome';
+    const next = cleanEngine(engineSelect.value);
     // El permiso se pide ya, con el clic: después el navegador no deja.
-    const grant = next === 'qwen' && deps.ollama ? deps.ollama.grant() : Promise.resolve(true);
+    const grant = next !== 'chrome' && deps.ollama ? deps.ollama.grant() : Promise.resolve(true);
     void grant
       .then((ok) => (ok ? area.set({ [AI_ENGINE_KEY]: next }) : undefined))
       .then(() => showQwen(false))
-      .then(() => say(engineSelect.value === 'qwen' ? 'La IA ahora usa Qwen local.' : 'La IA ahora usa la de Chrome.'))
+      .then(() => {
+        const now = cleanEngine(engineSelect.value);
+        say(now === 'chrome' ? 'La IA ahora usa la de Chrome.' : `La IA ahora usa ${ENGINE_NAMES[now]}.`);
+      })
       .catch((err: unknown) => say(`No se pudo cambiar la IA: ${err instanceof Error ? err.message : String(err)}`, true));
   });
+  installBtn.addEventListener('click', () => {
+    void (async () => {
+      const { engine } = await readChoice();
+      if (engine === 'chrome' || !deps.ollama?.pull) return;
+      const { model, size } = SUGGESTED[engine];
+      installing = true;
+      installBtn.disabled = engineSelect.disabled = true;
+      const show = (pct: number) => (qwenState.textContent = `Instalando ${model} (${size})… ${pct}%. Dejá esta página abierta hasta que termine.`);
+      show(0);
+      try {
+        await deps.ollama.pull(model, show);
+        await area.set({ [QWEN_MODEL_KEY]: model });
+        say(`Listo: ${model} quedó instalado.`);
+      } catch (err) {
+        say(`No se pudo instalar ${model}: ${err instanceof Error ? err.message : String(err)}`, true);
+      } finally {
+        installing = false;
+        installBtn.disabled = engineSelect.disabled = false;
+        await showQwen(false);
+      }
+    })();
+  });
+  retryBtn.addEventListener('click', () => void showQwen(true).catch(() => undefined));
   modelSelect.addEventListener('change', () => {
     void area.set({ [QWEN_MODEL_KEY]: modelSelect.value }).then(() => showQwen(false));
   });
@@ -579,7 +626,9 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
         h('h3', { textContent: 'Motor de IA' }),
         h('div', { className: 'fila' }, engineSelect, modelSelect),
         qwenState,
-        h('p', { className: 'ayuda', textContent: 'Qwen local usa un modelo que tenés instalado con Ollama en esta compu: el texto tampoco sale de tu PC. Sirve para reescribir, parafrasear y la redacción completa. La traducción sigue con la IA de Chrome.' }),
+        installBtn,
+        ollamaRow,
+        h('p', { className: 'ayuda', textContent: 'Qwen y Gemma locales usan un modelo que tenés instalado con Ollama en esta compu: el texto tampoco sale de tu PC. Gemma 3 (de Google) es más liviano. Sirven para reescribir, parafrasear y la redacción completa. La traducción sigue con la IA de Chrome.' }),
       ),
       h('section', { id: 'aprendido' },
         h('h2', { textContent: 'Aprendido por contexto' }),
@@ -637,7 +686,9 @@ function browserDeps(doc: Document): Deps {
     reload: () => doc.defaultView?.location.reload(),
     ollama: {
       grant: () => chrome.permissions.request({ origins: OLLAMA_ORIGINS }),
+      running: () => ollamaRunning(),
       models: () => ollamaModels(),
+      pull: (model, onProgress) => pullModel(model, onProgress),
     },
     download(name, json) {
       const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));

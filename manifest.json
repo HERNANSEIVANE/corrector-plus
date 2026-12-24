@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArVUINYYcmpPrse7oPf31diETG2AcSMMN1CqvnwT3nuwDHw31ByS2t1JQitqe4PbR0Bx66+fvuhg6hX6bCz4HQmaO7vmqiN3/7LKv22FPem3IKbnTe8cXaYVZJavtUs9ls0vVLCMWCnkE/FPpXMU+aLVkraqW5AVJjjhJnJGW5WdnnxZbjh84fG6pZCBjPUuhg4yNG3yoTddE69TczWllEDIl3HODfT/ev5mit8anzszD0VIOVUBoG6Ek8QYyqy/k5K+HDLybZzr1NnNW2jCGgfACKLCBIHvBUueBKDVTWmbH/lm5JS7BkQh7mQKFf0/MxfJIw0ha9rezIcuEFnB1QwIDAQAB",
   "name": "Navaja Suiza",
-  "version": "1.3.5",
+  "version": "1.3.6",
   "description": "Bloqueador de anuncios, corrector de ortografía y gramática y plantillas de mensajes. Todo en tu navegador. Copia en Drive.",
   "permissions": [
     "storage",

@@ -205,7 +205,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     } else setStatus(TRANSLATE_ERRORS[res.error] + (res.detail ? ` (${res.detail})` : ''), res.error !== 'cancelado');
   }
 
-  // Qwen local si se eligió en las opciones (con la IA de Chrome de respaldo).
+  // Qwen o Gemma locales si se eligió en las opciones (con la IA de Chrome de respaldo).
   const aiFor = async () => aiGlobalsFor(cleanChoice({ ...(await deps.storage.get(AI_ENGINE_KEY)), ...(await deps.storage.get(QWEN_MODEL_KEY)) }), g);
 
   async function paraphrase(text: string) {
@@ -483,7 +483,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
       H(
         'main',
         {},
-        H('p', { className: 'ayuda', textContent: 'Textos largos o links a páginas web. Usa el corrector y la IA de Google Chrome (o Qwen local): corren en tu compu y el texto no sale de tu PC.' }),
+        H('p', { className: 'ayuda', textContent: 'Textos largos o links a páginas web. Usa el corrector y la IA de Google Chrome (o una local, Qwen o Gemma): corren en tu compu y el texto no sale de tu PC.' }),
         H('div', { className: 'fila' }, fileBtn, fileInput, H('span', { className: 'ayuda', textContent: 'o arrastrá el archivo sobre el cuadro' })),
         input,
         H('div', { className: 'fila' }, fetchBtn, count),

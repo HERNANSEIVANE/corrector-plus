@@ -1,4 +1,4 @@
-// Qwen local (u otro modelo) servido por Ollama en esta misma PC: el texto tampoco sale de la compu.
+// Qwen o Gemma locales (u otro modelo) servidos por Ollama en esta misma PC: el texto tampoco sale de la compu.
 // Se presenta con la misma forma que la IA de Chrome (LanguageModel), así reescribir, parafrasear y la
 // redacción completa lo usan sin cambios. Si Ollama no responde, se usa la IA de Chrome.
 
@@ -7,13 +7,20 @@ export const OLLAMA_ORIGINS = [`${OLLAMA_URL}/*`];
 export const AI_ENGINE_KEY = 'motorIA';
 export const QWEN_MODEL_KEY = 'modeloQwen';
 
-export type AiEngine = 'chrome' | 'qwen';
+export type AiEngine = 'chrome' | 'qwen' | 'gemma';
+// El Gemma que se ofrece: liviano, para compus sin una placa de video grande.
+export const GEMMA_MODEL = 'gemma3:4b';
+export const isGemma = (model: string) => /gemma/i.test(model);
+export const ENGINE_NAMES: Record<Exclude<AiEngine, 'chrome'>, string> = { qwen: 'Qwen local', gemma: 'Gemma local' };
 export type AiChoice = { engine: AiEngine; model: string };
-export const cleanEngine = (v: unknown): AiEngine => (v === 'qwen' ? 'qwen' : 'chrome');
-export const cleanChoice = (r: Record<string, unknown>): AiChoice => ({
-  engine: cleanEngine(r[AI_ENGINE_KEY]),
-  model: typeof r[QWEN_MODEL_KEY] === 'string' ? (r[QWEN_MODEL_KEY] as string) : '',
-});
+export const cleanEngine = (v: unknown): AiEngine => (v === 'qwen' || v === 'gemma' ? v : 'chrome');
+// La clave del modelo es la misma para los dos (se llamó «modeloQwen» cuando solo había Qwen). Con Gemma elegido,
+// un modelo guardado de Qwen no vale: sin Gemma instalado se usa la IA de Chrome.
+export const cleanChoice = (r: Record<string, unknown>): AiChoice => {
+  const engine = cleanEngine(r[AI_ENGINE_KEY]);
+  const model = typeof r[QWEN_MODEL_KEY] === 'string' ? (r[QWEN_MODEL_KEY] as string) : '';
+  return { engine, model: engine === 'gemma' && !isGemma(model) ? '' : model };
+};
 
 type Fetch = typeof fetch;
 type Msg = { role: string; content: string };
@@ -33,11 +40,72 @@ export async function ollamaModels(f: Fetch = fetch): Promise<string[]> {
   }
 }
 
+/** ¿Ollama está abierto? (aunque no tenga ningún modelo). */
+export async function ollamaRunning(f: Fetch = fetch): Promise<boolean> {
+  try {
+    return (await f(`${OLLAMA_URL}/api/tags`)).ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Los Qwen primero (el más grande arriba), después el resto. */
 export function sortModels(names: string[]): string[] {
   const size = (n: string) => Number(/(\d+(?:\.\d+)?)b\b/i.exec(n)?.[1] ?? 0);
   const qwen = (n: string) => (/qwen/i.test(n) ? 0 : 1);
   return [...names].sort((a, b) => qwen(a) - qwen(b) || size(b) - size(a) || a.localeCompare(b));
+}
+
+/** Los modelos que se ofrecen para cada motor: en Gemma, solo Gemma (el liviano arriba); en Qwen, el resto. */
+export function modelsFor(engine: AiEngine, names: string[]): string[] {
+  if (engine !== 'gemma') return sortModels(names.filter((n) => !isGemma(n)));
+  return sortModels(names.filter(isGemma)).sort((a, b) => Number(b === GEMMA_MODEL) - Number(a === GEMMA_MODEL));
+}
+
+/** El modelo que se ofrece instalar para cada motor cuando no hay ninguno, y cuánto pesa la descarga. */
+export const SUGGESTED: Record<Exclude<AiEngine, 'chrome'>, { model: string; size: string }> = {
+  gemma: { model: GEMMA_MODEL, size: '3,4 GB' },
+  qwen: { model: 'qwen2.5:7b-instruct', size: '4,7 GB' },
+};
+export const OLLAMA_DOWNLOAD = 'https://ollama.com/download';
+
+/** Instala un modelo en Ollama e informa el avance. Si se corta, al repetir sigue desde donde quedó. */
+export async function pullModel(model: string, onProgress: (pct: number) => void, f: Fetch = fetch): Promise<void> {
+  const r = await f(`${OLLAMA_URL}/api/pull`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, stream: true }) });
+  if (!r.ok || !r.body) throw new Error(`Ollama respondió ${r.status}`);
+  // Una línea de JSON por paso. Un modelo son varios archivos: se suman para que el avance no vuelva atrás.
+  const files = new Map<string, { total: number; done: number }>();
+  let ready = false;
+  let shown = 0;
+  const line = (raw: string) => {
+    if (!raw.trim()) return;
+    const m = JSON.parse(raw) as { status?: string; error?: string; digest?: string; total?: number; completed?: number };
+    if (m.error) throw new Error(m.error);
+    if (m.status === 'success') ready = true;
+    if (!m.digest || !m.total) return;
+    files.set(m.digest, { total: m.total, done: m.completed ?? 0 });
+    let total = 0;
+    let done = 0;
+    for (const x of files.values()) {
+      total += x.total;
+      done += x.done;
+    }
+    shown = Math.max(shown, Math.floor((done / total) * 100));
+    onProgress(shown);
+  };
+  const reader = r.body.getReader();
+  const decoder = new TextDecoder();
+  let rest = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    rest += decoder.decode(value, { stream: !done });
+    const lines = rest.split('\n');
+    rest = lines.pop() ?? '';
+    lines.forEach(line);
+    if (done) break;
+  }
+  line(rest);
+  if (!ready) throw new Error('la descarga se cortó; tocá de nuevo para seguir desde donde quedó');
 }
 
 type CreateOpts = { initialPrompts?: Msg[]; temperature?: number; topK?: number };
@@ -94,9 +162,9 @@ export function preferFirst(first: LMFactory, second?: LMFactory): LMFactory {
   };
 }
 
-/** Las globales de IA según lo elegido: Qwen (con la de Chrome de respaldo) o la de Chrome sola. */
+/** Las globales de IA según lo elegido: Qwen o Gemma (con la de Chrome de respaldo) o la de Chrome sola. */
 export function aiGlobalsFor<G extends { LanguageModel?: unknown }>(choice: AiChoice, g: G, f: Fetch = fetch): G {
-  if (choice.engine !== 'qwen' || !choice.model) return g;
+  if (choice.engine === 'chrome' || !choice.model) return g;
   // Heredando de g: Translator, Rewriter y demás (no enumerables en globalThis) siguen a mano.
   const LanguageModel = preferFirst(ollamaLM(choice.model, f), g.LanguageModel as LMFactory | undefined);
   return Object.create(g, { LanguageModel: { value: LanguageModel, enumerable: true } }) as G;

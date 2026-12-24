@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { rewrite } from '../src/ia';
 import { createProofreader } from '../src/redaccion';
-import { aiGlobalsFor, cleanChoice, ollamaLM, ollamaRule, preferFirst, sortModels, type LMFactory } from '../src/ollama';
+import { aiGlobalsFor, cleanChoice, ollamaLM, pullModel, ollamaRule, preferFirst, sortModels, type LMFactory } from '../src/ollama';
 
 type Call = { url: string; body?: { model: string; messages: Array<{ role: string; content: string }>; options: Record<string, number> } };
 
@@ -62,6 +62,24 @@ describe('Qwen local por Ollama', () => {
     const chrome: LMFactory = { availability: async () => 'available', create: async () => ({ prompt: async () => 'de Chrome', clone: async () => { throw new Error(); }, destroy() {} }) };
     const lm = preferFirst(ollamaLM('q', down), chrome);
     expect(await (await lm.create()).prompt('x')).toBe('de Chrome');
+  });
+
+  it('Gemma: usa su modelo; con uno de Qwen guardado, la IA de Chrome', async () => {
+    expect(cleanChoice({ motorIA: 'gemma', modeloQwen: 'gemma3:4b' })).toEqual({ engine: 'gemma', model: 'gemma3:4b' });
+    const chrome = {};
+    expect(aiGlobalsFor(cleanChoice({ motorIA: 'gemma', modeloQwen: 'qwen2.5:7b-instruct' }), chrome)).toBe(chrome);
+    const { f } = fakeOllama(['gemma3:4b'], () => 'Te escribo para coordinar la reunión.');
+    const g = aiGlobalsFor({ engine: 'gemma', model: 'gemma3:4b' }, {}, f) as { LanguageModel: { availability(): Promise<string> } };
+    expect(await g.LanguageModel.availability()).toBe('available');
+  });
+
+  it('instalar un modelo: suma los archivos, avisa errores y cortes', async () => {
+    const reply = (...parts: string[]) => (async () => new Response(new ReadableStream({ start(c) { for (const x of parts) c.enqueue(new TextEncoder().encode(x)); c.close(); } }))) as unknown as typeof fetch;
+    const seen: number[] = [];
+    await pullModel('gemma3:4b', (n) => seen.push(n), reply('{"status":"pulling"}\n{"digest":"a","total":100,"comp', 'leted":50}\n{"digest":"b","total":100}\n', '{"digest":"a","total":100,"completed":100}\n{"digest":"b","total":100,"completed":100}\n{"status":"success"}'));
+    expect(seen).toEqual([50, 50, 50, 100]);
+    await expect(pullModel('x', () => {}, reply('{"error":"no existe"}\n'))).rejects.toThrow('no existe');
+    await expect(pullModel('x', () => {}, reply('{"status":"pulling"}\n'))).rejects.toThrow(/se cortó/);
   });
 
   it('reescribir usa Qwen cuando está elegido', async () => {
