@@ -103,9 +103,11 @@
   <li><b>Sinónimos</b>: doble clic sobre cualquier palabra (que no esté subrayada) para ver sinónimos y reemplazarla.</li>
 </ul>
 <p>Reescribir usa la IA que trae Google Chrome (versión 138 o más nueva) y funciona en tu compu: el texto no se manda a ningún servidor. La primera vez hay que bajar el modelo desde la configuración: en «Reescribir con IA», «Descargar modelo» (una sola vez, ocupa varios GB). Brave no trae esta IA; el corrector y los sinónimos andan igual.</p>
-<h3 id="qwen">Usar Qwen local (Ollama)</h3>
+<h3 id="qwen">Usar Qwen o Gemma locales (Ollama)</h3>
 <p>Si tenés <b>Ollama</b> instalado en tu compu con un modelo <b>Qwen</b> (por ejemplo, qwen2.5:14b-instruct), podés usarlo en lugar de la IA de Chrome. En la configuración, en «Reescribir con IA», elegí <b>Motor de IA: Qwen local (Ollama)</b>. La primera vez Chrome te pide permiso para que la extensión hable con Ollama. Después elegí el modelo: aparecen los que tenés instalados, con los Qwen primero.</p>
-<p>Qwen se usa para Reescribir, Parafrasear y la Redacción completa. La traducción sigue con la IA de Chrome. El texto tampoco sale de tu PC. Si Ollama no está abierto, Corrector Plus usa la IA de Chrome. La elección se copia en Drive: en otra compu sin Ollama, también se usa la de Chrome. El modelo de 14b corrige mejor; el de 7b es más rápido.</p>
+<p>También está <b>Gemma 3</b>, de Google: gratis y más liviano que los Qwen, para compus sin una placa de video grande. Elegí <b>Motor de IA: Gemma 3 de Google, local y más liviano (Ollama)</b>.</p>
+<p><b>Si no lo tenés instalado</b>, la configuración te lo ofrece: con <b>Instalar</b> se baja el modelo una sola vez (Gemma 3,4 GB; Qwen 4,7 GB) y ves el avance; dejá la página abierta hasta que termine. Si falta Ollama, aparece el link para bajarlo gratis: instalalo y tocá «Ya lo instalé: buscar de nuevo». Mientras tanto se usa la IA de Chrome.</p>
+<p>Qwen y Gemma se usan para Reescribir, Parafrasear y la Redacción completa. La traducción sigue con la IA de Chrome. El texto tampoco sale de tu PC. Si Ollama no está abierto, Corrector Plus usa la IA de Chrome. La elección se copia en Drive: en otra compu sin Ollama, también se usa la de Chrome. El modelo de 14b corrige mejor; el de 7b es más rápido.</p>
 
 <h2 id="diccionario">Mi diccionario</h2>
 <p>En la configuración, «Mi diccionario» tiene todas las palabras que agregaste. Escribí una palabra en «Palabra nueva» y tocá «Agregar». En la lista podés buscarlas, editarlas y borrarlas, de a una o marcando varias juntas. Al agregar una palabra se aceptan solos su plural y su femenino.</p>
@@ -125,7 +127,7 @@
   <li><b>Reformular</b>: te da tres versiones distintas del texto (otra estructura, el mismo significado) y elegís una con «Usar esta». Sirve para un párrafo o dos; para textos largos, usá Parafrasear.</li>
   <li><b>Revisar errores</b>: pasa el texto entero por el corrector y lista cada error con su corrección. Tildá o destildá cada una (o elegí otra sugerencia): el texto corregido queda en «Resultado». Con «Revisar también la redacción con IA» suma palabras que faltan o sobran.</li>
   <li><b>Revisar sentido</b>: la IA marca frases ambiguas, contradicciones, palabras usadas con otro significado y conectores que no se siguen. Cada punto cita el fragmento y, si propone cómo decirlo, lo aplicás con un clic. Es una sugerencia: leé cada punto antes de aplicarlo.</li>
-  <li>Reformular y Revisar sentido usan la IA de Chrome o Qwen local, según lo que elijas en la configuración (ver <a href="#qwen">Qwen local</a>).</li>
+  <li>Reformular y Revisar sentido usan la IA de Chrome, Qwen o Gemma, según lo que elijas en la configuración (ver <a href="#qwen">Qwen o Gemma locales</a>).</li>
   <li>El resultado se copia, se exporta a PDF («📄 Exportar a PDF») o se vuelve a usar con «Usar como texto nuevo».</li>
   <li><b>Llevar el resultado a</b>: con un clic, el resultado pasa a otra función y se ejecuta. Por ejemplo, parafraseás, tocás «Traducir» y se traduce lo parafraseado; después lo podés llevar a «Revisar errores», y así de función en función.</li>
   <li><b>Atajo</b>: seleccioná un texto en cualquier página, clic derecho y elegí «Traducir con Corrector Plus» o «Parafrasear con Corrector Plus».</li>

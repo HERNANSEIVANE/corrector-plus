@@ -319,6 +319,47 @@ describe('motor de IA', () => {
     expect(store.data.modeloQwen).toBe('qwen2.5:7b-instruct');
   });
 
+  it('elegir Gemma muestra solo los Gemma; volver a Qwen no los mezcla', async () => {
+    document.body.innerHTML = '';
+    await startOptions(document, store, qwenDeps(['gemma3:12b', 'qwen2.5:7b-instruct', 'gemma3:4b']));
+    const engine = document.querySelector<HTMLSelectElement>('#ia-motor')!;
+    const options = () => [...document.querySelector<HTMLSelectElement>('#ia-modelo')!.options].map((o) => o.value);
+    const choose = async (v: string) => {
+      engine.value = v;
+      engine.dispatchEvent(new Event('change'));
+      for (let i = 0; i < 5; i++) await tick();
+    };
+    await choose('gemma');
+    expect([store.data.motorIA, store.data.modeloQwen]).toEqual(['gemma', 'gemma3:4b']);
+    expect(options()).toEqual(['gemma3:4b', 'gemma3:12b']);
+    await choose('qwen');
+    expect([store.data.motorIA, store.data.modeloQwen]).toEqual(['qwen', 'qwen2.5:7b-instruct']);
+    expect(options()).toEqual(['qwen2.5:7b-instruct']);
+  });
+
+  it('Gemma elegido y sin instalar: se instala con un clic y queda en uso', async () => {
+    document.body.innerHTML = '';
+    store.data.motorIA = 'gemma';
+    const have = ['qwen2.5:7b-instruct'];
+    const d = qwenDeps(have);
+    const pull = vi.fn(async (m: string, p: (n: number) => void) => {
+      p(40);
+      expect(document.querySelector('#ia-qwen-estado')!.textContent).toMatch(/40%/);
+      have.push(m);
+    });
+    await startOptions(document, store, { ...d, ollama: { ...d.ollama, pull } });
+    for (let i = 0; i < 5; i++) await tick();
+    const btn = document.querySelector<HTMLButtonElement>('#ia-instalar')!;
+    expect(btn.hidden).toBe(false);
+    expect(btn.textContent).toMatch(/gemma3:4b.*3,4 GB/);
+    btn.click();
+    for (let i = 0; i < 8; i++) await tick();
+    expect(pull).toHaveBeenCalledTimes(1);
+    expect(store.data.modeloQwen).toBe('gemma3:4b');
+    expect(btn.hidden).toBe(true);
+    expect(document.querySelector('#ia-qwen-estado')!.textContent).toMatch(/Usando gemma3:4b/);
+  });
+
   it('sin permiso se queda con la IA de Chrome', async () => {
     document.body.innerHTML = '';
     await startOptions(document, store, qwenDeps(['qwen2.5:7b-instruct'], false));
@@ -336,5 +377,7 @@ describe('motor de IA', () => {
     await startOptions(document, store, qwenDeps([]));
     for (let i = 0; i < 5; i++) await tick();
     expect(document.querySelector('#ia-qwen-estado')!.textContent).toMatch(/No encuentro Ollama/);
+    expect(document.querySelector<HTMLElement>('#ia-falta-ollama')!.hidden).toBe(false);
+    expect(document.querySelector<HTMLElement>('#ia-instalar')!.hidden).toBe(true);
   });
 });
