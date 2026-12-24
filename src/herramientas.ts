@@ -95,7 +95,8 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   fileInput.setAttribute('aria-label', 'Archivo para abrir');
   let sourceName = '';
   const useBtn = H('button', { type: 'button', id: 'usar', textContent: 'Usar como texto nuevo' });
-  // Llevar el resultado a otra función con un clic: pasa a ser el texto y se ejecuta (ej.: parafrasear y después traducir).
+  // Llevar el resultado a otra función con un clic: pasa a ser el texto. Si esa función tiene opciones (idioma, tono),
+  // espera a que se elijan; si no tiene, se ejecuta.
   const sendBtns = new Map(MODES.map(([m, label]) => [m, H('button', { type: 'button', id: `llevar-${m}`, textContent: label })]));
   const sendRow = H('div', { className: 'fila', id: 'llevar' }, 'Llevar el resultado a: ', ...sendBtns.values());
 
@@ -455,6 +456,12 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     refreshInput();
   };
   useBtn.addEventListener('click', useOutput);
+  // Lo que hay que elegir en cada función antes de ejecutarla. Las que no están acá no tienen opciones.
+  const choices: Partial<Record<Mode, { row: HTMLElement; first: HTMLElement; ask: string }>> = {
+    traducir: { row: transRow, first: to, ask: 'Elegí el idioma' },
+    parafrasear: { row: paraRow, first: tone, ask: 'Elegí el tono' },
+    errores: { row: errRow, first: withAi, ask: 'Elegí si querés revisar también con IA' },
+  };
   for (const [m, b] of sendBtns) {
     b.addEventListener('click', () => {
       if (run.disabled) return;
@@ -462,7 +469,11 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
       useOutput();
       mode = m;
       refreshMode();
-      run.click();
+      const c = choices[m];
+      if (!c) return run.click();
+      setStatus(`${c.ask} y tocá «${run.textContent}».`);
+      c.row.scrollIntoView?.({ block: 'center' });
+      c.first.focus({ preventScroll: true });
     });
   }
 
