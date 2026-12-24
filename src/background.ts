@@ -5,7 +5,7 @@ import { applyLevel, ruleOf } from './reglas';
 import { handleGoogle, startSync } from './sync-bg';
 import type { Range } from './check';
 import { RULE_IA } from './redaccion';
-import { cleanHost, parseActive, parseSites, SITES_OFF_KEY, SITES_ON_KEY, TEMPLATE_SITES_OFF_KEY } from './sitios';
+import { addNewDefaults, cleanHost, parseActive, parseSites, SITES_ADDED_KEY, SITES_OFF_KEY, SITES_ON_KEY, TEMPLATE_SITES_OFF_KEY } from './sitios';
 import { openUserDict, type Storage } from './userDict';
 import { AI_ENGINE_KEY, cleanChoice, ollamaRule, OLLAMA_RULE_ID, QWEN_MODEL_KEY, type AiChoice } from './ollama';
 
@@ -292,6 +292,10 @@ chrome.runtime.onInstalled.addListener(() => {
   createMenus();
   // Versiones anteriores guardaban «Ignorar acá» para siempre: se limpia.
   void chrome.storage.local.remove(IGNORED_KEY);
+  void chrome.storage.local.get([SITES_ON_KEY, SITES_ADDED_KEY]).then((r) => {
+    const next = addNewDefaults(r);
+    if (next) return chrome.storage.local.set(next);
+  });
   void ensureOffscreen();
 });
 chrome.runtime.onStartup.addListener(() => {
