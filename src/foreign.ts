@@ -18,7 +18,7 @@ export function createForeignEngine(speller: Speller, lang: Exclude<Base, 'es'>)
   const dict = { correct: (w: string) => speller.spell(straight(w)) };
   return {
     check(text, userWords = []) {
-      if (text.length > 50_000) return [];
+      if (text.length > 150_000) return [];
       const spell = findErrors(text, dict, expandWords(userWords), { apostrophe: true });
       // Como en español: si la palabra que abre la oración está mal escrita, va la ortografía (con mayúscula).
       const rules = findRules(text, lang).filter((g) => g.rule !== 'MAYUSCULA_INICIO' || !spell.some((r) => r.start < g.end && r.end > g.start));

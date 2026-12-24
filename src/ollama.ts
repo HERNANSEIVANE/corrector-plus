@@ -108,6 +108,11 @@ export async function pullModel(model: string, onProgress: (pct: number) => void
   if (!ready) throw new Error('la descarga se cortó; tocá de nuevo para seguir desde donde quedó');
 }
 
+// Ollama reserva 4096 tokens (texto + respuesta) si no se le pide más, y lo que no entra lo corta. Con un texto
+// largo la respuesta puede ser tres veces el texto (Reformular): se pide más lugar solo ahí, porque ocupa memoria.
+export const contextFor = (messages: Msg[]): number | undefined =>
+  messages.reduce((n, m) => n + m.content.length, 0) > 2800 ? 8192 : undefined;
+
 type CreateOpts = { initialPrompts?: Msg[]; temperature?: number; topK?: number };
 
 /** Un modelo de Ollama con la forma de la Prompt API de Chrome. */
@@ -120,7 +125,7 @@ export function ollamaLM(model: string, f: Fetch = fetch): LMFactory {
         headers: { 'content-type': 'application/json' },
         // keep_alive: el modelo queda cargado un rato y la oración siguiente no espera.
         // Con responseConstraint (como en la IA de Chrome), Ollama responde con esa forma de JSON.
-        body: JSON.stringify({ model, messages, stream: false, options, keep_alive: '30m', ...(o?.responseConstraint ? { format: o.responseConstraint } : {}) }),
+        body: JSON.stringify({ model, messages, stream: false, options: { ...options, ...(contextFor(messages) ? { num_ctx: contextFor(messages) } : {}) }, keep_alive: '30m', ...(o?.responseConstraint ? { format: o.responseConstraint } : {}) }),
       });
       if (!r.ok) throw new Error(`Ollama respondió ${r.status}`);
       const data = (await r.json()) as { message?: { content?: string } };

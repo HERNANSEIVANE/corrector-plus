@@ -140,7 +140,7 @@ export async function checkSense(g: PromptGlobals, text: string): Promise<AskRes
 
 // --- Reformular ---
 
-export const REPHRASE_MAX = 1500;
+export const REPHRASE_MAX = 4500;
 
 const REPHRASE_SCHEMA = {
   type: 'object',
@@ -157,7 +157,7 @@ const VARIANT: Record<string, string> = {
 export function rephraseSystem(lang: string): string {
   return [
     'Reformulá el texto de TRES maneras distintas entre sí: cambiá la estructura de las oraciones, el orden de las ideas y las palabras,',
-    'pero mantené el significado, los datos, las cifras y los nombres. No agregues ni saques información.',
+    'pero mantené el significado, los datos, las cifras y los nombres. No agregues ni saques información: cada versión tiene el texto completo, con sus mismos párrafos.',
     VARIANT[lang] ?? 'Escribí en el mismo idioma que el texto.',
     'Usá solo palabras reales. Devolvé las tres versiones en «versiones», sin comillas ni explicaciones.',
   ].join(' ');

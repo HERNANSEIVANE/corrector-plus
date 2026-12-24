@@ -357,17 +357,49 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   // Reformular: tres versiones distintas, con el mismo significado, para elegir una.
   async function reformulate(text: string) {
     if (text.length > REPHRASE_MAX) {
-      return setStatus(`Reformular trabaja con textos de hasta ${REPHRASE_MAX} caracteres (un párrafo o dos). Pegá una parte, o usá «Parafrasear» para el texto completo.`, true);
+      return setStatus(`Reformular trabaja con textos de hasta ${REPHRASE_MAX} caracteres (este tiene ${text.length}). Pegá una parte, o usá «Parafrasear» para el texto completo.`, true);
     }
     const ai = (await aiFor()) as PromptGlobals;
     const lang = (await detectLanguage(text, g).catch(() => null)) ?? 'es';
     const checkable = lang === 'es' || lang === 'en' || lang === 'pt';
-    setStatus('Reformulando…');
-    const res = await rephrase(ai, text, lang, (out) => (checkable ? deps.invented(out, lang) : []));
-    if (!res.ok) return setStatus(ASK_ERRORS[res.error] + (res.detail ? ` (${res.detail})` : ''), true);
-    if (!res.value.length) return setStatus('La IA no dio versiones que se puedan usar (inventaba palabras). Probá de nuevo.', true);
+    // Por partes (párrafos): con un texto largo entero, los modelos locales devuelven una sola versión, pierden los
+    // párrafos y cambian datos. De cada parte se piden tres versiones y después se unen: la 1 con la 1, la 2 con la 2…
+    const mine = signal;
+    let poll: ReturnType<typeof setInterval> | undefined;
+    const stopped = new Promise<null>((done) => {
+      poll = setInterval(() => mine.aborted && done(null), 200);
+    });
+    const pieces = splitChunks(text, 1200);
+    const versions: string[][] = [];
+    let same = 0;
+    try {
+      for (let i = 0; i < pieces.length; i++) {
+        const body = pieces[i]!.body;
+        // Un título o un renglón suelto queda como está.
+        if (body.trim().split(/\s+/).length < 5) {
+          versions.push([body]);
+          continue;
+        }
+        setStatus(pieces.length > 1 ? `Reformulando… parte ${i + 1} de ${pieces.length}` : 'Reformulando…');
+        // La IA responde cada parte toda junta: si se toca «Detener», se deja de esperarla.
+        const res = await Promise.race([rephrase(ai, body, lang, (out) => (checkable ? deps.invented(out, lang) : [])), stopped]);
+        if (!res) return setStatus('Reformulación detenida.');
+        if (!res.ok && (res.error !== 'formato' || pieces.length === 1)) return setStatus(ASK_ERRORS[res.error] + (res.detail ? ` (${res.detail})` : ''), true);
+        const got = res.ok ? res.value : [];
+        if (!got.length) same++;
+        versions.push(got.length ? got : [body]);
+        // Lo que va quedando de la primera versión, para no esperar a ciegas.
+        output.value = joinPieces(pieces.slice(0, i + 1), versions.map((v) => v[0]!));
+      }
+    } finally {
+      clearInterval(poll);
+    }
+    const count = Math.max(...versions.map((v) => v.length));
+    // Si de una parte salieron menos versiones, se repite la última que tenga.
+    const whole = [...new Set(Array.from({ length: count }, (_, n) => joinPieces(pieces, versions.map((v) => v[Math.min(n, v.length - 1)]!))))].filter((v) => v !== text);
+    if (!whole.length) return setStatus('La IA no dio versiones que se puedan usar (inventaba palabras). Probá de nuevo.', true);
     const list = H('ol', { className: 'lista-hallazgos' });
-    res.value.forEach((v, i) => {
+    whole.forEach((v, i) => {
       const use = H('button', { type: 'button', className: 'aplicar', textContent: 'Usar esta' });
       use.addEventListener('click', () => {
         output.value = v;
@@ -377,8 +409,8 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     });
     findings.replaceChildren(list);
     findings.hidden = false;
-    output.value = res.value[0]!;
-    setStatus(`${res.value.length} ${res.value.length === 1 ? 'versión' : 'versiones'}: elegí la que más te guste con «Usar esta».${res.dropped ? ' Descarté las que inventaban palabras.' : ''}`);
+    output.value = whole[0]!;
+    setStatus(`${whole.length} ${whole.length === 1 ? 'versión' : 'versiones'}: elegí la que más te guste con «Usar esta».${same ? ` ${same} ${same === 1 ? 'parte quedó' : 'partes quedaron'} como estaban porque la IA no dio una versión que sirviera.` : ''}`);
   }
 
   run.addEventListener('click', () => {
