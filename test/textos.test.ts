@@ -157,7 +157,7 @@ describe('página «Traducir y revisar»', () => {
     expect($('#estado').textContent).toContain('Traducido de Español (Rioplatense) a Inglés (Estados Unidos)');
   });
 
-  it('lleva el resultado a otra función con un clic y la ejecuta', async () => {
+  it('al llevar el resultado a una función con opciones, espera a que se elijan; sin opciones, la ejecuta', async () => {
     const prompt = vi.fn(async () => 'Hola mundo grande.');
     const LanguageModel = { availability: async () => 'available', create: async () => ({ prompt, destroy() {} }) };
     const detector = { availability: async () => 'available', create: async () => ({ detect: async () => [{ detectedLanguage: 'es', confidence: 0.9 }], destroy() {} }) };
@@ -170,7 +170,25 @@ describe('página «Traducir y revisar»', () => {
     for (let i = 0; i < 10; i++) await tick();
     expect($<HTMLTextAreaElement>('#entrada').value).toBe('Hola mundo grande.');
     expect($('#modo-traducir').getAttribute('aria-pressed')).toBe('true');
+    expect($<HTMLTextAreaElement>('#salida').value).toBe('');
+    expect($('#estado').textContent).toBe(`Elegí el idioma y tocá «${$('#ejecutar').textContent}».`);
+    $('#ejecutar').click();
+    for (let i = 0; i < 10; i++) await tick();
     expect($<HTMLTextAreaElement>('#salida').value).toBe('[Hola mundo grande.]');
+    // Parafrasear (tono) y Revisar errores (con o sin IA) también esperan.
+    for (const [m, ask] of [['parafrasear', 'Elegí el tono'], ['errores', 'Elegí si querés revisar también con IA']] as const) {
+      $<HTMLTextAreaElement>('#salida').value = 'Un texto cualquiera para llevar.';
+      $(`#llevar-${m}`).click();
+      for (let i = 0; i < 10; i++) await tick();
+      expect($('#estado').textContent).toContain(ask);
+      expect($<HTMLTextAreaElement>('#salida').value).toBe('');
+    }
+    expect(prompt).not.toHaveBeenCalled();
+    // Reformular no tiene opciones: arranca solo.
+    $<HTMLTextAreaElement>('#salida').value = 'Un texto cualquiera para llevar.';
+    $('#llevar-reformular').click();
+    for (let i = 0; i < 10; i++) await tick();
+    expect(prompt).toHaveBeenCalled();
   });
 
   it('revisar errores: lista cada error con su corrección y arma el texto corregido', async () => {
