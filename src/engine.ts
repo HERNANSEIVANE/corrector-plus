@@ -23,7 +23,7 @@ import { isSigla } from './siglas';
 import { isPrefixed } from './prefijos';
 import { isDerived } from './derivadas';
 
-export const MAX_CHECK_LEN = 50_000;
+export const MAX_CHECK_LEN = 150_000;
 export { MAX_SUGGESTIONS };
 
 export type SpellEngine = {

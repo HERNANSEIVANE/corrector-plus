@@ -340,8 +340,8 @@ describe('sugerencias con typos aprendidos', () => {
     expect(without.suggestions[0]).not.toBe('como');
   });
 
-  it('un texto de más de 50.000 caracteres no se revisa: devuelve [] rápido', () => {
-    expect(MAX_CHECK_LEN).toBe(50_000);
+  it('un texto de más de 150.000 caracteres no se revisa: devuelve [] rápido', () => {
+    expect(MAX_CHECK_LEN).toBe(150_000);
     const ok = 'cmo' + ' '.repeat(MAX_CHECK_LEN - 3);
     expect(ok.length).toBe(MAX_CHECK_LEN);
     expect(engine.check(ok).map((r) => r.word)).toEqual(['cmo']);

@@ -191,6 +191,37 @@ describe('página «Traducir y revisar»', () => {
     expect(prompt).toHaveBeenCalled();
   });
 
+  it('Reformular va por párrafos y une las versiones conservando los saltos', async () => {
+    const prompt = vi.fn(async (t: string) => JSON.stringify({ versiones: t.startsWith('Uno') ? ['A1', 'A2', 'A3'] : ['B1', 'B2'] }));
+    const { $ } = await setup({}, { LanguageModel: { availability: async () => 'available', create: async () => ({ prompt, destroy() {} }) } });
+    $('#modo-reformular').click();
+    $<HTMLTextAreaElement>('#entrada').value = 'Título\n\nUno dos tres cuatro cinco seis.\n\nSiete ocho nueve diez once doce.';
+    $('#ejecutar').click();
+    for (let i = 0; i < 30; i++) await tick();
+    expect(prompt).toHaveBeenCalledTimes(2);
+    expect([...document.querySelectorAll('#hallazgos .version')].map((e) => e.textContent)).toEqual(['Título\n\nA1\n\nB1', 'Título\n\nA2\n\nB2', 'Título\n\nA3\n\nB2']);
+    expect($<HTMLTextAreaElement>('#salida').value).toBe('Título\n\nA1\n\nB1');
+  });
+
+  it('Reformular acepta hasta 4500 caracteres, y «Detener» deja de esperar a la IA', async () => {
+    const prompt = vi.fn(() => new Promise<string>(() => {}));
+    const { $ } = await setup({}, { LanguageModel: { availability: async () => 'available', create: async () => ({ prompt, destroy() {} }) } });
+    $('#modo-reformular').click();
+    $<HTMLTextAreaElement>('#entrada').value = 'a '.repeat(2300);
+    $('#ejecutar').click();
+    for (let i = 0; i < 10; i++) await tick();
+    expect($('#estado').textContent).toMatch(/hasta 4500 caracteres/);
+    expect(prompt).not.toHaveBeenCalled();
+    $<HTMLTextAreaElement>('#entrada').value = 'a '.repeat(2200);
+    $('#ejecutar').click();
+    for (let i = 0; i < 10; i++) await tick();
+    expect(prompt).toHaveBeenCalled();
+    $('#detener').click();
+    await new Promise((r) => setTimeout(r, 300));
+    expect($('#estado').textContent).toBe('Reformulación detenida.');
+    expect($<HTMLButtonElement>('#ejecutar').disabled).toBe(false);
+  });
+
   it('revisar errores: lista cada error con su corrección y arma el texto corregido', async () => {
     const text = 'Ya arme la herramient.';
     const check = async () => [

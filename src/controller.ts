@@ -498,7 +498,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
       const sel = selectionOf(el);
       const text = readField(el).text;
       const chosen = sel ? text.slice(sel.start, sel.end) : '';
-      if (!sel || chosen.trim().split(/\s+/).length < 3 || chosen.length > 2000) return hidePill();
+      if (!sel || chosen.trim().split(/\s+/).length < 3 || chosen.length > 6000) return hidePill();
       hidePill();
       const doc = el.ownerDocument;
       const b = doc.createElement('button');

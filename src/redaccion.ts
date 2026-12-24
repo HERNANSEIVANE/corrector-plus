@@ -9,7 +9,7 @@ export const RULE_IA = 'IA_REDACCION';
 const MAX_WORDS_PER_HUNK = 3;
 const MAX_HUNKS = 2;
 const MIN_WORDS = 3;
-const MAX_SENTENCE = 400;
+const MAX_SENTENCE = 1200;
 
 export type Sentence = { start: number; text: string };
 type Tok = { text: string; start: number; end: number };

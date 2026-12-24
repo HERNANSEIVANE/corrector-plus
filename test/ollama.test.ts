@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { rewrite } from '../src/ia';
 import { createProofreader } from '../src/redaccion';
-import { aiGlobalsFor, cleanChoice, ollamaLM, pullModel, ollamaRule, preferFirst, sortModels, type LMFactory } from '../src/ollama';
+import { aiGlobalsFor, cleanChoice, contextFor, ollamaLM, pullModel, ollamaRule, preferFirst, sortModels, type LMFactory } from '../src/ollama';
 
 type Call = { url: string; body?: { model: string; messages: Array<{ role: string; content: string }>; options: Record<string, number> } };
 
@@ -71,6 +71,11 @@ describe('Qwen local por Ollama', () => {
     const { f } = fakeOllama(['gemma3:4b'], () => 'Te escribo para coordinar la reunión.');
     const g = aiGlobalsFor({ engine: 'gemma', model: 'gemma3:4b' }, {}, f) as { LanguageModel: { availability(): Promise<string> } };
     expect(await g.LanguageModel.availability()).toBe('available');
+  });
+
+  it('con un texto largo pide más lugar para que la respuesta no se corte', () => {
+    expect(contextFor([{ role: 'user', content: 'a'.repeat(1500) }])).toBeUndefined();
+    expect(contextFor([{ role: 'system', content: 'b'.repeat(600) }, { role: 'user', content: 'a'.repeat(4500) }])).toBe(8192);
   });
 
   it('instalar un modelo: suma los archivos, avisa errores y cortes', async () => {

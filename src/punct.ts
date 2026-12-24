@@ -10,7 +10,8 @@ export type PunctRange = Range & { kind: 'punct'; suggestions: [string]; at: num
 export const OPENER: Record<string, string> = { '?': '¿', '!': '¡' };
 // Oración = lo que hay hasta una tanda de cierres. A diferencia del BREAK de contexto,
 // ¿ y ¡ no cortan: pueden abrir a mitad de oración («Hola, ¿cómo estás?»).
-const SENTENCE = /([^.?!…\n]*)([.?!…\n]+)/g;
+// Solo empieza donde empieza una oración: sin eso, un tramo largo sin puntos se volvía a mirar desde cada letra.
+const SENTENCE = /(?<![^.?!…\n])([^.?!…\n]*)([.?!…\n]+)/g;
 // Lo que va antes del ¿ o ¡: espacios, comillas y rayas que abren, o lo que cerró la oración anterior.
 const LEAD = /[\s«»"“”‘’'—–\-()[\]]*/uy;
 export const HIDDEN = '\u0001';
