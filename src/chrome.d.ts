@@ -49,6 +49,7 @@ declare const chrome: {
     create(name: string, info: { delayInMinutes?: number; periodInMinutes?: number }): void;
     onAlarm: { addListener(cb: (a: { name: string }) => void): void };
   };
+  i18n: { detectLanguage(text: string): Promise<{ isReliable: boolean; languages: Array<{ language: string; percentage: number }> }> };
   permissions: {
     request(p: { origins: string[] }): Promise<boolean>;
     contains?(p: { origins: string[] }): Promise<boolean>;

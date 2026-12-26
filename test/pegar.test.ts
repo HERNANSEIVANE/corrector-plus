@@ -54,17 +54,17 @@ describe('pegar en la configuración', () => {
 
 describe('hilo pegado en «Traducir y revisar»', () => {
   const thread = (replies: boolean) => `Hilo de @bcherny\n\n${URL_X}\n\n@bcherny\n\nHello world.${replies ? '\n\nRespuestas (1)\n\n@otra\n\nNice.' : ''}`;
-  const setup = async (herramienta?: object, create: () => Promise<unknown> = async () => ({ translate: async (t: string) => `[${t}]`, destroy() {} })) => {
+  const setup = async (herramienta?: object, create: () => Promise<unknown> = async () => ({ translate: async (t: string) => `[${t}]`, destroy() {} }), guess?: () => Promise<string>, detector: () => Promise<unknown> = async () => ({ detect: async () => [{ detectedLanguage: 'en', confidence: 0.9 }], destroy() {} })) => {
     const store: Record<string, unknown> = herramienta ? { herramienta } : {};
     const readThread = vi.fn(async (_u: string, r: boolean) => ({ text: thread(r) as string | undefined, notice: 'Leí 1 publicación del autor.' }));
     const g = {
       Translator: { availability: async () => 'available', create },
-      LanguageDetector: { availability: async () => 'available', create: async () => ({ detect: async () => [{ detectedLanguage: 'en', confidence: 0.9 }], destroy() {} }) },
+      LanguageDetector: { availability: async () => 'available', create: detector },
     };
     await startTools(document, {
       storage: { get: async (k) => ({ [k]: store[k] }), set: async (o) => void Object.assign(store, o) },
       invented: async () => [], fetchPage: async () => 'sin-permiso', copy: async () => {}, readFile: async () => ({ text: '', name: '' }), exportPdf: async () => {}, check: async () => [], suggest: async () => [],
-      readThread, g: g as never,
+      readThread, guessLanguage: guess, g: g as never,
     });
     return { readThread };
   };
@@ -92,6 +92,22 @@ describe('hilo pegado en «Traducir y revisar»', () => {
     expect(readThread).toHaveBeenCalledWith(URL_X, true);
     expect($<HTMLSelectElement>('#a').value).toBe('pt');
     expect($('#estado').textContent).toBe('Traducido de Inglés (Estados Unidos) a Portugués (Brasil).');
+  });
+
+  it('sin el detector de la IA usa el del navegador y traduce igual', async () => {
+    await setup({ texto: LINK, modo: 'traducir', opciones: {}, ejecutar: true }, undefined, async () => 'en', async () => {
+      throw new Error('Model not available');
+    });
+    await settle();
+    expect($<HTMLTextAreaElement>('#salida').value).toContain('[Hello world.]');
+  });
+
+  it('si falta bajar el detector de idioma, también pide el clic', async () => {
+    await setup({ texto: LINK, modo: 'traducir', opciones: {}, ejecutar: true }, undefined, undefined, async () => {
+      throw new DOMException('Requires a user gesture when availability is "downloading" or "downloadable".', 'NotAllowedError');
+    });
+    await settle();
+    expect($('#estado').textContent).toMatch(/tocá «Traducir»/);
   });
 
   it('si Chrome pide otro clic para bajar el idioma, lo dice y deja el hilo cargado', async () => {

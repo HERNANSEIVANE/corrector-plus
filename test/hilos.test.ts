@@ -16,6 +16,13 @@ beforeEach(() => {
 });
 
 describe('hilos de X: leer las publicaciones', () => {
+  it('una publicación editada (con otro número) se encuentra por su autor; si no es de él, no', async () => {
+    document.body.innerHTML = tweet(9, 'autor', 'Editado') + tweet(10, 'otra', 'Hola');
+    const o = { replies: true, step: 1, ms: 200 };
+    expect((await collectThread(document, '8', { ...o, user: 'Autor' }))?.author[0]!.text).toBe('Editado');
+    expect(await collectThread(document, '8', { ...o, user: 'nadie' })).toBeNull();
+  });
+
   it('reconoce el link de una publicación', () => {
     expect(statusOf('https://x.com/bcherny/status/2135821781680509089?s=20')).toEqual({ id: '2135821781680509089', url: 'https://x.com/bcherny/status/2135821781680509089' });
     expect(statusOf('https://twitter.com/a/status/12/photo/1')?.id).toBe('12');
