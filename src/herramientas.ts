@@ -8,9 +8,12 @@ import { TOOL_KEY } from './prefs';
 import type { Range } from './check';
 import { ASK_ERRORS, checkSense, rephrase, REPHRASE_MAX, type PromptGlobals } from './analisis';
 import { ACCEPT } from './archivos';
-export type Mode = 'traducir' | 'parafrasear' | 'reformular' | 'errores' | 'sentido';
+import { isHeading, isThreadText } from './hilos';
+import { summarize, type Length } from './resumen';
+export type Mode = 'traducir' | 'resumir' | 'parafrasear' | 'reformular' | 'errores' | 'sentido';
 const MODES: Array<[Mode, string, string]> = [
   ['traducir', 'Traducir', 'Traducir'],
+  ['resumir', 'Resumir', 'Resumir'],
   ['parafrasear', 'Parafrasear', 'Parafrasear'],
   ['reformular', 'Reformular', 'Reformular'],
   ['errores', 'Revisar errores', 'Revisar errores'],
@@ -79,6 +82,12 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
 
   const transRow = H('div', { className: 'fila', id: 'fila-traducir' }, 'De ', from, swap, ' a ', to);
   const paraRow = H('div', { className: 'fila', id: 'fila-parafrasear' }, 'Tono: ', tone);
+  const sumLang = H('select', { id: 'resumen-idioma' });
+  for (const [c, n] of TRANSLATE_LANGS) sumLang.append(H('option', { value: c, textContent: n }));
+  sumLang.setAttribute('aria-label', 'Idioma del resumen');
+  const sumLength = H('select', { id: 'resumen-largo' }, H('option', { value: 'breve', textContent: 'Breve' }), H('option', { value: 'detallado', textContent: 'Detallado' }));
+  sumLength.setAttribute('aria-label', 'Largo del resumen');
+  const sumRow = H('div', { className: 'fila', id: 'fila-resumir' }, 'Resumen en ', sumLang, ' Largo: ', sumLength);
   const withAi = H('input', { type: 'checkbox', id: 'con-ia' });
   const errRow = H('div', { className: 'fila', id: 'fila-errores' }, H('label', {}, withAi, ' Revisar también la redacción con IA (palabras que faltan o sobran; más lento)'));
   // Resultados de revisar y reformular: lista para elegir qué aplicar; el texto final queda en «Resultado».
@@ -112,6 +121,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     }
     transRow.hidden = mode !== 'traducir';
     paraRow.hidden = mode !== 'parafrasear';
+    sumRow.hidden = mode !== 'resumir';
     errRow.hidden = mode !== 'errores';
     run.textContent = MODES.find(([m]) => m === mode)![2];
     for (const [m, b] of sendBtns) b.hidden = m === mode;
@@ -180,9 +190,10 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
 
   async function translate(text: string) {
     let src = from.value;
+    const thread = isThreadText(text);
     if (src === 'auto') {
       // Si el texto ya está en el idioma de destino, el destino pasa a otro (nunca «de español a español»).
-      const found = await detectLanguage(text, g, (pct) => setStatus(`Chrome está bajando el detector de idioma… ${pct}%`)).catch(() => null);
+      const found = await detectLanguage(thread ? text.split('\n').filter((l) => !isHeading(l)).join('\n') : text, g, (pct) => setStatus(`Chrome está bajando el detector de idioma… ${pct}%`)).catch(() => null);
       if (found) {
         src = found;
         if (found === to.value) to.value = other(found);
@@ -193,6 +204,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
       to: to.value,
       g,
       allowDownload: true,
+      ...(thread ? { keep: isHeading, mixed: from.value === 'auto' } : {}),
       signal,
       onDownload: (pct) => setStatus(`Chrome está bajando el idioma… ${pct}%`),
       onProgress: (done, total, partial) => {
@@ -208,6 +220,36 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
 
   // Qwen o Gemma locales si se eligió en las opciones (con la IA de Chrome de respaldo).
   const aiFor = async () => aiGlobalsFor(cleanChoice({ ...(await deps.storage.get(AI_ENGINE_KEY)), ...(await deps.storage.get(QWEN_MODEL_KEY)) }), g);
+
+  // Resumir: un texto, una página o un hilo de X, en el idioma elegido.
+  async function summary(text: string) {
+    const ai = (await aiFor()) as PromptGlobals & AIGlobals;
+    const st = await aiStatus(ai);
+    if (st !== 'available' && st !== 'sin-ia' && st !== 'unavailable') {
+      setStatus('Chrome está bajando el modelo de IA (una sola vez)…');
+      await downloadModel((pct) => setStatus(`Chrome está bajando el modelo de IA… ${pct}%`), ai);
+    }
+    const mine = signal;
+    let poll: ReturnType<typeof setInterval> | undefined;
+    const stopped = new Promise<null>((done) => {
+      poll = setInterval(() => mine.aborted && done(null), 200);
+    });
+    try {
+      const job = summarize(ai, text, {
+        lang: sumLang.value,
+        length: sumLength.value as Length,
+        stopped: () => mine.aborted,
+        onProgress: (n, total) => !mine.aborted && setStatus(total > 1 ? `Resumiendo… parte ${n} de ${total}` : 'Resumiendo… (con una IA local puede tardar unos minutos)'),
+      });
+      const res = await Promise.race([job, stopped]);
+      if (!res) return setStatus('Resumen detenido.');
+      if (!res.ok) return setStatus(ASK_ERRORS[res.error] + (res.detail ? ` (${res.detail})` : ''), true);
+      output.value = res.value;
+      setStatus('Listo. Lo hizo una IA: si un dato es importante, comparalo con el texto.');
+    } finally {
+      clearInterval(poll);
+    }
+  }
 
   async function paraphrase(text: string) {
     const ai = await aiFor();
@@ -424,7 +466,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
         output.value = '';
         findings.replaceChildren();
         findings.hidden = true;
-        const job = { traducir: translate, parafrasear: paraphrase, reformular: reformulate, errores: reviewErrors, sentido: reviewSense }[mode];
+        const job = { traducir: translate, resumir: summary, parafrasear: paraphrase, reformular: reformulate, errores: reviewErrors, sentido: reviewSense }[mode];
         await job(text);
       } finally {
         busy(false);
@@ -467,7 +509,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   pdfBtn.addEventListener('click', () => {
     if (!output.value.trim()) return setStatus('Todavía no hay resultado para exportar.', true);
     const base = (sourceName.replace(/\.[^.]+$/, '') || 'corrector-plus').replace(/[\\/:*?"<>|]+/g, '-');
-    const suffix = { traducir: `traducido-${to.value}`, parafrasear: 'parafraseado', reformular: 'reformulado', errores: 'corregido', sentido: 'revisado' }[mode];
+    const suffix = { traducir: `traducido-${to.value}`, parafrasear: 'parafraseado', resumir: 'resumido', reformular: 'reformulado', errores: 'corregido', sentido: 'revisado' }[mode];
     const name = `${base}-${suffix}.pdf`;
     void deps
       .exportPdf(output.value, name)
@@ -491,6 +533,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   // Lo que hay que elegir en cada función antes de ejecutarla. Las que no están acá no tienen opciones.
   const choices: Partial<Record<Mode, { row: HTMLElement; first: HTMLElement; ask: string }>> = {
     traducir: { row: transRow, first: to, ask: 'Elegí el idioma' },
+    resumir: { row: sumRow, first: sumLang, ask: 'Elegí el idioma y el largo del resumen' },
     parafrasear: { row: paraRow, first: tone, ask: 'Elegí el tono' },
     errores: { row: errRow, first: withAi, ask: 'Elegí si querés revisar también con IA' },
   };
@@ -531,6 +574,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
         input,
         H('div', { className: 'fila' }, fetchBtn, count),
         transRow,
+        sumRow,
         paraRow,
         errRow,
         H('div', { className: 'fila' }, run, stop),
@@ -545,7 +589,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   refreshMode();
 
   // Texto mandado desde el menú del clic derecho o desde un campo.
-  const pending = (await deps.storage.get(TOOL_KEY))[TOOL_KEY] as { texto?: unknown; modo?: unknown } | undefined;
+  const pending = (await deps.storage.get(TOOL_KEY))[TOOL_KEY] as { texto?: unknown; modo?: unknown; aviso?: { texto?: unknown; error?: unknown } } | undefined;
   if (pending && typeof pending.texto === 'string') {
     input.value = pending.texto;
     if (isMode(pending.modo)) mode = pending.modo;
@@ -553,5 +597,10 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     await (deps.storage.remove ? deps.storage.remove(TOOL_KEY) : deps.storage.set({ [TOOL_KEY]: null }));
   }
   refreshInput();
+  // Lo que se leyó del hilo de X (o por qué no se pudo).
+  if (typeof pending?.aviso?.texto === 'string') {
+    const ask = choices[mode];
+    setStatus(pending.aviso.error || !ask ? pending.aviso.texto : `${pending.aviso.texto} ${ask.ask} y tocá «${run.textContent}».`, !!pending.aviso.error);
+  }
   if (g.Translator === undefined && g.LanguageModel === undefined) setStatus(TRANSLATE_ERRORS['sin-ia'], true);
 }

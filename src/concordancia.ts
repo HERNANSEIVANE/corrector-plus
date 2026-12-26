@@ -85,7 +85,7 @@ export function adjAgreement(before: string, adj: string): string[] {
   if (!noun) return [];
   const invariable = /(?:able|ible|al)(?:es|s)?$/.test(adj);
   const plural = adj.endsWith('s');
-  const one = !plural ? adj : /ales$/.test(adj) ? adj.slice(0, -2) : adj.slice(0, -1);
+  const one = !plural ? adj : adj.endsWith('ales') ? adj.slice(0, -2) : adj.slice(0, -1);
   if (NOT_ADJ.has(one)) return [];
   if (plural === noun.plural && (invariable || one.endsWith('a') === noun.fem)) return [];
   const base = invariable ? one : `${one.slice(0, -1)}${noun.fem ? 'a' : 'o'}`;

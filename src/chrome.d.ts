@@ -10,7 +10,7 @@ declare const chrome: {
         cb: (
           message: {
             type?: string; target?: string; text?: string; word?: string; prev?: string; choice?: string; kind?: string; additions?: unknown;
-            rule?: string; lang?: string; host?: string; keys?: unknown; selector?: string; tone?: string; userWords?: unknown; ai?: unknown; base?: string; to?: string; mode?: string; email?: string; interactive?: boolean;
+            rule?: string; lang?: string; host?: string; keys?: unknown; selector?: string; tone?: string; userWords?: unknown; ai?: unknown; base?: string; to?: string; mode?: string; email?: string; interactive?: boolean; replies?: boolean;
           },
           sender: unknown,
           sendResponse: (response?: unknown) => void,
@@ -30,12 +30,12 @@ declare const chrome: {
     createDocument(opts: { url: string; reasons: string[]; justification: string }): Promise<void>;
   };
   contextMenus: {
-    create(o: { id: string; title: string; contexts: string[] }, cb?: () => void): void;
+    create(o: { id: string; title: string; contexts: string[]; parentId?: string; documentUrlPatterns?: string[] }, cb?: () => void): void;
     removeAll(): Promise<void>;
     onClicked: { addListener(cb: (info: CtxInfo, tab?: { id?: number }) => void): void };
   };
   tabs: {
-    create(o: { url: string }): Promise<unknown>;
+    create(o: { url: string }): Promise<{ id?: number }>;
     getCurrent?(): Promise<{ id?: number } | undefined>;
     update?(tabId: number, o: { active?: boolean }): Promise<unknown>;
     remove?(tabId: number): Promise<void>;
