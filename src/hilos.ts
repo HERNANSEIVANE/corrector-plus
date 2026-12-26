@@ -30,9 +30,10 @@ function plain(el: Element): string {
 }
 const clean = (s: string) => s.replace(/[ \t\u00a0]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 
-// La publicación citada va adentro de otra, en un recuadro que es un link.
+// La publicación citada va adentro de otra, en un recuadro que hace de link. Los links comunes (el nombre,
+// la fecha) también llevan role="link" en X: esos no son una cita.
 const quoteOf = (el: Element, article: Element) => {
-  const box = el.closest('[role="link"]');
+  const box = el.closest('[role="link"]:not(a)');
   return box && box !== article && article.contains(box) ? box : null;
 };
 const handleOf = (box: Element) => /@([A-Za-z0-9_]+)/.exec(plain(box.querySelector('[data-testid="User-Name"]') ?? box))?.[1] ?? '';

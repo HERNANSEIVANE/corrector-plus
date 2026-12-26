@@ -5,7 +5,7 @@ import { parts, summarize } from '../src/resumen';
 import { translateLong } from '../src/textos';
 
 const tweet = (id: number, user: string, text: string, extra = '') =>
-  `<div data-testid="cellInnerDiv"><article data-testid="tweet"><div data-testid="User-Name"><a href="/${user}"><span>${user.toUpperCase()}</span></a><a href="/${user}"><span>@${user}</span></a><a href="/${user}/status/${id}"><time>1h</time></a></div><div data-testid="tweetText">${text}</div>${extra}</article></div>`;
+  `<div data-testid="cellInnerDiv"><article data-testid="tweet"><div data-testid="User-Name"><a role="link" href="/${user}"><span>${user.toUpperCase()}</span></a><a role="link" href="/${user}"><span>@${user}</span></a><a role="link" href="/${user}/status/${id}"><time>1h</time></a></div><div data-testid="tweetText">${text}</div>${extra}</article></div>`;
 const ad = '<div data-testid="cellInnerDiv"><article data-testid="tweet"><div data-testid="User-Name"><a href="/marca">Marca</a></div><div data-testid="tweetText">Comprá ya</div></article></div>';
 const p = (id: string, user: string): Post => ({ id, user, name: user, text: `t${id}` });
 

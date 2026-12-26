@@ -3,13 +3,14 @@ import { emptyLearned, parseLearned, type Learned } from './learned';
 import { ACCOUNT_KEY, SYNC_STATE_KEY, type SyncState } from './respaldo';
 import {
   cleanWords, describeFix, exportData, LEARNED_KEY, listWords, mergeImport, parseImport,
-  cleanLevel, LANG_KEY, LEVEL_KEY, removeFix, removeWord, RULES_OFF_KEY, WORDS_KEY,
+  cleanLevel, LANG_KEY, LEVEL_KEY, TOOL_KEY, removeFix, removeWord, RULES_OFF_KEY, WORDS_KEY,
 } from './prefs';
 import { ruleMessage } from './reglas';
 import { activeSitesSection, sitesSection } from './sitios-ui';
 import { cleanLang, LANGS, type Lang } from './idioma';
 import { aiStatus, downloadModel } from './ia';
 import { AI_ENGINE_KEY, cleanChoice, cleanEngine, ENGINE_NAMES, modelsFor, OLLAMA_DOWNLOAD, OLLAMA_ORIGINS, ollamaModels, ollamaRunning, pullModel, QWEN_MODEL_KEY, SUGGESTED } from './ollama';
+import { pasteSection, type ToolRequest } from './pegar';
 import { openUserDict, VALID } from './userDict';
 
 export type Area = { get(key: string): Promise<Record<string, unknown>>; set(items: Record<string, unknown>): Promise<void> };
@@ -19,6 +20,9 @@ export type Deps = {
   // Habla con el segundo plano (entrar con Google, copia en Drive).
   google?: (msg: object) => Promise<unknown>;
   reload?: () => void;
+  // Abre «Traducir y revisar» y pide permiso para leer un sitio (con el clic).
+  openTools?(modo: string): Promise<void>;
+  grantSite?(url: URL): Promise<boolean>;
   // IA local: permiso para hablar con Ollama (con el clic), los modelos instalados e instalar uno.
   ollama?: { grant(): Promise<boolean>; models(): Promise<string[]>; running?(): Promise<boolean>; pull?(model: string, onProgress: (pct: number) => void): Promise<void> };
 };
@@ -610,6 +614,13 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
       h('p', { className: 'fila' }, h('a', { className: 'boton', id: 'abrir-bloqueador', href: 'bloqueador.html', target: '_blank', textContent: '🛡️ Bloqueador de anuncios' })),
       h('p', { className: 'fila' }, h('a', { className: 'boton', id: 'abrir-herramientas', href: 'herramientas.html', target: '_blank', textContent: '🌐 Traducir, resumir, revisar errores y sentido, parafrasear y reformular' })),
       h('p', { className: 'fila' }, h('a', { className: 'boton', id: 'abrir-plantillas', href: 'plantillas.html', target: '_blank', textContent: '📋 Plantillas de mensajes (LinkedIn, Gmail, WhatsApp)' })),
+      pasteSection(doc, {
+        grant: async (url) => (await deps.grantSite?.(url)) ?? true,
+        async open(r: ToolRequest) {
+          await area.set({ [TOOL_KEY]: r });
+          await deps.openTools?.(r.modo);
+        },
+      }),
       status,
       section('google', h('h2', { textContent: 'Cuenta de Google' }), accountBox),
       section('palabras', wordTitle, addForm, filter, bulk, wordList, pager),
@@ -684,6 +695,8 @@ function browserDeps(doc: Document): Deps {
     confirm: (msg) => doc.defaultView?.confirm(msg) ?? false,
     google: (msg) => chrome.runtime.sendMessage(msg),
     reload: () => doc.defaultView?.location.reload(),
+    openTools: async (modo) => void (await chrome.tabs.create({ url: chrome.runtime.getURL(`herramientas.html#${modo}`) })),
+    grantSite: (url) => chrome.permissions.request({ origins: [`${url.origin}/*`] }),
     ollama: {
       grant: () => chrome.permissions.request({ origins: OLLAMA_ORIGINS }),
       running: () => ollamaRunning(),

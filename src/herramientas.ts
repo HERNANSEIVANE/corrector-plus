@@ -9,23 +9,17 @@ import type { Range } from './check';
 import { ASK_ERRORS, checkSense, rephrase, REPHRASE_MAX, type PromptGlobals } from './analisis';
 import { ACCEPT } from './archivos';
 import { isHeading, isThreadText } from './hilos';
+import { isMode, LENGTHS, MODES, select, THREAD_PARTS, threadLink, TONES, type Mode, type ToolRequest } from './pegar';
 import { summarize, type Length } from './resumen';
-export type Mode = 'traducir' | 'resumir' | 'parafrasear' | 'reformular' | 'errores' | 'sentido';
-const MODES: Array<[Mode, string, string]> = [
-  ['traducir', 'Traducir', 'Traducir'],
-  ['resumir', 'Resumir', 'Resumir'],
-  ['parafrasear', 'Parafrasear', 'Parafrasear'],
-  ['reformular', 'Reformular', 'Reformular'],
-  ['errores', 'Revisar errores', 'Revisar errores'],
-  ['sentido', 'Revisar sentido', 'Revisar el sentido'],
-];
-const isMode = (v: unknown): v is Mode => MODES.some(([m]) => m === v);
+
 export type ToolDeps = {
   storage: { get(key: string): Promise<Record<string, unknown>>; set(items: Record<string, unknown>): Promise<void>; remove?(key: string): Promise<void> };
   // Palabras inventadas según el corrector (para que el parafraseo no las muestre).
   invented(text: string, base: string): Promise<string[]>;
   // Pide permiso para leer ese sitio y trae la página.
   fetchPage(url: URL): Promise<{ bytes: Uint8Array; contentType: string | null } | 'sin-permiso'>;
+  // Lee un hilo de X en una pestaña, con la sesión del usuario.
+  readThread?(url: string, replies: boolean): Promise<{ text?: string; notice: string }>;
   copy(text: string): Promise<void>;
   // Abrir un archivo (PDF, Word, texto…) y guardar el resultado como PDF.
   readFile(file: File): Promise<{ text: string; name: string }>;
@@ -46,12 +40,6 @@ function h<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, props: 
   return el;
 }
 
-const TONES: Array<[Tone, string]> = [
-  ['natural', 'Más natural'],
-  ['formal', 'Más formal'],
-  ['claro', 'Más claro y simple'],
-];
-
 export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   const g = deps.g ?? (globalThis as AIGlobals & TranslatorGlobals);
   const H = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...kids: Array<Node | string>) => h(doc, tag, props, ...kids);
@@ -60,7 +48,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   let mode: Mode = isMode(fromHash) ? fromHash : 'traducir';
   const tabs = new Map(MODES.map(([m, label]) => [m, H('button', { type: 'button', id: `modo-${m}`, textContent: label })]));
 
-  const input = H('textarea', { id: 'entrada', rows: 12, placeholder: 'Pegá acá el texto (puede ser largo), un link a una página web (https://…) o abrí un archivo PDF, Word o TXT.' });
+  const input = H('textarea', { id: 'entrada', rows: 12, placeholder: 'Pegá acá el texto (puede ser largo), un link a una página web o a un hilo de X (https://…) o abrí un archivo PDF, Word o TXT.' });
   input.setAttribute('aria-label', 'Texto o link');
   input.spellcheck = false;
   const count = H('span', { className: 'ayuda', id: 'contador' });
@@ -76,17 +64,16 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   from.setAttribute('aria-label', 'Idioma del texto');
   to.setAttribute('aria-label', 'Traducir a');
   const swap = H('button', { type: 'button', id: 'invertir', textContent: '⇄', title: 'Invertir idiomas' });
-  const tone = H('select', { id: 'tono' });
-  for (const [t, n] of TONES) tone.append(H('option', { value: t, textContent: n }));
-  tone.setAttribute('aria-label', 'Tono');
+  const tone = select(doc, 'tono', 'Tono', TONES);
+  const part = select(doc, 'hilo-que', 'Qué leer del hilo', THREAD_PARTS);
+  const partRow = H('div', { className: 'fila', id: 'fila-hilo', hidden: true }, 'Del hilo de X: ', part);
+  // El hilo tal como se leyó y su link: si se cambia qué leer, se vuelve a leer.
+  let thread: { text: string; url: string } | null = null;
 
   const transRow = H('div', { className: 'fila', id: 'fila-traducir' }, 'De ', from, swap, ' a ', to);
   const paraRow = H('div', { className: 'fila', id: 'fila-parafrasear' }, 'Tono: ', tone);
-  const sumLang = H('select', { id: 'resumen-idioma' });
-  for (const [c, n] of TRANSLATE_LANGS) sumLang.append(H('option', { value: c, textContent: n }));
-  sumLang.setAttribute('aria-label', 'Idioma del resumen');
-  const sumLength = H('select', { id: 'resumen-largo' }, H('option', { value: 'breve', textContent: 'Breve' }), H('option', { value: 'detallado', textContent: 'Detallado' }));
-  sumLength.setAttribute('aria-label', 'Largo del resumen');
+  const sumLang = select(doc, 'resumen-idioma', 'Idioma del resumen', TRANSLATE_LANGS);
+  const sumLength = select(doc, 'resumen-largo', 'Largo del resumen', LENGTHS);
   const sumRow = H('div', { className: 'fila', id: 'fila-resumir' }, 'Resumen en ', sumLang, ' Largo: ', sumLength);
   const withAi = H('input', { type: 'checkbox', id: 'con-ia' });
   const errRow = H('div', { className: 'fila', id: 'fila-errores' }, H('label', {}, withAi, ' Revisar también la redacción con IA (palabras que faltan o sobran; más lento)'));
@@ -128,12 +115,21 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   };
   const refreshInput = () => {
     const url = asUrl(input.value);
+    const post = threadLink(input.value);
     fetchBtn.hidden = !url;
+    fetchBtn.textContent = post ? '🔗 Leer el hilo' : '🔗 Traer el texto del link';
+    partRow.hidden = !post && !(thread && input.value === thread.text);
     const n = input.value.trim() ? input.value.trim().split(/\s+/).length : 0;
-    count.textContent = url ? 'Link detectado: traé el texto de la página o tocá directamente el botón de abajo.' : n ? `${n} palabras · ${input.value.length} caracteres` : '';
+    count.textContent = post ? 'Hilo de X: elegí las opciones y tocá el botón de abajo. Se abre en una pestaña, se lee y se cierra.' : url ? 'Link detectado: traé el texto de la página o tocá directamente el botón de abajo.' : n ? `${n} palabras · ${input.value.length} caracteres` : '';
   };
   for (const [m, tab] of tabs) tab.addEventListener('click', () => ((mode = m), refreshMode()));
   input.addEventListener('input', refreshInput);
+  part.addEventListener('change', () => {
+    if (!thread || input.value !== thread.text) return;
+    input.value = thread.url;
+    refreshInput();
+    setStatus(`Para leer el hilo de nuevo, tocá «${run.textContent}».`);
+  });
   // Nunca «de español a español»: el idioma de «De» no se puede elegir en «a», y si coinciden «a» pasa a otro.
   const other = (lang: string) => (lang === 'es' ? 'en' : 'es');
   const syncLangs = () => {
@@ -155,6 +151,18 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   async function loadLink(): Promise<boolean> {
     const url = asUrl(input.value);
     if (!url) return true;
+    const post = threadLink(input.value);
+    if (post && deps.readThread) {
+      setStatus('Leyendo el hilo en X…');
+      const { text, notice } = await deps.readThread(post.url, part.value === 'respuestas');
+      if (text) {
+        input.value = text;
+        thread = { text: input.value, url: post.url };
+        refreshInput();
+      }
+      setStatus(notice, !text);
+      return !!text;
+    }
     setStatus('Trayendo el texto de la página…');
     try {
       const res = await deps.fetchPage(url);
@@ -178,7 +186,6 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
       return false;
     }
   }
-  fetchBtn.addEventListener('click', () => void loadLink());
 
   let signal = { aborted: false };
   const busy = (on: boolean) => {
@@ -187,13 +194,21 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     fetchBtn.disabled = on;
   };
   stop.addEventListener('click', () => (signal.aborted = true));
+  fetchBtn.addEventListener('click', () => {
+    busy(true);
+    stop.hidden = true;
+    void loadLink().catch((err: unknown) => setStatus(String(err), true)).finally(() => busy(false));
+  });
+  // Chrome solo baja un idioma o el modelo de IA justo después de un clic; si leer el link llevó tiempo, pide otro.
+  const needsClick = (detail: string) => /gesture|activation|NotAllowed/i.test(detail);
+  const askClick = () => setStatus(`El texto ya está cargado. Chrome necesita otro clic para bajar lo que falta: tocá «${run.textContent}».`, true);
 
   async function translate(text: string) {
     let src = from.value;
-    const thread = isThreadText(text);
+    const isThread = isThreadText(text);
     if (src === 'auto') {
       // Si el texto ya está en el idioma de destino, el destino pasa a otro (nunca «de español a español»).
-      const found = await detectLanguage(thread ? text.split('\n').filter((l) => !isHeading(l)).join('\n') : text, g, (pct) => setStatus(`Chrome está bajando el detector de idioma… ${pct}%`)).catch(() => null);
+      const found = await detectLanguage(isThread ? text.split('\n').filter((l) => !isHeading(l)).join('\n') : text, g, (pct) => setStatus(`Chrome está bajando el detector de idioma… ${pct}%`)).catch(() => null);
       if (found) {
         src = found;
         if (found === to.value) to.value = other(found);
@@ -204,7 +219,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
       to: to.value,
       g,
       allowDownload: true,
-      ...(thread ? { keep: isHeading, mixed: from.value === 'auto' } : {}),
+      ...(isThread ? { keep: isHeading, mixed: from.value === 'auto' } : {}),
       signal,
       onDownload: (pct) => setStatus(`Chrome está bajando el idioma… ${pct}%`),
       onProgress: (done, total, partial) => {
@@ -215,7 +230,8 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     if (res.ok) {
       output.value = res.text;
       setStatus(`Traducido de ${langName(res.from)} a ${langName(to.value)}.`);
-    } else setStatus(TRANSLATE_ERRORS[res.error] + (res.detail ? ` (${res.detail})` : ''), res.error !== 'cancelado');
+    } else if (needsClick(res.detail ?? '')) askClick();
+    else setStatus(TRANSLATE_ERRORS[res.error] + (res.detail ? ` (${res.detail})` : ''), res.error !== 'cancelado');
   }
 
   // Qwen o Gemma locales si se eligió en las opciones (con la IA de Chrome de respaldo).
@@ -455,12 +471,13 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     setStatus(`${whole.length} ${whole.length === 1 ? 'versión' : 'versiones'}: elegí la que más te guste con «Usar esta».${same ? ` ${same} ${same === 1 ? 'parte quedó' : 'partes quedaron'} como estaban porque la IA no dio una versión que sirviera.` : ''}`);
   }
 
-  run.addEventListener('click', () => {
+  const execute = () =>
     void (async () => {
       signal = { aborted: false };
       busy(true);
       try {
         if (asUrl(input.value) && !(await loadLink())) return;
+        if (signal.aborted) return setStatus('Detenido.');
         const text = input.value;
         if (!text.trim()) return setStatus('Pegá un texto o un link primero.', true);
         output.value = '';
@@ -468,11 +485,15 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
         findings.hidden = true;
         const job = { traducir: translate, resumir: summary, parafrasear: paraphrase, reformular: reformulate, errores: reviewErrors, sentido: reviewSense }[mode];
         await job(text);
+      } catch (err) {
+        const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+        if (needsClick(detail)) askClick();
+        else setStatus(`No se pudo completar (${detail}).`, true);
       } finally {
         busy(false);
       }
     })();
-  });
+  run.addEventListener('click', execute);
   // Archivos: con el botón o arrastrándolos sobre el cuadro de texto.
   async function openFile(file: File) {
     setStatus(`Leyendo «${file.name}»…`);
@@ -569,10 +590,11 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
       H(
         'main',
         {},
-        H('p', { className: 'ayuda', textContent: 'Textos largos o links a páginas web. Usa el corrector y la IA de Google Chrome (o una local, Qwen o Gemma): corren en tu compu y el texto no sale de tu PC.' }),
+        H('p', { className: 'ayuda', textContent: 'Textos largos, links a páginas web o hilos de X. Usa el corrector y la IA de Google Chrome (o una local, Qwen o Gemma): corren en tu compu y el texto no sale de tu PC.' }),
         H('div', { className: 'fila' }, fileBtn, fileInput, H('span', { className: 'ayuda', textContent: 'o arrastrá el archivo sobre el cuadro' })),
         input,
         H('div', { className: 'fila' }, fetchBtn, count),
+        partRow,
         transRow,
         sumRow,
         paraRow,
@@ -589,10 +611,22 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   refreshMode();
 
   // Texto mandado desde el menú del clic derecho o desde un campo.
-  const pending = (await deps.storage.get(TOOL_KEY))[TOOL_KEY] as { texto?: unknown; modo?: unknown; aviso?: { texto?: unknown; error?: unknown } } | undefined;
+  const pending = (await deps.storage.get(TOOL_KEY))[TOOL_KEY] as
+    | (Partial<Omit<ToolRequest, 'ejecutar'>> & { ejecutar?: boolean; aviso?: { texto?: unknown; error?: unknown }; link?: string })
+    | undefined;
   if (pending && typeof pending.texto === 'string') {
     input.value = pending.texto;
     if (isMode(pending.modo)) mode = pending.modo;
+    if (typeof pending.link === 'string') thread = { text: input.value, url: pending.link };
+    // Las opciones ya elegidas en la configuración.
+    const set = (el: HTMLSelectElement, v: unknown) => Array.from(el.options).some((x) => x.value === v) && (el.value = v as string);
+    const o = pending.opciones ?? {};
+    set(part, o.hilo);
+    set(to, o.idioma);
+    set(sumLang, o.idioma);
+    set(sumLength, o.largo);
+    set(tone, o.tono);
+    withAi.checked = o.ia === true;
     refreshMode();
     await (deps.storage.remove ? deps.storage.remove(TOOL_KEY) : deps.storage.set({ [TOOL_KEY]: null }));
   }
@@ -602,5 +636,6 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     const ask = choices[mode];
     setStatus(pending.aviso.error || !ask ? pending.aviso.texto : `${pending.aviso.texto} ${ask.ask} y tocá «${run.textContent}».`, !!pending.aviso.error);
   }
-  if (g.Translator === undefined && g.LanguageModel === undefined) setStatus(TRANSLATE_ERRORS['sin-ia'], true);
+  if (pending?.ejecutar === true) execute();
+  else if (g.Translator === undefined && g.LanguageModel === undefined) setStatus(TRANSLATE_ERRORS['sin-ia'], true);
 }

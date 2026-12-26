@@ -12,11 +12,16 @@ void startTools(document, {
   },
   async fetchPage(url) {
     // Permiso por sitio, pedido en el momento (con el clic del usuario).
-    const granted = await chrome.permissions.request({ origins: [`${url.origin}/*`] });
+    const origins = { origins: [`${url.origin}/*`] };
+    const granted = (await chrome.permissions.contains?.(origins)) || (await chrome.permissions.request(origins));
     if (!granted) return 'sin-permiso';
     const r = await fetch(url, { credentials: 'omit', redirect: 'follow' });
     if (!r.ok) throw new Error(`el sitio respondió ${r.status}`);
     return { bytes: new Uint8Array(await r.arrayBuffer()), contentType: r.headers.get('content-type') };
+  },
+  async readThread(url, replies) {
+    const res = (await chrome.runtime.sendMessage({ type: 'readThread', text: url, replies }).catch(() => null)) as { text?: string; notice?: string } | null;
+    return { text: res?.text, notice: res?.notice ?? 'No pude leer el hilo. Probá de nuevo.' };
   },
   // Revisar errores: el mismo corrector que en los campos (con el idioma, el diccionario y las reglas del usuario).
   async check(text) {
