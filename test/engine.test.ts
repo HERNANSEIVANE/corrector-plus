@@ -76,6 +76,40 @@ describe('motor con es_AR real', () => {
     expect(engine.check('Vas a Bs. As. mañana?').map((r) => [r.word, (r as { at?: number }).at])).toEqual([['?', 0]]);
   });
 
+  it.each([
+    ['los enfermedad inculpables', 'los enfermedad', ['las enfermedades', 'la enfermedad']],
+    ['Los enfermedades inculpables', 'Los enfermedades', ['Las enfermedades']],
+    ['Leyó la enfermedades del listado', 'la enfermedades', ['las enfermedades', 'la enfermedad']],
+    ['El pago del indemnización', 'del indemnización', ['de la indemnización']],
+    ['Tengo una problema', 'una problema', ['un problema']],
+    ['Empezó la tratamiento', 'la tratamiento', ['el tratamiento']],
+    ['Habló de los acciones', 'los acciones', ['las acciones']],
+    ['Vino los gente', 'los gente', ['la gente']],
+  ])('concordancia: «%s»', (text, word, fixes) => {
+    expect(engine.check(text).filter((r) => r.rule === 'CONCORDANCIA').map((r) => [r.word, r.suggestions])).toEqual([[word, fixes]]);
+  });
+
+  it.each([
+    'Las enfermedades inculpables', 'No los menciones más', 'No quiero que la lesiones', 'Yo la desmiento', 'El día de la mujer', 'Los días de semana',
+    'Hizo lo mismo que la misma persona', 'Dio un notición', 'El tratamiento de la enfermedad', 'Los problemas del sistema',
+  ])('concordancia: «%s» no se marca', (text) => {
+    expect(engine.check(text).filter((r) => r.rule === 'CONCORDANCIA')).toEqual([]);
+  });
+
+  it.each([
+    ['Las enfermedades inculpable', 'inculpable', 'inculpables'], ['Tiene una enfermedad crónico', 'crónico', 'crónica'],
+    ['Son los problemas económica', 'económica', 'económicos'], ['Hizo unas acciones legal', 'legal', 'legales'],
+  ])('concordancia del adjetivo: «%s»', (text, word, fix) => {
+    expect(engine.check(text).filter((r) => r.rule === 'CONCORDANCIA_ADJETIVO').map((r) => [r.word, r.suggestions])).toEqual([[word, [fix]]]);
+  });
+
+  it.each([
+    'Los medios de comunicación occidentales', 'La capacidad y la dignidad reales', 'Clonar personas implica un dilema', 'El problema radica en eso',
+    'Enero tiene treinta y un días', 'Las mil y una noches', 'Las enfermedades inculpables', 'Fue a la genuflexión y a la devoción teatrales',
+  ])('concordancia: «%s» está bien', (text) => {
+    expect(engine.check(text).filter((r) => r.rule?.startsWith('CONCORDANCIA'))).toEqual([]);
+  });
+
   it('check: "hola cmo estás " marca solo "cmo"', () => {
     const text = 'hola cmo estás ';
     expect(handleRequest(engine, { type: 'check', text })).toEqual({
