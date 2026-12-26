@@ -7,6 +7,7 @@ import type { Range } from './check';
 import { RULE_IA } from './redaccion';
 import { addNewDefaults, cleanHost, parseActive, parseSites, SITES_ADDED_KEY, SITES_OFF_KEY, SITES_ON_KEY, TEMPLATE_SITES_OFF_KEY } from './sitios';
 import { openUserDict, type Storage } from './userDict';
+import { statusOf, X_PAGES } from './hilos';
 import { AI_ENGINE_KEY, cleanChoice, ollamaRule, OLLAMA_RULE_ID, QWEN_MODEL_KEY, type AiChoice } from './ollama';
 
 const OFFSCREEN = 'offscreen.html';
@@ -227,9 +228,42 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 });
 
 // Abre «Traducir y parafrasear» con un texto (o un link) ya cargado.
-async function openTools(texto: string, modo: 'traducir' | 'parafrasear'): Promise<void> {
-  await chrome.storage.local.set({ [TOOL_KEY]: { texto, modo } });
+async function openTools(texto: string, modo: 'traducir' | 'parafrasear' | 'resumir', aviso?: { texto: string; error?: boolean }): Promise<void> {
+  await chrome.storage.local.set({ [TOOL_KEY]: { texto, modo, ...(aviso ? { aviso } : {}) } });
   await chrome.tabs.create({ url: chrome.runtime.getURL(`herramientas.html#${modo}`) });
+}
+
+// Hilos de X, desde el clic derecho: el del autor solo o con las respuestas.
+const THREADS: Array<[string, string, 'traducir' | 'resumir', boolean]> = [
+  ['cp-hilo-traducir', 'Traducir el hilo (solo el autor)', 'traducir', false],
+  ['cp-hilo-traducir-resp', 'Traducir el hilo y las respuestas', 'traducir', true],
+  ['cp-hilo-resumir', 'Resumir el hilo (solo el autor)', 'resumir', false],
+  ['cp-hilo-resumir-resp', 'Resumir el hilo y las respuestas', 'resumir', true],
+];
+type ThreadReply = { text?: string; url?: string; partial?: boolean; busy?: boolean; error?: string; posts?: number; replies?: number } | null;
+async function openThread(tabId: number, modo: 'traducir' | 'resumir', replies: boolean, link?: string): Promise<void> {
+  const ask = (id: number) => chrome.tabs.sendMessage(id, { type: 'hilo', replies }, { frameId: 0 }).catch(() => null) as Promise<ThreadReply>;
+  let res = await ask(tabId);
+  if (res?.busy) return;
+  if (!res) return openTools('', modo, { texto: 'No pude leer la página de X. Recargala (F5) y probá de nuevo.', error: true });
+  // Clic derecho en el inicio, en un perfil o en una búsqueda: el hilo se abre en una pestaña y se lee ahí.
+  const target = statusOf(res.url ?? '') ?? statusOf(link ?? '');
+  if (!res.text && !res.error && target) {
+    const opened = (await chrome.tabs.create({ url: target.url })).id;
+    res = null;
+    for (let i = 0; i < 40 && !res && opened !== undefined; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      res = await ask(opened);
+    }
+    if (res?.text && opened !== undefined) await chrome.tabs.remove?.(opened).catch(() => undefined);
+  }
+  if (!res?.text) {
+    const why = target || res?.error ? 'No encontré la publicación en la página. Fijate que se vea en X y probá de nuevo.' : 'Hacé clic derecho sobre una publicación de X, o abrila, y probá de nuevo.';
+    return openTools('', modo, { texto: why, error: true });
+  }
+  const n = res.posts ?? 0;
+  const read = `Leí ${n} ${n === 1 ? 'publicación' : 'publicaciones'} del autor${replies ? ` y ${res.replies ?? 0} ${res.replies === 1 ? 'respuesta' : 'respuestas'}` : ''}${res.partial ? ' (es una parte: el hilo sigue)' : ''}.`;
+  await openTools(res.text, modo, { texto: read });
 }
 
 // Clic derecho: sobre lo seleccionado, un link o la página.
@@ -241,6 +275,9 @@ function createMenus() {
   if (!chrome.contextMenus) return;
   void chrome.contextMenus.removeAll().then(() => {
     for (const [id, title] of MENUS) chrome.contextMenus.create({ id, title, contexts: ['selection', 'link', 'page'] });
+    const onX = { contexts: ['page', 'selection', 'link', 'image', 'video'], documentUrlPatterns: X_PAGES };
+    chrome.contextMenus.create({ id: 'cp-hilo', title: 'Hilo de X', ...onX });
+    for (const [id, title] of THREADS) chrome.contextMenus.create({ id, title, parentId: 'cp-hilo', ...onX });
     chrome.contextMenus.create({ id: 'cp-sitio-on', title: 'Usar el corrector y las plantillas en este sitio', contexts: ['page', 'editable', 'selection'] });
     chrome.contextMenus.create({ id: 'cp-sitio-off', title: 'No corregir en este sitio', contexts: ['page', 'editable', 'selection'] });
     chrome.contextMenus.create({ id: 'cp-plantillas-off', title: 'No mostrar plantillas en este sitio', contexts: ['page', 'editable', 'selection'] });
@@ -270,6 +307,11 @@ chrome.contextMenus?.onClicked.addListener((info, tab) => {
         if (!sites.includes(site)) return chrome.storage.local.set({ [key]: [...sites, site].sort() });
       });
     }
+    return;
+  }
+  const thread = THREADS.find(([id]) => id === info.menuItemId);
+  if (thread) {
+    if (tab?.id !== undefined) void openThread(tab.id, thread[2], thread[3], info.linkUrl);
     return;
   }
   const modo = info.menuItemId === 'cp-parafrasear' ? 'parafrasear' : 'traducir';

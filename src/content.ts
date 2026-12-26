@@ -3,6 +3,7 @@ import { startTemplates } from './plantillas-ui';
 import type { Response } from './engine';
 import type { RewriteResult } from './ia';
 import { isOff, pageHost, parseActive, parseMode, parseSites, runsHere, SITES_MODE_KEY, SITES_OFF_KEY, SITES_ON_KEY } from './sitios';
+import { collectThread, progressBox, statusOf, threadText } from './hilos';
 import { TRANSLATE_ERRORS, type TranslateError, type TranslateResult } from './textos';
 
 async function ask(msg: object): Promise<Response | { ok: boolean }> {
@@ -66,9 +67,14 @@ const ports: Ports = {
 
 // Para el menú del clic derecho: la selección completa, con saltos de línea (también dentro de campos).
 let lastSelection = '';
+// La publicación de X donde se hizo clic derecho (en el inicio o en un perfil, el hilo está en otra página).
+let lastPost = '';
+let readingThread = false;
 document.addEventListener(
   'contextmenu',
-  () => {
+  (e) => {
+    const post = (e.target as Element | null)?.closest?.('article');
+    lastPost = post?.querySelector('a[href*="/status/"] time')?.closest('a')?.href ?? '';
     const a = document.activeElement;
     if ((a instanceof HTMLTextAreaElement || a instanceof HTMLInputElement) && a.selectionStart !== null && a.selectionEnd !== null) {
       lastSelection = a.value.slice(a.selectionStart, a.selectionEnd);
@@ -78,6 +84,23 @@ document.addEventListener(
 );
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'selection') sendResponse({ text: lastSelection });
+  // Hilo de X: si esta página es la de la publicación, se lee; si no, se contesta cuál hay que abrir.
+  if (msg?.type === 'hilo') {
+    const here = statusOf(location.href);
+    if (!here) return void sendResponse({ url: statusOf(lastPost)?.url });
+    if (readingThread) return void sendResponse({ busy: true });
+    readingThread = true;
+    const box = progressBox(document);
+    const replies = msg.replies === true;
+    void collectThread(document, here.id, { replies, onProgress: box.show, stopped: box.stopped })
+      .then((t) => sendResponse(t ? { text: threadText(t, here.url, replies), partial: t.partial, posts: t.author.length, replies: t.replies.length } : { error: 'sin publicación' }))
+      .catch((err: unknown) => sendResponse({ error: String(err) }))
+      .finally(() => {
+        readingThread = false;
+        box.close();
+      });
+    return true;
+  }
 });
 
 // El corrector y las plantillas arrancan solo en los sitios elegidos (ver sitios.ts): en el resto la página

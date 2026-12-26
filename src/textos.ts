@@ -181,6 +181,10 @@ export type TranslateOpts = {
   signal?: { aborted: boolean };
   // Si el detector de idioma no está o no se decide (desde un campo: el idioma de corrección).
   fallbackFrom?: string;
+  // Tramos que quedan como están (en un hilo de X: quién escribe y el link).
+  keep?: (body: string) => boolean;
+  // Cada tramo puede estar en otro idioma (las respuestas de un hilo): lo que ya está en el de destino no se toca.
+  mixed?: boolean;
 };
 
 export async function translateLong(text: string, o: TranslateOpts): Promise<TranslateResult> {
@@ -199,18 +203,36 @@ export async function translateLong(text: string, o: TranslateOpts): Promise<Tra
     if (a === 'unavailable') return { ok: false, error: 'par' };
     if (a !== 'available' && !o.allowDownload) return { ok: false, error: 'descargar' };
     const t = await g.Translator.create({ ...pair, ...monitorOf(o.onDownload) });
+    // Otros idiomas del mismo texto: solo si Chrome ya los tiene, sin bajar uno por cada respuesta.
+    const others = new Map<string, Awaited<ReturnType<NonNullable<TranslatorGlobals['Translator']>['create']>> | null>();
+    const other = async (lang: string) => {
+      if (!others.has(lang)) {
+        const p = { sourceLanguage: lang, targetLanguage: o.to };
+        const ready = (await g.Translator!.availability(p).catch(() => 'unavailable')) === 'available';
+        others.set(lang, ready ? await g.Translator!.create(p).catch(() => null) : null);
+      }
+      return others.get(lang)!;
+    };
     try {
       const pieces = splitChunks(text, o.max ?? 1500);
       const bodies: string[] = [];
       for (let i = 0; i < pieces.length; i++) {
         if (o.signal?.aborted) return { ok: false, error: 'cancelado' };
         const p = pieces[i]!;
-        bodies.push(p.body.trim() ? await t.translate(p.body) : p.body);
+        let same = !p.body.trim() || !!o.keep?.(p.body);
+        let using = t;
+        if (!same && o.mixed) {
+          const lang = await detectLanguage(p.body, g).catch(() => null);
+          same = lang === o.to;
+          if (lang && !same && lang !== from) using = (await other(lang)) ?? t;
+        }
+        bodies.push(same ? p.body : await using.translate(p.body));
         o.onProgress?.(i + 1, pieces.length, joinPieces(pieces.slice(0, i + 1), bodies));
       }
       return { ok: true, text: joinPieces(pieces, bodies), from };
     } finally {
       t.destroy();
+      for (const x of others.values()) x?.destroy();
     }
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
