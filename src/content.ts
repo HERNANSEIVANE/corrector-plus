@@ -84,6 +84,7 @@ document.addEventListener(
 );
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'selection') sendResponse({ text: lastSelection });
+  if (msg?.type === 'publicacion') sendResponse({ url: statusOf(lastPost)?.url });
   // Hilo de X: si esta página es la de la publicación, se lee; si no, se contesta cuál hay que abrir.
   if (msg?.type === 'hilo') {
     const here = statusOf(location.href);
@@ -92,7 +93,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     readingThread = true;
     const box = progressBox(document);
     const replies = msg.replies === true;
-    void collectThread(document, here.id, { replies, onProgress: box.show, stopped: box.stopped })
+    void collectThread(document, here.id, { replies, user: here.url.split('/')[3], onProgress: box.show, stopped: box.stopped })
       .then((t) => sendResponse(t ? { text: threadText(t, here.url, replies), partial: t.partial, posts: t.author.length, replies: t.replies.length } : { error: 'sin publicación' }))
       .catch((err: unknown) => sendResponse({ error: String(err) }))
       .finally(() => {

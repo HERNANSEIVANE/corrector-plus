@@ -23,6 +23,10 @@ void startTools(document, {
     const res = (await chrome.runtime.sendMessage({ type: 'readThread', text: url, replies }).catch(() => null)) as { text?: string; notice?: string } | null;
     return { text: res?.text, notice: res?.notice ?? 'No pude leer el hilo. Probá de nuevo.' };
   },
+  async guessLanguage(text) {
+    const [best] = (await chrome.i18n.detectLanguage(text)).languages;
+    return best && best.language !== 'und' ? best.language.split('-')[0]!.toLowerCase() : null;
+  },
   // Revisar errores: el mismo corrector que en los campos (con el idioma, el diccionario y las reglas del usuario).
   async check(text) {
     const res = (await chrome.runtime.sendMessage({ type: 'check', text }).catch(() => null)) as { ok?: boolean; ranges?: Range[] } | null;

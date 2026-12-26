@@ -7,7 +7,7 @@ import type { Range } from './check';
 import { RULE_IA } from './redaccion';
 import { addNewDefaults, cleanHost, parseActive, parseSites, SITES_ADDED_KEY, SITES_OFF_KEY, SITES_ON_KEY, TEMPLATE_SITES_OFF_KEY } from './sitios';
 import { openUserDict, type Storage } from './userDict';
-import { statusOf, X_PAGES } from './hilos';
+import { statusOf, X_HOSTS, X_PAGES } from './hilos';
 import { AI_ENGINE_KEY, cleanChoice, ollamaRule, OLLAMA_RULE_ID, QWEN_MODEL_KEY, type AiChoice } from './ollama';
 
 const OFFSCREEN = 'offscreen.html';
@@ -247,13 +247,27 @@ async function openTools(texto: string, modo: 'traducir' | 'parafrasear' | 'resu
 
 // Hilos de X, desde el clic derecho: el del autor solo o con las respuestas.
 const THREADS: Array<[string, string, 'traducir' | 'resumir', boolean]> = [
-  ['cp-hilo-traducir', 'Traducir el hilo (solo el autor)', 'traducir', false],
-  ['cp-hilo-traducir-resp', 'Traducir el hilo y las respuestas', 'traducir', true],
   ['cp-hilo-resumir', 'Resumir el hilo (solo el autor)', 'resumir', false],
   ['cp-hilo-resumir-resp', 'Resumir el hilo y las respuestas', 'resumir', true],
+  ['cp-hilo-traducir', 'Traducir el hilo (solo el autor)', 'traducir', false],
+  ['cp-hilo-traducir-resp', 'Traducir el hilo y las respuestas', 'traducir', true],
 ];
 type ThreadReply = { text?: string; url?: string; partial?: boolean; busy?: boolean; error?: string; posts?: number; replies?: number } | null;
-const askThread = (id: number, replies: boolean) => chrome.tabs.sendMessage(id, { type: 'hilo', replies }, { frameId: 0 }).catch(() => null) as Promise<ThreadReply>;
+// Leer un hilo largo lleva más de 30 segundos, y Chrome apaga el segundo plano si en ese tiempo no hace nada.
+const keepAwake = () => setInterval(() => void chrome.storage.local.get(TOOL_KEY), 20_000);
+const askThread = (id: number, replies: boolean): Promise<ThreadReply> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((done) => (timer = setTimeout(() => done(null), 120_000)));
+  const reply = chrome.tabs.sendMessage(id, { type: 'hilo', replies }, { frameId: 0 }).catch(() => null) as Promise<ThreadReply>;
+  return Promise.race([reply, late]).finally(() => clearTimeout(timer));
+};
+// La publicación de X que corresponde al clic: la de la página abierta, la del link o la que está debajo.
+const postUnder = async (tabId: number, page = '', link = '') => {
+  const known = statusOf(page) ?? statusOf(link);
+  if (known) return known;
+  const res = (await chrome.tabs.sendMessage(tabId, { type: 'publicacion' }, { frameId: 0 }).catch(() => null)) as { url?: string } | null;
+  return res?.url ? statusOf(res.url) : null;
+};
 // Abre el hilo en una pestaña y lo lee. La cierra si pudo; si no, queda a la vista para ver qué pasó.
 async function readInTab(url: string, replies: boolean): Promise<ThreadReply> {
   const opened = (await chrome.tabs.create({ url })).id;
@@ -269,24 +283,26 @@ const threadNotice = (res: NonNullable<ThreadReply>, replies: boolean) => {
   const n = res.posts ?? 0;
   return `Leí ${n} ${n === 1 ? 'publicación' : 'publicaciones'} del autor${replies ? ` y ${res.replies ?? 0} ${res.replies === 1 ? 'respuesta' : 'respuestas'}` : ''}${res.partial ? ' (es una parte: el hilo sigue)' : ''}.`;
 };
-async function openThread(tabId: number, modo: 'traducir' | 'resumir', replies: boolean, link?: string): Promise<void> {
-  let res = await askThread(tabId, replies);
-  if (res?.busy) return;
-  if (!res) return openTools('', modo, { texto: 'No pude leer la página de X. Recargala (F5) y probá de nuevo.', error: true });
-  // Clic derecho en el inicio, en un perfil o en una búsqueda: el hilo se abre en una pestaña y se lee ahí.
-  const target = statusOf(res.url ?? '') ?? statusOf(link ?? '');
-  if (!res.text && !res.error && target) res = await readInTab(target.url, replies);
-  if (!res?.text) {
-    const why = target || res?.error ? 'No encontré la publicación en la página. Fijate que se vea en X y probá de nuevo.' : 'Hacé clic derecho sobre una publicación de X, o abrila, y probá de nuevo.';
-    return openTools(target?.url ?? '', modo, { texto: why, error: true }, { opciones: { hilo: replies ? 'respuestas' : 'autor' } });
+// Siempre termina abriendo «Traducir y revisar»: con el hilo leído o, si no se pudo, con el link para reintentar.
+async function openThread(tabId: number, modo: 'traducir' | 'resumir', replies: boolean, page?: string, link?: string): Promise<void> {
+  const opciones = { hilo: replies ? 'respuestas' : 'autor' };
+  const awake = keepAwake();
+  try {
+    const target = await postUnder(tabId, page, link);
+    // Si la página abierta es la del hilo se lee ahí. Si no contesta, está ocupada o no lo encuentra, en una pestaña nueva.
+    let res = statusOf(page ?? '') ? await askThread(tabId, replies) : null;
+    if (!res?.text && target) res = await readInTab(target.url, replies).catch(() => null);
+    if (res?.text) return await openTools(res.text, modo, { texto: threadNotice(res, replies) }, { link: res.text.split('\n\n')[1], opciones, ejecutar: true });
+    const why = target ? 'No pude leer el hilo en X. El link quedó cargado: fijate que la publicación se vea en X y tocá el botón para probar de nuevo.' : 'Hacé clic derecho sobre una publicación de X, o pegá acá el link.';
+    await openTools(target?.url ?? '', modo, { texto: why, error: true }, { opciones });
+  } finally {
+    clearInterval(awake);
   }
-  // La página sabe qué se leyó, para poder cambiarlo ahí.
-  const url = res.text.split('\n\n')[1];
-  await openTools(res.text, modo, { texto: threadNotice(res, replies) }, { link: url, opciones: { hilo: replies ? 'respuestas' : 'autor' } });
 }
 
 // Clic derecho: sobre lo seleccionado, un link o la página.
 const MENUS: Array<[string, string]> = [
+  ['cp-resumir', 'Resumir con Corrector Plus'],
   ['cp-traducir', 'Traducir con Corrector Plus'],
   ['cp-parafrasear', 'Parafrasear con Corrector Plus'],
 ];
@@ -330,10 +346,10 @@ chrome.contextMenus?.onClicked.addListener((info, tab) => {
   }
   const thread = THREADS.find(([id]) => id === info.menuItemId);
   if (thread) {
-    if (tab?.id !== undefined) void openThread(tab.id, thread[2], thread[3], info.linkUrl);
+    if (tab?.id !== undefined) void openThread(tab.id, thread[2], thread[3], info.pageUrl, info.linkUrl);
     return;
   }
-  const modo = info.menuItemId === 'cp-parafrasear' ? 'parafrasear' : 'traducir';
+  const modo = info.menuItemId === 'cp-parafrasear' ? 'parafrasear' : info.menuItemId === 'cp-resumir' ? 'resumir' : 'traducir';
   void (async () => {
     let texto = info.selectionText ?? '';
     if (texto && tab?.id !== undefined) {
@@ -341,7 +357,10 @@ chrome.contextMenus?.onClicked.addListener((info, tab) => {
       const full = (await chrome.tabs.sendMessage(tab.id, { type: 'selection' }, { frameId: info.frameId ?? 0 }).catch(() => null)) as { text?: string } | null;
       if (full?.text && full.text.trim().length >= texto.trim().length * 0.8) texto = full.text;
     }
-    await openTools(texto || info.linkUrl || info.pageUrl || '', modo);
+    // En X, sin nada seleccionado: el link de la publicación, con las opciones del hilo.
+    if (!texto && tab?.id !== undefined && X_HOSTS.test(info.pageUrl ?? '')) texto = (await postUnder(tab.id, info.pageUrl, info.linkUrl))?.url ?? '';
+    // Resumir y Traducir arrancan solos; Parafrasear espera a que se elija el tono.
+    await openTools(texto || info.linkUrl || info.pageUrl || '', modo, undefined, { ejecutar: modo !== 'parafrasear' });
   })();
 });
 

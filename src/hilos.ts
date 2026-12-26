@@ -4,6 +4,7 @@
 export type Post = { id: string; user: string; name: string; text: string };
 export type Thread = { before: Post[]; author: Post[]; replies: Post[]; partial?: boolean };
 
+export const X_HOSTS = /^https:\/\/(?:(?:www|mobile)\.)?(?:x|twitter)\.com\//;
 const STATUS = /^\/([A-Za-z0-9_]+)\/status\/(\d+)/;
 export const X_PAGES = ['https://x.com/*', 'https://twitter.com/*', 'https://mobile.twitter.com/*'];
 const X_HOST = /^(?:(?:www|mobile)\.)?(?:x|twitter)\.com$/;
@@ -88,7 +89,7 @@ export function threadText(t: Thread, url: string, withReplies: boolean): string
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-export type CollectOpts = { replies: boolean; max?: number; ms?: number; step?: number; stopped?(): boolean; onProgress?(n: number): void };
+export type CollectOpts = { replies: boolean; user?: string; max?: number; ms?: number; step?: number; stopped?(): boolean; onProgress?(n: number): void };
 
 // X deja en la página solo lo que está a la vista: hay que ir bajando y guardar cada publicación al pasar.
 export async function collectThread(doc: Document, id: string, o: CollectOpts): Promise<Thread | null> {
@@ -100,6 +101,12 @@ export async function collectThread(doc: Document, id: string, o: CollectOpts): 
   const seen = new Set<string>();
   const clicked = new WeakSet<Element>();
   let over = false;
+  // Una publicación editada cambia de número: si la del link no aparece, vale la primera de su autor.
+  const find = (sure: boolean) => {
+    const t = buildThread(posts, id);
+    const first = t || !sure || !o.user ? undefined : posts.find((p) => p.user.toLowerCase() === o.user!.toLowerCase());
+    return t ?? (first ? buildThread(posts, first.id) : null);
+  };
   const articles = () => [...doc.querySelectorAll('article[data-testid="tweet"]')];
   // «Descubrir más»: lo que sigue a ese título son recomendaciones, no respuestas.
   const limit = () => (seen.has(id) || articles().some((a) => readPost(a)?.id === id) ? [...doc.querySelectorAll('[data-testid="cellInnerDiv"] h2')].at(-1) : undefined);
@@ -159,6 +166,7 @@ export async function collectThread(doc: Document, id: string, o: CollectOpts): 
       await sleep(step);
     }
     let quiet = 0;
+    let rounds = 0;
     let partial = false;
     for (;;) {
       const n = posts.length;
@@ -166,7 +174,7 @@ export async function collectThread(doc: Document, id: string, o: CollectOpts): 
       read();
       o.onProgress?.(posts.length);
       const opened = expand();
-      const t = buildThread(posts, id);
+      const t = find(++rounds > 10);
       // Sin respuestas alcanza con llegar a la primera de otra persona.
       if (!opened && (over || (!o.replies && t && t.replies.length))) break;
       if (o.stopped?.() || Date.now() > end || posts.length >= (o.max ?? 200)) {
@@ -181,7 +189,7 @@ export async function collectThread(doc: Document, id: string, o: CollectOpts): 
     // Un texto recién desplegado, que se lea completo.
     await sleep(step);
     read();
-    const t = buildThread(posts, id);
+    const t = find(true);
     return t && { ...t, partial };
   } finally {
     win.scrollTo(0, start);
