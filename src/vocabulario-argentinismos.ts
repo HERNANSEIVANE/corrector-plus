@@ -108,6 +108,9 @@ const CON_FRASE: Array<{ word: RegExp; before?: RegExp; after?: RegExp }> = [
   { word: /^aceto$/i, after: /^\s+balsámico/iu },
   { word: /^crosta$/i, before: /(?:^|[^\p{L}])(?:un|el|este|ese|muy|re|más|tan|qué)\s+$/iu },
   { word: /^pari$/i, after: /^\s+pass?u(?!\p{L})/iu },
+  // «Bs.As.», «Bs. As.»: Buenos Aires.
+  { word: /^bs$/i, after: /^\. ?as\./i },
+  { word: /^as$/i, before: /(?:^|[^\p{L}])bs\. ?$/iu, after: /^\./ },
   { word: /^pasu$/i, before: /(?:^|[^\p{L}])pari\s+$/iu },
 ];
 export const enSuFrase = (word: string, before: string, after: string): boolean =>

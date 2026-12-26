@@ -111,7 +111,17 @@ export const placeName = (s: string, slot: PlaceSlot) => ((slot === 'todos' ? PL
 // Las que valen para cualquier idioma; el resto son solo del español.
 const UNIVERSAL = new Set(['PALABRA_REPETIDA', 'ESPACIOS_DOBLES', 'ESPACIO_ANTES_DE_SIGNO', 'FALTA_ESPACIO_COMA', 'FALTA_ESPACIO_PUNTO', 'COMA_DOBLE', 'DOS_PUNTOS', 'MAYUSCULA_INICIO']);
 
+// «Bs.As.» y «Bs. As.» están bien (y «BS.AS.» en un texto todo en mayúsculas).
+const BSAS_BIEN = /^(?:Bs\. ?As\.|BS\. ?AS\.)$/;
+const TRAS_BSAS = /(?<![\p{L}\p{N}])bs\.? ?as\.$/iu;
+
 const RULES: Rule[] = [
+  {
+    id: 'BUENOS_AIRES', kind: 'grammar', message: 'La abreviatura de Buenos Aires va con mayúsculas y con puntos.',
+    re: re('(?<![\\p{L}\\p{M}\\p{N}_])(?<x>bs\\.?[ \\t\\u00a0]{0,2}as\\.?)(?!\\.?[\\p{L}\\p{M}\\p{N}_])'),
+    fix: (s) => (/^BS[^a-z]*AS/.test(s) ? ['BS.AS.', 'BS. AS.', 'BUENOS AIRES'] : ['Bs.As.', 'Bs. As.', 'Buenos Aires']),
+    keep: (_t, _s, span) => !BSAS_BIEN.test(span) && span !== 'BSAS',
+  },
   // --- Puntuación y espacios ---
   {
     id: 'PALABRA_REPETIDA', kind: 'grammar', message: 'Palabra repetida: probablemente sobra una.',
@@ -157,6 +167,7 @@ const RULES: Rule[] = [
       const before = t.slice(0, start).replace(/\s+$/, '');
       // «EE.UU. revisará», «Petrona V. de Cordero», «Washington D. C. tienen», «S.A. y»: es una sigla o una inicial.
       if (/(?<![\p{L}])(?:\p{Lu}{1,2}\.)$/u.test(before)) return false;
+      if (TRAS_BSAS.test(before)) return false;
       const last = /([\p{L}.]+)\.$/u.exec(before)?.[1]?.toLowerCase();
       return !last || !ABBR.has(last.replace(/\.$/, ''));
     },
@@ -430,7 +441,7 @@ export function atSentenceStart(text: string, start: number): boolean {
   const before = text.slice(0, start);
   if (/^[ \t]*$/.test(before) || /\n[ \t]*$/.test(before)) return true;
   const m = /([\p{L}.]*)[.!?]\s+$/u.exec(before);
-  if (!m || /\.\.\s+$/.test(before)) return false;
+  if (!m || /\.\.\s+$/.test(before) || TRAS_BSAS.test(before.trimEnd())) return false;
   const last = m[1]!.replace(/\.$/, '').toLowerCase();
   return !(before.trimEnd().endsWith('.') && ABBR.has(last));
 }

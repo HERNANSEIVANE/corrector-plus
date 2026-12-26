@@ -57,6 +57,25 @@ describe('motor con es_AR real', () => {
     expect(engine.check('No hay que aguantar por uds. Ud. y el Sr. Pérez, la Lic. Gómez, etc.').filter((r) => !r.kind || r.kind === 'spell')).toEqual([]);
   });
 
+  it.each([
+    ['Vivo en bs as y trabajo', 'bs as'], ['Vivo en bs.as. y trabajo', 'bs.as.'], ['Vivo en Bs As', 'Bs As'], ['Vivo en Bs.As y trabajo', 'Bs.As'],
+    ['Vivo en bs. as. y trabajo', 'bs. as.'], ['Vivo en bsas, cerca', 'bsas'], ['bs as es grande', 'bs as'], ['Voy a bs as.', 'bs as.'],
+  ])('«%s»: Bs.As. con mayúsculas y puntos, un solo aviso', (text, word) => {
+    const found = engine.check(text);
+    expect(found.map((r) => [r.word, r.rule, r.suggestions])).toEqual([[word, 'BUENOS_AIRES', ['Bs.As.', 'Bs. As.', 'Buenos Aires']]]);
+  });
+
+  it.each([
+    'Vivo en Bs.As. y trabajo', 'Vivo en Bs. As. y trabajo', 'La provincia de Bs.As.', 'Bs. As. es grande', '¿Vas a Bs. As. mañana?', 'VIVO EN BS.AS.',
+    'Tiene un as en la manga', 'Entrá a bs.as.gob.ar',
+  ])('«%s» no se marca', (text) => {
+    expect(engine.check(text)).toEqual([]);
+  });
+
+  it('Bs. As. no parte la pregunta: el ¿ va al principio', () => {
+    expect(engine.check('Vas a Bs. As. mañana?').map((r) => [r.word, (r as { at?: number }).at])).toEqual([['?', 0]]);
+  });
+
   it('check: "hola cmo estás " marca solo "cmo"', () => {
     const text = 'hola cmo estás ';
     expect(handleRequest(engine, { type: 'check', text })).toEqual({

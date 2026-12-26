@@ -58,6 +58,14 @@ function hasLetterFrom(s: string, from: number): boolean {
   return LETTER_G.exec(s) !== null;
 }
 
+// El punto en `end` es uno de los dos de «Bs. As.». El segundo sí corta si después viene una mayúscula.
+function inBsAs(prose: string, end: number): boolean {
+  const before = prose.slice(Math.max(0, end - 7), end);
+  const after = prose.slice(end + 1, end + 6);
+  if (/(?<!\p{L})bs$/iu.test(before)) return /^ ?as\./i.test(after);
+  return /(?<!\p{L})bs\. ?as$/iu.test(before) && !/^\s+\p{Lu}/u.test(after);
+}
+
 // Oraciones del texto tapado. Un punto justo después de una abreviatura aprendida («Sr.») no corta.
 export function sentences(prose: string, isAbbr: (w: string) => boolean): Array<{ start: number; body: string; run: string }> {
   const out: Array<{ start: number; body: string; run: string }> = [];
@@ -66,6 +74,8 @@ export function sentences(prose: string, isAbbr: (w: string) => boolean): Array<
     const end = m.index + m[1].length;
     const last = lastWord(prose, begin, end);
     if (m[2] === '.' && last && isAbbr(last)) continue;
+    // «¿Vas a Bs. As. mañana?»: esos dos puntos tampoco cortan, salvo que después venga una mayúscula.
+    if (m[2] === '.' && last && inBsAs(prose, end)) continue;
     out.push({ start: begin, body: prose.slice(begin, end), run: m[2] });
     begin = m.index + m[0].length;
   }
