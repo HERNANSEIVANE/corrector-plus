@@ -3,13 +3,14 @@
 // Son patrones conservadores: mejor callar que marcar algo que está bien.
 import type { Range } from './check';
 import type { Base } from './idioma';
+import { adjAgreement, ADJ_END, agreement, DET_WORDS, isCliticVerb, isCompoundNumber, isLooseAdjective, NOUN_END } from './concordancia';
 import { mask } from './punct';
 import { NOMBRE_CON_TILDE, TILDE_SIEMPRE, TILDE_TRAS_ARTICULO } from './tildes';
 
 export type RuleKind = 'grammar' | 'style';
 export type RuleRange = Range & { kind: RuleKind; rule: string; message: string; suggestions: string[] };
 
-type Fix = (span: string) => string[];
+type Fix = (span: string, before: string) => string[];
 type Rule = { id: string; kind: RuleKind; re: RegExp; message: string; fix: Fix; keep?: (text: string, start: number, span: string, known?: Known) => boolean };
 type Known = (word: string) => boolean;
 
@@ -116,6 +117,22 @@ const BSAS_BIEN = /^(?:Bs\. ?As\.|BS\. ?AS\.)$/;
 const TRAS_BSAS = /(?<![\p{L}\p{N}])bs\.? ?as\.$/iu;
 
 const RULES: Rule[] = [
+  // Van antes que la mayúscula de inicio: en «los enfermedad», lo primero es la concordancia.
+  {
+    id: 'CONCORDANCIA', kind: 'grammar', message: 'El artículo y el sustantivo no concuerdan en género o número.',
+    re: re(`(?<![\\p{L}\\p{M}\\p{N}_])(?<x>(?:${DET_WORDS}) \\p{Ll}{3,})(?![\\p{L}\\p{M}\\p{N}_-])`, ''),
+    fix: agreement,
+    keep: (t, start, span, known) => {
+      const before = t.slice(Math.max(0, start - 12), start);
+      return !isCliticVerb(before, span, known) && !isCompoundNumber(before, span);
+    },
+  },
+  {
+    id: 'CONCORDANCIA_ADJETIVO', kind: 'grammar', message: 'El sustantivo y el adjetivo no concuerdan en género o número.',
+    re: re(`(?<![\\p{L}\\p{M}\\p{N}_-])(?:${NOUN_END}) (?<x>${ADJ_END})(?![\\p{L}\\p{M}\\p{N}_-])`, ''),
+    fix: (s, before) => adjAgreement(before, s),
+    keep: (t, start, span, known) => !isLooseAdjective(t.slice(Math.max(0, start - 60), start), span, t.slice(start + span.length, start + span.length + 3), known),
+  },
   {
     id: 'BUENOS_AIRES', kind: 'grammar', message: 'La abreviatura de Buenos Aires va con mayúsculas y con puntos.',
     re: re('(?<![\\p{L}\\p{M}\\p{N}_])(?<x>bs\\.?[ \\t\\u00a0]{0,2}as\\.?)(?!\\.?[\\p{L}\\p{M}\\p{N}_])'),
@@ -469,7 +486,7 @@ export function findRules(text: string, lang: Base = 'es', known?: Known): RuleR
       if (span.includes('\u0001') || prose.slice(start, end).includes('\u0001')) continue;
       if (rule.keep && !rule.keep(prose, start, span, known)) continue;
       if (taken.some(([s, e]) => start < e && end > s)) continue;
-      const suggestions = rule.fix(span).filter((s) => s !== span);
+      const suggestions = rule.fix(span, prose.slice(Math.max(0, start - 40), start)).filter((s) => s !== span);
       if (!suggestions.length) continue;
       taken.push([start, end]);
       out.push({ word: span, start, end, kind: rule.kind, rule: rule.id, message: rule.message, suggestions });
