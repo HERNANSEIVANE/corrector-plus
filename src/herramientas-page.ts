@@ -1,6 +1,7 @@
 import { wireBack } from './volver';
 import type { Range } from './check';
 import { startTools } from './herramientas';
+import { offerUpdate } from './version-nueva';
 import { downloadBlob, exportPdf, readFile } from './archivos';
 
 void startTools(document, {
@@ -47,3 +48,4 @@ void startTools(document, {
   },
 });
 wireBack(document);
+void offerUpdate(document);
