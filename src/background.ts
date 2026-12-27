@@ -10,6 +10,7 @@ import { openUserDict, type Storage } from './userDict';
 import { startBlocker } from './bloqueo-bg';
 import { BLOCK_ALLOW_KEY } from './bloqueo';
 import { statusOf, X_HOSTS, X_PAGES } from './hilos';
+import { REOPEN_KEY } from './version-nueva';
 import { AI_ENGINE_KEY, cleanChoice, ollamaRule, OLLAMA_RULE_ID, QWEN_MODEL_KEY, type AiChoice } from './ollama';
 
 const OFFSCREEN = 'offscreen.html';
@@ -389,7 +390,14 @@ chrome.action.onClicked.addListener(() => {
   void chrome.runtime.openOptionsPage();
 });
 
+// Después de «Actualizar ahora», se vuelve a abrir la página donde estaba.
 chrome.runtime.onInstalled.addListener(() => {
+  void chrome.storage.local.get(REOPEN_KEY).then(async (r) => {
+    const url = r[REOPEN_KEY];
+    if (typeof url !== 'string') return;
+    await chrome.storage.local.remove(REOPEN_KEY);
+    await chrome.tabs.create({ url });
+  });
   createMenus();
   // Versiones anteriores guardaban «Ignorar acá» para siempre: se limpia.
   void chrome.storage.local.remove(IGNORED_KEY);
