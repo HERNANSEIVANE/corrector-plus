@@ -16,7 +16,7 @@ export function summarySystem(lang: string, length: Length, replies: boolean): s
   return [
     `Resumí el texto que te paso. Escribí SIEMPRE en ${IN[lang] ?? IN.es}, aunque el texto esté en otro idioma.`,
     length === 'breve' ? 'En «resumen», una o dos oraciones; en «puntos», entre 2 y 4 ideas cortas.' : 'En «resumen», un párrafo de 4 a 6 oraciones; en «puntos», entre 5 y 10 ideas, con los datos y ejemplos importantes.',
-    'Usá solo lo que dice el texto: no agregues datos, opiniones ni conclusiones propias, y mantené las cifras y los nombres.',
+    'Usá solo lo que dice el texto: no agregues datos, opiniones ni conclusiones propias, y mantené las cifras y los nombres. A las personas nombralas igual que en el texto: si solo aparece un @usuario, escribí el @usuario y no adivines su nombre.',
     replies
       ? 'Es un hilo de X: primero está lo que escribió el autor y después de «Respuestas» lo que contestaron otros. «resumen» y «puntos» son SOLO sobre el autor. En «respuestas» contá qué dijeron los demás: acuerdos, críticas y preguntas, y si el autor contestó algo.'
       : 'En «respuestas» poné siempre un texto vacío.',
