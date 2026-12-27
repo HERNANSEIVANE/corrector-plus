@@ -65,6 +65,38 @@ describe('hilos de X: leer las publicaciones', () => {
   });
 });
 
+// La página nueva de X, con la misma estructura que se vio en x.com el 26/12/2026: sin data-testid ni <time>.
+const fresh = (id: number, user: string, text: string, extra = '') =>
+  `<li><article role="none"><a href="/${user}"><img alt="@${user}"></a><div><a href="/${user}"><div dir="auto">${user.toUpperCase()}</div></a><a href="/${user}"><span dir="ltr">@${user}</span></a></div><a href="/${user}/status/${id}"></a><a href="/${user}/status/${id}">23 dic</a><button>Mostrar traducción</button><div dir="auto" lang="en"><span><span>${text}</span></span></div>${extra}<button aria-label="178 Respuestas. Responder"><span dir="ltr">178</span></button></article></li>`;
+describe('hilos de X: la página nueva', () => {
+  beforeEach(() => {
+    document.documentElement.lang = 'es';
+    document.documentElement.dir = 'ltr';
+  });
+
+  it('lee el texto sin botones, la cita con su autor y las imágenes descriptas; la publicidad no', () => {
+    document.body.innerHTML = fresh(5, 'ana', 'Hola <img alt="❄️"> mundo', '<div data-slot="embedded-tweet-frame" role="link"><a href="/otra/status/4"></a><div dir="auto">Otra</div><span dir="ltr">@otra</span><span>25 dic</span><div dir="auto" lang="en"><span>lo citado</span></div></div><img alt="Un gráfico" src="https://pbs.twimg.com/media/x"><img alt="Imagen" src="https://pbs.twimg.com/media/y">') + fresh(6, 'marca', 'Comprá ya', '<span>Anuncio</span>');
+    const [a, ad] = [...document.querySelectorAll('article')];
+    expect(readPost(a!)).toEqual({ id: '5', user: 'ana', name: 'ANA', text: 'Hola ❄️ mundo\nCita a @otra: «lo citado»\n[Imagen: Un gráfico]' });
+    expect(readPost(ad!)).toBeNull();
+    a!.querySelector('[lang]')!.removeAttribute('lang'); // traducido por X, sin marca de idioma
+    expect(readPost(a!)!.text).toMatch(/^Hola ❄️ mundo\nCita a @otra: «lo citado»/);
+  });
+
+  it('junta el hilo, despliega «Mostrar más» y corta en las recomendaciones', async () => {
+    document.body.innerHTML = `<main><h2>Conversación</h2><ul>${fresh(1, 'ana', 'uno')}${fresh(2, 'ana', 'dos <button>Mostrar más</button>')}${fresh(3, 'beto', 'tres')}<li><h2>Descubrir más</h2></li>${fresh(9, 'zoe', 'nueve')}</ul></main>`;
+    const b = [...document.querySelectorAll('button')].find((x) => x.textContent === 'Mostrar más')!;
+    let others = 0; // ni «Más opciones» ni «Responder»: solo «Mostrar más»
+    document.querySelectorAll('button').forEach((x) => x !== b && x.addEventListener('click', () => others++));
+    let taps = 0; // el primer toque no hace nada, como en X mientras termina de cargar
+    b.addEventListener('click', () => ++taps > 1 && setTimeout(() => (b.parentElement!.textContent = 'dos completo'), 60));
+    const t = (await collectThread(document, '1', { replies: true, step: 10 }))!;
+    expect(t.author.map((x) => x.text)).toEqual(['uno', 'dos completo']);
+    expect(t.replies.map((x) => x.id)).toEqual(['3']);
+    expect(others).toBe(0);
+  });
+});
+
 describe('hilos de X: traducir y resumir', () => {
   it('traduce solo lo escrito: deja quién escribe y lo que ya está en español', async () => {
     const g = {

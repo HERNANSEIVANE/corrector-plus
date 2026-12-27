@@ -222,6 +222,10 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
         (await detectLanguage(sample, g, (pct) => setStatus(`Chrome está bajando el detector de idioma… ${pct}%`)).catch((err: unknown) => ((blocked = needsClick(String(err))), null))) ??
         (g.Translator ? await deps.guessLanguage?.(sample.slice(0, 3000)).catch(() => null) : null);
       if (!found && blocked) return askClick();
+      if (found && isThread && found === to.value) {
+        output.value = text;
+        return setStatus(`El hilo ya está en ${langName(found)} (X lo muestra traducido o está escrito así).`);
+      }
       if (found) {
         src = found;
         if (found === to.value) to.value = other(found);

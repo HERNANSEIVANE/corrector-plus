@@ -255,13 +255,13 @@ const THREADS: Array<[string, string, 'traducir' | 'resumir', boolean]> = [
   ['cp-hilo-traducir', 'Traducir el hilo (solo el autor)', 'traducir', false],
   ['cp-hilo-traducir-resp', 'Traducir el hilo y las respuestas', 'traducir', true],
 ];
-type ThreadReply = { text?: string; url?: string; partial?: boolean; busy?: boolean; error?: string; posts?: number; replies?: number } | null;
+type ThreadReply = { text?: string; url?: string; partial?: boolean; busy?: boolean; error?: string; raw?: string; posts?: number; replies?: number } | null;
 // Leer un hilo largo lleva más de 30 segundos, y Chrome apaga el segundo plano si en ese tiempo no hace nada.
 const keepAwake = () => setInterval(() => void chrome.storage.local.get(TOOL_KEY), 20_000);
-const askThread = (id: number, replies: boolean): Promise<ThreadReply> => {
+const askThread = (id: number, replies: boolean, fresh = false): Promise<ThreadReply> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((done) => (timer = setTimeout(() => done(null), 120_000)));
-  const reply = chrome.tabs.sendMessage(id, { type: 'hilo', replies }, { frameId: 0 }).catch(() => null) as Promise<ThreadReply>;
+  const reply = chrome.tabs.sendMessage(id, { type: 'hilo', replies, fresh }, { frameId: 0 }).catch(() => null) as Promise<ThreadReply>;
   return Promise.race([reply, late]).finally(() => clearTimeout(timer));
 };
 // La publicación de X que corresponde al clic: la de la página abierta, la del link o la que está debajo.
@@ -277,12 +277,15 @@ async function readInTab(url: string, replies: boolean): Promise<ThreadReply> {
   let res: ThreadReply = null;
   for (let i = 0; i < 40 && !res && opened !== undefined; i++) {
     await new Promise((r) => setTimeout(r, 500));
-    res = await askThread(opened, replies);
+    res = await askThread(opened, replies, true);
   }
+  // Si X cambió la página y no se pueden separar las publicaciones, va el texto que se ve.
+  if (res && !res.text && res.raw) res.text = res.raw;
   if (res?.text && opened !== undefined) await chrome.tabs.remove?.(opened).catch(() => undefined);
   return res;
 }
 const threadNotice = (res: NonNullable<ThreadReply>, replies: boolean) => {
+  if (res.raw) return 'No pude separar las publicaciones: va todo el texto que se ve en la página de X.';
   const n = res.posts ?? 0;
   return `Leí ${n} ${n === 1 ? 'publicación' : 'publicaciones'} del autor${replies ? ` y ${res.replies ?? 0} ${res.replies === 1 ? 'respuesta' : 'respuestas'}` : ''}${res.partial ? ' (es una parte: el hilo sigue)' : ''}.`;
 };

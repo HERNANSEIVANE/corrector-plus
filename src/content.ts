@@ -3,7 +3,7 @@ import { startTemplates } from './plantillas-ui';
 import type { Response } from './engine';
 import type { RewriteResult } from './ia';
 import { isOff, pageHost, parseActive, parseMode, parseSites, runsHere, SITES_MODE_KEY, SITES_OFF_KEY, SITES_ON_KEY } from './sitios';
-import { collectThread, progressBox, statusOf, threadText } from './hilos';
+import { collectThread, progressBox, readPost, statusOf, threadText, visibleText } from './hilos';
 import { TRANSLATE_ERRORS, type TranslateError, type TranslateResult } from './textos';
 
 async function ask(msg: object): Promise<Response | { ok: boolean }> {
@@ -74,7 +74,8 @@ document.addEventListener(
   'contextmenu',
   (e) => {
     const post = (e.target as Element | null)?.closest?.('article');
-    lastPost = post?.querySelector('a[href*="/status/"] time')?.closest('a')?.href ?? '';
+    const read = post && /(?:^|\.)(?:x|twitter)\.com$/.test(location.hostname) ? readPost(post) : null;
+    lastPost = read ? `https://x.com/${read.user}/status/${read.id}` : '';
     const a = document.activeElement;
     if ((a instanceof HTMLTextAreaElement || a instanceof HTMLInputElement) && a.selectionStart !== null && a.selectionEnd !== null) {
       lastSelection = a.value.slice(a.selectionStart, a.selectionEnd);
@@ -93,8 +94,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     readingThread = true;
     const box = progressBox(document);
     const replies = msg.replies === true;
-    void collectThread(document, here.id, { replies, user: here.url.split('/')[3], onProgress: box.show, stopped: box.stopped })
-      .then((t) => sendResponse(t ? { text: threadText(t, here.url, replies), partial: t.partial, posts: t.author.length, replies: t.replies.length } : { error: 'sin publicación' }))
+    void collectThread(document, here.id, { replies, user: here.url.split('/')[3], ...(msg.fresh === true ? { wait: 45_000, settle: 1500 } : {}), onProgress: box.show, stopped: box.stopped })
+      .then((t) => sendResponse(t ? { text: threadText(t, here.url, replies), partial: t.partial, posts: t.author.length, replies: t.replies.length } : { error: `${document.querySelectorAll('article').length} publicaciones a la vista`, raw: visibleText(document, here.url) ?? undefined }))
       .catch((err: unknown) => sendResponse({ error: String(err) }))
       .finally(() => {
         readingThread = false;

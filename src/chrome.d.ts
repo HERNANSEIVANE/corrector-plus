@@ -12,7 +12,7 @@ declare const chrome: {
         cb: (
           message: {
             type?: string; target?: string; text?: string; word?: string; prev?: string; choice?: string; kind?: string; additions?: unknown;
-            rule?: string; lang?: string; host?: string; keys?: unknown; selector?: string; tone?: string; userWords?: unknown; ai?: unknown; base?: string; to?: string; mode?: string; email?: string; interactive?: boolean; replies?: boolean;
+            rule?: string; lang?: string; host?: string; keys?: unknown; selector?: string; tone?: string; userWords?: unknown; ai?: unknown; base?: string; to?: string; mode?: string; email?: string; interactive?: boolean; replies?: boolean; fresh?: boolean;
           },
           sender: unknown,
           sendResponse: (response?: unknown) => void,
