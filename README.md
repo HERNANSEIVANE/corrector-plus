@@ -138,3 +138,4 @@ Código bajo licencia [MIT](LICENSE).
   - `aperturas.tsv.gz`: dónde abre el ¿ o ¡, y abreviaturas (desde `spa-ar_web_2016_1M`, `spa-uy_web_2016_1M` y `spa_news_2024_1M`).
   - `comas.tsv.gz`: dónde falta o sobra una coma (desde `spa_news_2024_1M`).
   - `sinonimos.tsv.gz`: tesauro OpenThesaurus en español de LibreOffice, LGPL 2.1 (ver `model/LICENSE-sinonimos.txt`); se regenera con `pnpm model:sinonimos model/sinonimos.tsv.gz th_es_v2.dat`.
+- Lector de texto de imágenes: [tesseract.js](https://github.com/naptha/tesseract.js) y su núcleo (Apache-2.0), con los datos de inglés y español de Tesseract (Apache-2.0; paquetes `@tesseract.js-data`, MIT).

@@ -23,7 +23,7 @@ export const TONES: Array<[Tone, string]> = [
 export const LENGTHS: Array<[string, string]> = [['breve', 'Breve'], ['detallado', 'Detallado']];
 export const THREAD_PARTS: Array<[string, string]> = [['autor', 'Solo el autor'], ['respuestas', 'El autor y las respuestas']];
 
-export type Choices = { hilo?: string; idioma?: string; largo?: string; tono?: string; ia?: boolean };
+export type Choices = { hilo?: string; idioma?: string; largo?: string; tono?: string; ia?: boolean; imagenes?: boolean };
 export type ToolRequest = { texto: string; modo: Mode; opciones: Choices; ejecutar: true };
 
 /** El link de una publicación de X, si lo pegado es solo eso. */
@@ -53,8 +53,10 @@ export function pasteSection(doc: Document, deps: { open(r: ToolRequest): Promis
   const length = select(doc, 'pegar-largo', 'Largo del resumen', LENGTHS);
   const tone = select(doc, 'pegar-tono', 'Tono', TONES);
   const ai = make('input', { type: 'checkbox', id: 'pegar-ia' });
+  const images = make('input', { type: 'checkbox', id: 'pegar-imagenes', checked: true });
   const only = (el: HTMLElement, label: string) => make('label', {}, label, el);
   const partBox = only(part, 'Del hilo: ');
+  const imagesBox = make('label', {}, images, ' Leer también las imágenes');
   const langBox = only(lang, 'En: ');
   const lengthBox = only(length, 'Largo: ');
   const toneBox = only(tone, 'Tono: ');
@@ -66,6 +68,7 @@ export function pasteSection(doc: Document, deps: { open(r: ToolRequest): Promis
   const refresh = () => {
     note.textContent = '';
     partBox.hidden = !threadLink(input.value);
+    imagesBox.hidden = partBox.hidden;
     langBox.hidden = mode.value !== 'traducir' && mode.value !== 'resumir';
     lengthBox.hidden = mode.value !== 'resumir';
     toneBox.hidden = mode.value !== 'parafrasear';
@@ -83,7 +86,7 @@ export function pasteSection(doc: Document, deps: { open(r: ToolRequest): Promis
       await deps.open({
         texto,
         modo: mode.value as Mode,
-        opciones: { hilo: part.value, idioma: lang.value, largo: length.value, tono: tone.value, ia: ai.checked },
+        opciones: { hilo: part.value, idioma: lang.value, largo: length.value, tono: tone.value, ia: ai.checked, imagenes: images.checked },
         ejecutar: true,
       });
     })().catch((err: unknown) => void (note.textContent = `No se pudo abrir: ${err instanceof Error ? err.message : String(err)}.`));
@@ -92,7 +95,7 @@ export function pasteSection(doc: Document, deps: { open(r: ToolRequest): Promis
   return make('section', { id: 'pegar' },
     make('h2', { textContent: 'Pegar un link o un texto' }),
     input,
-    make('div', { className: 'fila' }, mode, partBox, langBox, lengthBox, toneBox, aiBox, go),
+    make('div', { className: 'fila' }, mode, partBox, imagesBox, langBox, lengthBox, toneBox, aiBox, go),
     note,
   );
 }

@@ -9,6 +9,7 @@ import type { Range } from './check';
 import { ASK_ERRORS, checkSense, rephrase, REPHRASE_MAX, type PromptGlobals } from './analisis';
 import { ACCEPT } from './archivos';
 import { isHeading, isThreadText } from './hilos';
+import { describeImage, imagesIn, readImages, withoutImages, type OcrLine } from './imagenes';
 import { isMode, LENGTHS, MODES, select, THREAD_PARTS, threadLink, TONES, type Mode, type ToolRequest } from './pegar';
 import { summarize, type Length } from './resumen';
 
@@ -20,6 +21,8 @@ export type ToolDeps = {
   fetchPage(url: URL): Promise<{ bytes: Uint8Array; contentType: string | null } | 'sin-permiso'>;
   // Lee un hilo de X en una pestaña, con la sesión del usuario.
   readThread?(url: string, replies: boolean): Promise<{ text?: string; notice: string }>;
+  // Lee el texto que hay en una imagen, sin mandarla a ningún lado.
+  readImage?(url: string): Promise<OcrLine[]>;
   // Idioma según el navegador, sin bajar nada: respaldo si el detector de la IA no está.
   guessLanguage?(text: string): Promise<string | null>;
   copy(text: string): Promise<void>;
@@ -68,7 +71,8 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   const swap = H('button', { type: 'button', id: 'invertir', textContent: '⇄', title: 'Invertir idiomas' });
   const tone = select(doc, 'tono', 'Tono', TONES);
   const part = select(doc, 'hilo-que', 'Qué leer del hilo', THREAD_PARTS);
-  const partRow = H('div', { className: 'fila', id: 'fila-hilo', hidden: true }, 'Del hilo de X: ', part);
+  const withImages = H('input', { type: 'checkbox', id: 'hilo-imagenes', checked: true });
+  const partRow = H('div', { className: 'fila', id: 'fila-hilo', hidden: true }, 'Del hilo de X: ', part, H('label', {}, withImages, ' Leer también las imágenes'));
   // El hilo tal como se leyó y su link: si se cambia qué leer, se vuelve a leer.
   let thread: { text: string; url: string; notice: string } | null = null;
 
@@ -496,6 +500,33 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     setStatus(`${whole.length} ${whole.length === 1 ? 'versión' : 'versiones'}: elegí la que más te guste con «Usar esta».${same ? ` ${same} ${same === 1 ? 'parte quedó' : 'partes quedaron'} como estaban porque la IA no dio una versión que sirviera.` : ''}`);
   }
 
+  // Las imágenes del hilo pasan a ser texto, y queda en el cuadro para poder compararlo.
+  async function images(text: string): Promise<string> {
+    if (!isThreadText(text) || !imagesIn(text)) return text;
+    if (!withImages.checked || !deps.readImage) return withoutImages(text);
+    const choice = cleanChoice({ ...(await deps.storage.get(AI_ENGINE_KEY)), ...(await deps.storage.get(QWEN_MODEL_KEY)) });
+    const lang = mode === 'resumir' ? sumLang.value : to.value;
+    const mine = signal;
+    const abort = new AbortController();
+    const poll = setInterval(() => mine.aborted && abort.abort(), 200);
+    try {
+      const res = await readImages(text, {
+        ocr: deps.readImage,
+        describe: (url) => describeImage(url, lang, choice, g, abort.signal),
+        stopped: () => mine.aborted,
+        onProgress: (n, total) => !mine.aborted && setStatus(`Leyendo las imágenes… ${n} de ${total}`),
+      });
+      if (mine.aborted) return text;
+      input.value = res.text;
+      const list = `${res.read}${res.missed ? ` (${res.missed} sin leer)` : ''}`;
+      if (thread) thread = { ...thread, text: input.value, notice: `${thread.notice} Imágenes leídas: ${list}.` };
+      refreshInput();
+      return input.value;
+    } finally {
+      clearInterval(poll);
+    }
+  }
+
   const execute = () =>
     void (async () => {
       signal = { aborted: false };
@@ -503,11 +534,12 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
       try {
         if (asUrl(input.value) && !(await loadLink())) return;
         if (signal.aborted) return setStatus('Detenido.');
-        const text = input.value;
-        if (!text.trim()) return setStatus('Pegá un texto o un link primero.', true);
+        if (!input.value.trim()) return setStatus('Pegá un texto o un link primero.', true);
         output.value = '';
         findings.replaceChildren();
         findings.hidden = true;
+        const text = await images(input.value);
+        if (signal.aborted) return setStatus('Detenido.');
         const job = { traducir: translate, resumir: summary, parafrasear: paraphrase, reformular: reformulate, errores: reviewErrors, sentido: reviewSense }[mode];
         await job(text);
       } catch (err) {
@@ -652,6 +684,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     set(sumLength, o.largo);
     set(tone, o.tono);
     withAi.checked = o.ia === true;
+    withImages.checked = o.imagenes !== false;
     refreshMode();
     await (deps.storage.remove ? deps.storage.remove(TOOL_KEY) : deps.storage.set({ [TOOL_KEY]: null }));
   }

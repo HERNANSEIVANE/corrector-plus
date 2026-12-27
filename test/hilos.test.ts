@@ -77,7 +77,7 @@ describe('hilos de X: la página nueva', () => {
   it('lee el texto sin botones, la cita con su autor y las imágenes descriptas; la publicidad no', () => {
     document.body.innerHTML = fresh(5, 'ana', 'Hola <img alt="❄️"> mundo', '<div data-slot="embedded-tweet-frame" role="link"><a href="/otra/status/4"></a><div dir="auto">Otra</div><span dir="ltr">@otra</span><span>25 dic</span><div dir="auto" lang="en"><span>lo citado</span></div></div><img alt="Un gráfico" src="https://pbs.twimg.com/media/x"><img alt="Imagen" src="https://pbs.twimg.com/media/y">') + fresh(6, 'marca', 'Comprá ya', '<span>Anuncio</span>');
     const [a, ad] = [...document.querySelectorAll('article')];
-    expect(readPost(a!)).toEqual({ id: '5', user: 'ana', name: 'ANA', text: 'Hola ❄️ mundo\nCita a @otra: «lo citado»\n[Imagen: Un gráfico]' });
+    expect(readPost(a!)).toEqual({ id: '5', user: 'ana', name: 'ANA', text: 'Hola ❄️ mundo\nCita a @otra: «lo citado»\n[Imagen: Un gráfico]\n[Imagen sin leer: https://pbs.twimg.com/media/y]' });
     expect(readPost(ad!)).toBeNull();
     a!.querySelector('[lang]')!.removeAttribute('lang'); // traducido por X, sin marca de idioma
     expect(readPost(a!)!.text).toMatch(/^Hola ❄️ mundo\nCita a @otra: «lo citado»/);

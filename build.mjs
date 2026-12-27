@@ -1,5 +1,5 @@
 import * as esbuild from 'esbuild';
-import { cpSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist', { recursive: true });
@@ -41,6 +41,17 @@ await esbuild.build({
   logLevel: 'info',
 });
 cpSync('node_modules/pdfjs-dist/build/pdf.worker.min.mjs', 'dist/pdf.worker.min.mjs');
+
+// El lector de texto de imágenes va entero adentro de la extensión. Trae escritas direcciones de internet para
+// bajar sus partes: se sacan, así no puede cargar código de afuera (la tienda no lo permite).
+mkdirSync('dist/ocr');
+cpSync('node_modules/tesseract.js/dist/worker.min.js', 'dist/ocr/worker.min.js');
+cpSync('node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js', 'dist/ocr/tesseract-core-simd-lstm.wasm.js');
+for (const l of ['eng', 'spa']) cpSync(`node_modules/@tesseract.js-data/${l}/4.0.0_best_int/${l}.traineddata.gz`, `dist/ocr/${l}.traineddata.gz`);
+for (const f of ['dist/ocr/worker.min.js', 'dist/herramientas.js', ...readdirSync('dist/chunks').map((f) => `dist/chunks/${f}`)]) {
+  const code = readFileSync(f, 'utf8');
+  if (code.includes('cdn.jsdelivr.net')) writeFileSync(f, code.replaceAll('https://cdn.jsdelivr.net', ''));
+}
 
 cpSync('manifest.json', 'dist/manifest.json');
 cpSync('src/offscreen.html', 'dist/offscreen.html');
