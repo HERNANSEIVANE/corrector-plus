@@ -1,5 +1,6 @@
 import { wireBack } from './volver';
 import type { Range } from './check';
+import { readImageText } from './ocr';
 import { startTools } from './herramientas';
 import { offerUpdate } from './version-nueva';
 import { downloadBlob, exportPdf, readFile } from './archivos';
@@ -24,6 +25,7 @@ void startTools(document, {
     const res = (await chrome.runtime.sendMessage({ type: 'readThread', text: url, replies }).catch(() => null)) as { text?: string; notice?: string } | null;
     return { text: res?.text, notice: res?.notice ?? 'No pude leer el hilo. Probá de nuevo.' };
   },
+  readImage: (url) => readImageText(url, chrome.runtime.getURL('ocr/')),
   async guessLanguage(text) {
     const [best] = (await chrome.i18n.detectLanguage(text)).languages;
     return best && best.language !== 'und' ? best.language.split('-')[0]!.toLowerCase() : null;

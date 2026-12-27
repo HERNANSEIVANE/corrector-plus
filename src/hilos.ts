@@ -59,6 +59,10 @@ function textsOf(article: Element): Element[] {
   return [...loose.slice(0, 1), ...marked];
 }
 
+// Una imagen que falta leer: «Traducir y revisar» la cambia por lo que dice o muestra.
+export const IMAGE_MARK = /\[Imagen sin leer: (https:\/\/pbs\.twimg\.com\/[^\s\]]+)\]/g;
+const NO_ALT = /^(?:imagen?|image|embedded video|imagen de tarjeta|card image)$/i;
+
 /** Los datos de una publicación, o null si no lo es (la publicidad). */
 export function readPost(article: Element): Post | null {
   const old = isOld(article);
@@ -73,13 +77,19 @@ export function readPost(article: Element): Post | null {
   const texts = textsOf(article);
   const own = texts.find((t) => !quoteOf(t, article));
   const quoted = texts.find((t) => quoteOf(t, article));
-  const alts = [...article.querySelectorAll('[data-testid="tweetPhoto"] img, img[src*="/media/"]')]
+  // Con descripción del autor (o el título de un link) alcanza; si no, queda la marca para leer la imagen.
+  const alts = [...article.querySelectorAll('[data-testid="tweetPhoto"] img, img[src*="/media/"], img[src*="/card_img/"]')]
     .filter((i) => old || !quoteOf(i, article))
-    .map((i) => clean(i.getAttribute('alt') ?? ''))
-    .filter((a) => a && !/^(?:imagen?|image|embedded video)$/i.test(a));
+    .map((i) => {
+      const alt = clean(i.getAttribute('alt') ?? '');
+      const src = i.getAttribute('src') ?? '';
+      if (alt && !NO_ALT.test(alt)) return src.includes('/card_img/') ? `[Link: ${alt}]` : `[Imagen: ${alt}]`;
+      return /^https:\/\/pbs\.twimg\.com\/(?:media|card_img)\//.test(src) ? `[Imagen sin leer: ${src}]` : '';
+    })
+    .filter((a, i, all) => a && all.indexOf(a) === i);
   const lines = [own ? clean(plain(own)) : ''];
   if (quoted) lines.push(`Cita a @${handleOf(quoteOf(quoted, article)!)}: «${clean(plain(quoted))}»`);
-  if (alts.length) lines.push(...alts.map((a) => `[Imagen: ${a}]`));
+  if (alts.length) lines.push(...alts);
   const text = lines.filter(Boolean).join('\n');
   const named = old
     ? article.querySelector('[data-testid="User-Name"] a')

@@ -35,7 +35,7 @@ describe('pegar en la configuración', () => {
     $('#pegar-aplicar').click();
     await settle();
     expect(grant).not.toHaveBeenCalled();
-    expect(open).toHaveBeenCalledWith({ texto: LINK, modo: 'resumir', opciones: { hilo: 'respuestas', idioma: 'es', largo: 'detallado', tono: 'natural', ia: false }, ejecutar: true });
+    expect(open).toHaveBeenCalledWith({ texto: LINK, modo: 'resumir', opciones: { hilo: 'respuestas', idioma: 'es', largo: 'detallado', tono: 'natural', ia: false, imagenes: true }, ejecutar: true });
   });
 
   it('una página web pide permiso; sin permiso o sin texto no abre nada', async () => {
