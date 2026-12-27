@@ -25,7 +25,7 @@ function plain(el: Element): string {
   let out = '';
   for (const n of el.childNodes) {
     if (n.nodeType === 3) out += n.nodeValue ?? '';
-    else if (n instanceof Element) out += n.tagName === 'IMG' ? (n.getAttribute('alt') ?? '') : n.tagName === 'BR' ? '\n' : plain(n);
+    else if (n instanceof Element && n.tagName !== 'BUTTON') out += n.tagName === 'IMG' ? (n.getAttribute('alt') ?? '') : n.tagName === 'BR' ? '\n' : plain(n);
   }
   return out;
 }
@@ -37,27 +37,61 @@ const quoteOf = (el: Element, article: Element) => {
   const box = el.closest('[role="link"]:not(a)');
   return box && box !== article && article.contains(box) ? box : null;
 };
-const handleOf = (box: Element) => /@([A-Za-z0-9_]+)/.exec(plain(box.querySelector('[data-testid="User-Name"]') ?? box))?.[1] ?? '';
+const handleOf = (box: Element) => {
+  const own = [...box.querySelectorAll('span, div, a')].map((e) => /^@([A-Za-z0-9_]+)$/.exec(clean(plain(e)))?.[1]).find(Boolean);
+  return own ?? /@([A-Za-z0-9_]+)/.exec(plain(box))?.[1] ?? '';
+};
+// X tiene dos versiones de la página. La anterior marca todo con data-testid y la fecha con <time>. La nueva
+// (diciembre de 2026) no tiene nada de eso: la fecha es un link a la publicación y el texto lleva su idioma.
+const isOld = (article: Element) => article.hasAttribute('data-testid');
+const EXACT = /^\/([A-Za-z0-9_]+)\/status\/(\d+)\/?$/;
+const pathOf = (a: Element) => new URL(a.getAttribute('href')!, 'https://x.com').pathname;
+const AD = /^(?:Anuncio|Promocionado|Ad|Promoted|Anúncio|Promovido)$/;
 
-/** Los datos de una publicación, o null si no lo es (la publicidad no tiene fecha con link). */
+// Los textos de la publicación y de la que cita. En la página nueva, si el propio no lleva idioma (por ejemplo,
+// traducido por X), es el bloque de texto más largo que no sea un link (el nombre lo es).
+function textsOf(article: Element): Element[] {
+  if (isOld(article)) return [...article.querySelectorAll('[data-testid="tweetText"]')];
+  const marked = [...article.querySelectorAll('[dir][lang]')];
+  if (marked.some((t) => !quoteOf(t, article))) return marked;
+  const loose = [...article.querySelectorAll('[dir="auto"]')].filter((t) => !t.closest('a, button') && !quoteOf(t, article) && plain(t).trim());
+  loose.sort((a, b) => plain(b).length - plain(a).length);
+  return [...loose.slice(0, 1), ...marked];
+}
+
+/** Los datos de una publicación, o null si no lo es (la publicidad). */
 export function readPost(article: Element): Post | null {
-  const time = [...article.querySelectorAll('a[href*="/status/"]')].find((a) => a.querySelector('time') && !quoteOf(a, article));
-  const m = time && STATUS.exec(new URL(time.getAttribute('href')!, 'https://x.com').pathname);
+  const old = isOld(article);
+  const links = [...article.querySelectorAll('a[href*="/status/"]')].filter((a) => !quoteOf(a, article));
+  const link = old ? links.find((a) => a.querySelector('time')) : links.find((a) => EXACT.test(pathOf(a)));
+  const m = link && STATUS.exec(pathOf(link));
   if (!m) return null;
+  // Toda la página lleva idioma: importa solo el texto de adentro de la publicación.
+  const inText = (e: Element) => textsOf(article).some((t) => t.contains(e));
+  if (!old && [...article.querySelectorAll('span, div')].some((e) => !e.children.length && AD.test(e.textContent!.trim()) && !inText(e))) return null;
   const user = m[1]!;
-  const texts = [...article.querySelectorAll('[data-testid="tweetText"]')];
+  const texts = textsOf(article);
   const own = texts.find((t) => !quoteOf(t, article));
   const quoted = texts.find((t) => quoteOf(t, article));
-  const alts = [...article.querySelectorAll('[data-testid="tweetPhoto"] img')]
+  const alts = [...article.querySelectorAll('[data-testid="tweetPhoto"] img, img[src*="/media/"]')]
+    .filter((i) => old || !quoteOf(i, article))
     .map((i) => clean(i.getAttribute('alt') ?? ''))
     .filter((a) => a && !/^(?:imagen?|image|embedded video)$/i.test(a));
   const lines = [own ? clean(plain(own)) : ''];
   if (quoted) lines.push(`Cita a @${handleOf(quoteOf(quoted, article)!)}: «${clean(plain(quoted))}»`);
   if (alts.length) lines.push(...alts.map((a) => `[Imagen: ${a}]`));
   const text = lines.filter(Boolean).join('\n');
-  const name = clean(plain(article.querySelector('[data-testid="User-Name"] a') ?? article.ownerDocument.createElement('i'))) || user;
+  const named = old
+    ? article.querySelector('[data-testid="User-Name"] a')
+    : [...article.querySelectorAll('a[href]')].find((a) => pathOf(a).toLowerCase() === `/${user.toLowerCase()}` && !/^@?$/.test(clean(plain(a))) && !clean(plain(a)).startsWith('@'));
+  const name = (named && clean(plain(named))) || user;
   return { id: m[2]!, user, name, text: text || '[Sin texto: imagen o video]' };
 }
+// «Mostrar más» de un texto cortado: en la página nueva es el botón que está adentro del texto.
+const moreButton = (article: Element) =>
+  isOld(article)
+    ? article.querySelector<HTMLElement>('button[data-testid="tweet-text-show-more-link"]')
+    : (textsOf(article).find((t) => !quoteOf(t, article))?.querySelector<HTMLElement>('button') ?? null);
 
 /** Separa lo leído, que viene en el orden de la página: lo anterior, el hilo seguido del autor y las respuestas. */
 export function buildThread(posts: Post[], id: string): Thread | null {
@@ -89,7 +123,7 @@ export function threadText(t: Thread, url: string, withReplies: boolean): string
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-export type CollectOpts = { replies: boolean; user?: string; max?: number; ms?: number; step?: number; stopped?(): boolean; onProgress?(n: number): void };
+export type CollectOpts = { replies: boolean; user?: string; wait?: number; settle?: number; max?: number; ms?: number; step?: number; stopped?(): boolean; onProgress?(n: number): void };
 
 // X deja en la página solo lo que está a la vista: hay que ir bajando y guardar cada publicación al pasar.
 export async function collectThread(doc: Document, id: string, o: CollectOpts): Promise<Thread | null> {
@@ -100,6 +134,8 @@ export async function collectThread(doc: Document, id: string, o: CollectOpts): 
   const posts: Post[] = [];
   const seen = new Set<string>();
   const clicked = new WeakSet<Element>();
+  // Recién abierta, la página muestra los botones antes de que respondan: se vuelve a tocar si no pasó nada.
+  const tries = new WeakMap<Element, { n: number; at: number }>();
   let over = false;
   // Una publicación editada cambia de número: si la del link no aparece, vale la primera de su autor.
   const find = (sure: boolean) => {
@@ -107,11 +143,23 @@ export async function collectThread(doc: Document, id: string, o: CollectOpts): 
     const first = t || !sure || !o.user ? undefined : posts.find((p) => p.user.toLowerCase() === o.user!.toLowerCase());
     return t ?? (first ? buildThread(posts, first.id) : null);
   };
-  const articles = () => [...doc.querySelectorAll('article[data-testid="tweet"]')];
-  // «Descubrir más»: lo que sigue a ese título son recomendaciones, no respuestas.
-  const limit = () => (seen.has(id) || articles().some((a) => readPost(a)?.id === id) ? [...doc.querySelectorAll('[data-testid="cellInnerDiv"] h2')].at(-1) : undefined);
+  const articles = () => [...doc.querySelectorAll('article')].filter((a) => !a.parentElement!.closest('article'));
   const after = (el: Element, mark: Element) => !!(mark.compareDocumentPosition(el) & 4);
+  // «Descubrir más»: lo que sigue a ese título son recomendaciones, no respuestas.
+  const limit = () => {
+    const focal = articles().find((a) => readPost(a)?.id === id);
+    if (!focal && !seen.has(id)) return undefined;
+    return (
+      [...doc.querySelectorAll('[data-testid="cellInnerDiv"] h2')].at(-1) ??
+      [...doc.querySelectorAll('main h2, main [role="heading"]')].find((t) => !t.closest('article') && /descubr|discover|relacionad|related|recomend|recommend|suger|suggest/i.test(plain(t)) && (!focal || after(t, focal)))
+    );
+  };
 
+  // Tocado, pero con el botón todavía a la vista: el texto sigue cortado.
+  const pending = (a: Element) => {
+    const b = moreButton(a);
+    return !!b && (tries.get(b)?.n ?? 0) > 0;
+  };
   const read = () => {
     const cut = limit();
     // Lo nuevo va después de lo que tiene arriba en la página: «Mostrar más» agrega en el medio.
@@ -120,10 +168,11 @@ export async function collectThread(doc: Document, id: string, o: CollectOpts): 
       if (cut && after(a, cut)) break;
       const p = readPost(a);
       if (!p) continue;
-      const more = a.querySelector<HTMLElement>('button[data-testid="tweet-text-show-more-link"]');
-      if (more && !clicked.has(more)) {
-        // Texto cortado: se despliega y se lee en la vuelta siguiente.
-        clicked.add(more);
+      const more = moreButton(a);
+      const done = more && (tries.get(more) ?? { n: 0, at: 0 });
+      if (more && done && done.n < 6 && Date.now() - done.at > 4 * step) {
+        // Texto cortado: se despliega y se lee en una vuelta siguiente.
+        tries.set(more, { n: done.n + 1, at: Date.now() });
         more.click();
       }
       if (seen.has(p.id)) {
@@ -140,7 +189,7 @@ export async function collectThread(doc: Document, id: string, o: CollectOpts): 
   // «Mostrar más respuestas»: un renglón de la lista que es solo un botón, sin publicación adentro.
   const expand = () => {
     const cut = limit();
-    for (const cell of doc.querySelectorAll('[data-testid="cellInnerDiv"]')) {
+    for (const cell of doc.querySelectorAll('[data-testid="cellInnerDiv"], main li')) {
       if (cut && after(cell, cut)) break;
       if (cell.querySelector('article')) continue;
       const b = cell.querySelector<HTMLElement>('button, [role="button"]');
@@ -155,7 +204,7 @@ export async function collectThread(doc: Document, id: string, o: CollectOpts): 
 
   try {
     // Se lee desde arriba: la publicación puede tener otras antes, o el usuario puede haber bajado.
-    const patience = Date.now() + Math.min(15_000, o.ms ?? 90_000);
+    const patience = Date.now() + Math.min(o.wait ?? 15_000, o.ms ?? 90_000);
     let top = false;
     while (!top || !articles().length) {
       if (articles().length) {
@@ -165,6 +214,8 @@ export async function collectThread(doc: Document, id: string, o: CollectOpts): 
       if (Date.now() > patience || o.stopped?.()) return null;
       await sleep(step);
     }
+    // Recién abierta: no se toca nada hasta que X termine de armar la página, o sus botones quedan sin responder.
+    if (o.settle) await sleep(o.settle);
     let quiet = 0;
     let rounds = 0;
     let partial = false;
@@ -186,9 +237,12 @@ export async function collectThread(doc: Document, id: string, o: CollectOpts): 
       quiet = opened || posts.length > n || win.scrollY !== y ? 0 : quiet + 1;
       if (quiet >= 8) break;
     }
-    // Un texto recién desplegado, que se lea completo.
-    await sleep(step);
-    read();
+    // Los textos recién desplegados, que se lean completos: X puede tardar unos segundos en traer el resto.
+    const wait = Date.now() + 25 * step;
+    do {
+      await sleep(step);
+      read();
+    } while (articles().some((a) => pending(a)) && Date.now() < wait && !o.stopped?.());
     const t = find(true);
     return t && { ...t, partial };
   } finally {
@@ -199,6 +253,7 @@ export async function collectThread(doc: Document, id: string, o: CollectOpts): 
 /** Cartel con el avance mientras se lee, con «Detener» (se usa lo leído hasta ahí). */
 export function progressBox(doc: Document): { show(n: number): void; stopped(): boolean; close(): void } {
   let off = false;
+  let on = false;
   const box = doc.createElement('div');
   box.className = 'corrector-hilo';
   box.setAttribute('role', 'status');
@@ -211,10 +266,21 @@ export function progressBox(doc: Document): { show(n: number): void; stopped(): 
   stop.style.cssText = 'border:0;border-radius:6px;padding:5px 10px;background:#fff;color:#111;font:inherit;cursor:pointer';
   stop.addEventListener('click', () => (off = true));
   box.append(label, stop);
-  doc.body.append(box);
   return {
-    show: (n) => void (label.textContent = `Leyendo el hilo… ${n} ${n === 1 ? 'publicación' : 'publicaciones'}`),
+    // Se agrega recién con la primera publicación leída: antes, rompe el armado de la página de X.
+    show(n) {
+      label.textContent = `Leyendo el hilo… ${n} ${n === 1 ? 'publicación' : 'publicaciones'}`;
+      if (!on) doc.body.append(box);
+      on = true;
+    },
     stopped: () => off,
     close: () => box.remove(),
   };
+}
+
+/** Red de seguridad si X vuelve a cambiar la página: el texto que se ve en la columna del medio. */
+export function visibleText(doc: Document, url: string): string | null {
+  const main = doc.querySelector<HTMLElement>('main') ?? doc.querySelector<HTMLElement>('[role="main"]');
+  const text = clean(main?.innerText ?? '');
+  return text.length > 80 ? `Hilo de @${url.split('/')[3]}\n\n${url}\n\n${text}` : null;
 }
