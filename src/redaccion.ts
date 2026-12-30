@@ -8,8 +8,8 @@ import type { Range } from './check';
 export const RULE_IA = 'IA_REDACCION';
 const MAX_WORDS_PER_HUNK = 3;
 const MAX_HUNKS = 2;
-// Una oración larga puede tener más errores: uno cada diez palabras, hasta cinco.
-const hunksFor = (n: number) => Math.min(5, Math.max(MAX_HUNKS, Math.floor(n / 10)));
+// Una oración larga puede tener más errores: uno cada cinco palabras, hasta diez.
+const hunksFor = (n: number) => Math.min(10, Math.max(MAX_HUNKS, Math.floor(n / 5)));
 const MIN_WORDS = 3;
 const MAX_SENTENCE = 1200;
 
