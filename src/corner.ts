@@ -2,7 +2,8 @@
 // del campo, salvo que el texto llegue hasta ahí (campos de una línea, como el de X): entonces los
 // dos se corren afuera del campo, justo abajo (o arriba si no hay lugar), para no tapar lo que se escribe.
 // En un campo angosto de una línea (el nombre del archivo en Google Docs) no hay esquina libre: van afuera.
-// Afuera, solo donde no tapen botones, menús ni texto de la página; si no hay lugar, no se muestran.
+// Afuera, donde no tapen botones, menús ni texto de la página: si justo ahí hay algo (en WhatsApp, el último
+// mensaje), se corren hacia la izquierda por el borde del campo hasta un lugar libre.
 export const CORNER_SIZE = 22;
 // Ancho de la esquina que ocupan los dos (contador + botón de plantillas, con sus márgenes).
 const ZONE_WIDTH = CORNER_SIZE * 2 + 18;
@@ -83,9 +84,10 @@ function caretRect(host: Element): Box[] {
 const OURS = '[data-correctorcillo], .correctorcillo-badge, .correctorcillo-panel, corrector-plus-plantillas';
 const CONTROL = 'a[href], button, input, textarea, select, label, [role="button"], [role="menuitem"], [role="menu"], [role="menubar"], [role="tab"], [role="link"], [role="combobox"], [contenteditable=""], [contenteditable="true"]';
 
-// ¿Hay algo de la página (un control o texto) en ese lugar?
-function occupied(doc: Document, host: Element, box: Box): boolean {
-  if (!doc.elementsFromPoint) return false;
+// ¿Qué hay de la página en ese lugar? Un control (o el campo mismo) no se tapa nunca; un texto, solo si no queda otra.
+function occupied(doc: Document, host: Element, box: Box): 'control' | 'texto' | null {
+  if (!doc.elementsFromPoint) return null;
+  let text = false;
   const ys = [box.top + 3, (box.top + box.bottom) / 2, box.bottom - 3];
   const xs = [box.left + 3, (box.left + box.right) / 2, box.right - 3];
   for (const y of ys) {
@@ -93,20 +95,20 @@ function occupied(doc: Document, host: Element, box: Box): boolean {
       const el = doc.elementsFromPoint(x, y).find((e) => !e.closest(OURS));
       if (!el || el === doc.body || el === doc.documentElement) continue;
       if (el === host || host.contains(el) || el.contains(host)) {
-        if (el === host || host.contains(el)) return true;
+        if (el === host || host.contains(el)) return 'control';
         continue;
       }
-      if (el.closest(CONTROL)) return true;
+      if (el.closest(CONTROL)) return 'control';
       // Texto propio del elemento que cae en el lugar.
       for (const n of el.childNodes) {
         if (n.nodeType !== 3 || !n.nodeValue?.trim()) continue;
         const range = doc.createRange();
         range.selectNodeContents(n);
-        if ([...range.getClientRects()].some((t) => hits(t, box))) return true;
+        if ([...range.getClientRects()].some((t) => hits(t, box))) text = true;
       }
     }
   }
-  return false;
+  return text ? 'texto' : null;
 }
 
 // La parte del campo que se ve: un panel con scroll (como los comentarios de Docs) o la ventana pueden
@@ -185,14 +187,22 @@ export function measureSpot(host: Element): Spot {
   const vh = doc.defaultView?.innerHeight ?? Infinity;
   const right = r.right - 2;
   const spots = [r.bottom + 4, r.top - CORNER_SIZE - 4].filter((t) => t >= 0 && t + CORNER_SIZE <= vh);
-  for (const top of spots) {
-    let busy = false;
-    try {
-      busy = occupied(doc, host, { left: right - ZONE_WIDTH, right, top, bottom: top + CORNER_SIZE });
-    } catch {
-      busy = false;
+  // Primero en la punta, abajo o arriba; después, corriéndose de a poco a la izquierda, sin salir del campo.
+  let overText: Spot | null = null;
+  for (let x = right; x === right || x - ZONE_WIDTH >= r.left; x -= CORNER_SIZE + 6) {
+    for (const top of spots) {
+      let busy: ReturnType<typeof occupied> = null;
+      try {
+        busy = occupied(doc, host, { left: x - ZONE_WIDTH, right: x, top, bottom: top + CORNER_SIZE });
+      } catch {
+        busy = null;
+      }
+      if (!busy) return { right: x, top, outside: true };
+      if (busy === 'texto') overText ??= { right: x, top, outside: true };
     }
-    if (!busy) return { right, top, outside: true };
+    if (narrow) break;
   }
+  // Todo el borde con texto: mejor tapar un pedacito que dejar sin acceso a las correcciones.
+  if (overText && !narrow) return overText;
   return { right, top: spots[0] ?? r.bottom + 4, outside: true, hidden: true };
 }
