@@ -1,6 +1,7 @@
 import type { Range } from './check';
 import { mapEditable, pointsForRange } from './offsets';
 import { porCuadro } from './cuadro';
+import { RULE_SENTIDO } from './coherencia';
 
 export type Painter = {
   paint(host: Element, ranges: Range[]): void;
@@ -10,6 +11,8 @@ export type Painter = {
 const HIGHLIGHT = 'correctorcillo';
 const HIGHLIGHT_CTX = 'correctorcillo-contexto';
 const HIGHLIGHT_STYLE = 'correctorcillo-estilo';
+const HIGHLIGHT_SENSE = 'correctorcillo-sentido';
+const SENSE_CLASS = 'correctorcillo-sen';
 const STYLE_CLASS = 'correctorcillo-sty';
 const MIRROR_CLASS = 'correctorcillo-mirror';
 const MIRROR_INNER = 'correctorcillo-mirror-inner';
@@ -24,10 +27,13 @@ const STYLE = `::highlight(correctorcillo){text-decoration:underline wavy red}
 ::highlight(correctorcillo-contexto){text-decoration:underline dotted 2px #f59e0b}
 .correctorcillo-ctx{color:transparent;text-decoration:underline dotted 2px #f59e0b;text-decoration-color:#f59e0b}
 ::highlight(correctorcillo-estilo){text-decoration:underline dotted 2px #1a73e8}
-.correctorcillo-sty{color:transparent;text-decoration:underline dotted 2px #1a73e8;text-decoration-color:#1a73e8}`;
+.correctorcillo-sty{color:transparent;text-decoration:underline dotted 2px #1a73e8;text-decoration-color:#1a73e8}
+::highlight(correctorcillo-sentido){text-decoration:underline dashed 2px #7b1fa2}
+.correctorcillo-sen{color:transparent;text-decoration:underline dashed 2px #7b1fa2;text-decoration-color:#7b1fa2}`;
 
 // Subrayado suave: palabra fuera de contexto, ¿/¡ faltante o coma (avisos, no errores de ortografía).
 const isContext = (r: Range) => r.kind === 'context' || r.kind === 'punct' || r.kind === 'coma' || r.kind === 'grammar';
+const isSense = (r: Range) => r.rule === RULE_SENTIDO;
 const isStyle = (r: Range) => r.kind === 'style';
 
 const COPY_STYLES = [
@@ -104,27 +110,30 @@ function paintHighlight(host: Element, ranges: Range[]): globalThis.Range[] {
   const spell: globalThis.Range[] = [];
   const context: globalThis.Range[] = [];
   const style: globalThis.Range[] = [];
+  const sense: globalThis.Range[] = [];
   for (const r of ranges) {
     const pts = pointsForRange(map, r.start, r.end);
     if (!pts) continue;
     const range = doc.createRange();
     range.setStart(pts.start.node, pts.start.offset);
     range.setEnd(pts.end.node, pts.end.offset);
-    (isStyle(r) ? style : isContext(r) ? context : spell).push(range);
+    (isSense(r) ? sense : isStyle(r) ? style : isContext(r) ? context : spell).push(range);
   }
   const css = doc.defaultView?.CSS;
   if (css?.highlights && typeof Highlight !== 'undefined') {
     css.highlights.set(HIGHLIGHT, new Highlight(...spell));
     css.highlights.set(HIGHLIGHT_CTX, new Highlight(...context));
+    css.highlights.set(HIGHLIGHT_SENSE, new Highlight(...sense));
     css.highlights.set(HIGHLIGHT_STYLE, new Highlight(...style));
   }
-  return [...spell, ...context, ...style];
+  return [...spell, ...context, ...style, ...sense];
 }
 
 function clearHighlight(doc: Document): void {
   doc.defaultView?.CSS?.highlights?.delete(HIGHLIGHT);
   doc.defaultView?.CSS?.highlights?.delete(HIGHLIGHT_CTX);
   doc.defaultView?.CSS?.highlights?.delete(HIGHLIGHT_STYLE);
+  doc.defaultView?.CSS?.highlights?.delete(HIGHLIGHT_SENSE);
 }
 
 function paintMirror(host: HTMLTextAreaElement | HTMLInputElement, ranges: Range[]): void {
@@ -165,11 +174,23 @@ function paintMirror(host: HTMLTextAreaElement | HTMLInputElement, ranges: Range
 
 function mirrorNodes(doc: Document, text: string, ranges: Range[]): Array<Text | HTMLElement> {
   const nodes: Array<Text | HTMLElement> = [];
+  // Una frase incoherente puede tener adentro otros errores: se pinta alrededor de ellos.
+  const others = ranges.filter((r) => !isSense(r)).sort((a, b) => a.start - b.start);
+  const parts = [...others];
+  for (const r of ranges.filter(isSense)) {
+    let from = r.start;
+    for (const o of others) {
+      if (o.end <= from || o.start >= r.end) continue;
+      if (o.start > from) parts.push({ ...r, start: from, end: o.start });
+      from = o.end;
+    }
+    if (from < r.end) parts.push({ ...r, start: from });
+  }
   let i = 0;
-  for (const r of [...ranges].sort((a, b) => a.start - b.start)) {
+  for (const r of parts.sort((a, b) => a.start - b.start)) {
     if (r.start > i) nodes.push(doc.createTextNode(text.slice(i, r.start)));
     const span = doc.createElement('span');
-    span.className = isStyle(r) ? STYLE_CLASS : isContext(r) ? CTX_CLASS : ERR_CLASS;
+    span.className = isSense(r) ? SENSE_CLASS : isStyle(r) ? STYLE_CLASS : isContext(r) ? CTX_CLASS : ERR_CLASS;
     span.textContent = text.slice(r.start, r.end);
     nodes.push(span);
     i = Math.max(i, r.end);

@@ -470,6 +470,7 @@ export const KIND_RULES: Record<string, { id: string; message: string }> = {
   punct: { id: 'SIGNOS_APERTURA', message: 'Falta el signo de apertura ¿ o ¡.' },
   coma: { id: 'COMAS', message: 'Coma que falta o sobra.' },
   ia: { id: 'IA_REDACCION', message: 'Revisión de la redacción con la IA de Chrome (palabras que faltan o sobran, concordancia).' },
+  sentido: { id: 'IA_SENTIDO', message: 'Aviso de la IA cuando lo escrito no es coherente (se contradice o no tiene sentido).' },
 };
 export const ruleOf = (r: { rule?: string; kind?: string }) => r.rule ?? KIND_RULES[r.kind ?? 'spell']?.id;
 // La ortografía no se apaga entera: solo se ignora un caso (o se agrega la palabra al diccionario).

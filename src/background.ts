@@ -6,6 +6,7 @@ import { handleGoogle, startSync } from './sync-bg';
 import type { Range } from './check';
 import { RULE_IA } from './redaccion';
 import { FIX_MODEL_KEY } from './corregir';
+import { RULE_SENTIDO } from './coherencia';
 import { addNewDefaults, cleanHost, parseActive, parseSites, SITES_ADDED_KEY, SITES_OFF_KEY, SITES_ON_KEY, TEMPLATE_SITES_OFF_KEY } from './sitios';
 import { openUserDict, type Storage } from './userDict';
 import { statusOf, X_HOSTS, X_PAGES } from './hilos';
@@ -164,6 +165,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await ensureOffscreen();
       sendResponse(await visible(await chrome.runtime.sendMessage({ target: 'offscreen', type: 'proofread', text: msg.text, lang: await lang, userWords: await userWords, ai: await ai })));
     })().catch((err: unknown) => sendResponse({ ok: false, error: String(err) }));
+    return true;
+  }
+  // Coherencia: sola mientras se escribe (se apaga como cualquier regla) o cuando se la piden con el botón.
+  if (msg.type === 'coherence' && typeof msg.text === 'string') {
+    const awake = keepAwake();
+    void (async () => {
+      if (!msg.force && (await rulesOff).has(RULE_SENTIDO)) return sendResponse({ ok: true, ranges: [] });
+      await ensureOffscreen();
+      const fixModel = (await chrome.storage.local.get(FIX_MODEL_KEY))[FIX_MODEL_KEY];
+      sendResponse(await chrome.runtime.sendMessage({ target: 'offscreen', type: 'coherence', text: msg.text, fixModel, lang: await lang }));
+    })().catch((err: unknown) => sendResponse({ ok: false, message: String(err) })).finally(() => clearInterval(awake));
     return true;
   }
   // Corregir todo: el modelo elegido se guarda aparte del de «Reescribir con IA».

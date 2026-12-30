@@ -7,7 +7,8 @@ import { loadModule } from 'hunspell-asm';
 import { parseComas } from './comas';
 import { parseOpeners } from './openers';
 import { rewriteChecked, type AIGlobals, type Tone } from './ia';
-import type { PromptGlobals } from './analisis';
+import { ASK_ERRORS, type PromptGlobals } from './analisis';
+import { checkCoherence } from './coherencia';
 import { wordsAround } from './context';
 import { CHROME_AI, cleanFixMode, fixModels, fixParagraph } from './corregir';
 import { aiGlobalsFor, cleanEngine, isGemma, ollamaModels, type AiChoice } from './ollama';
@@ -136,6 +137,11 @@ async function fixChoice(msg: { fixModel?: unknown }): Promise<{ models: string[
   return { models, chosen: models.includes(wanted) ? wanted : (models[0] ?? CHROME_AI) };
 }
 
+async function fixGlobals(msg: { fixModel?: unknown }): Promise<PromptGlobals> {
+  const { chosen } = await fixChoice(msg);
+  return (chosen === CHROME_AI ? globalThis : aiGlobalsFor({ engine: isGemma(chosen) ? 'gemma' : 'qwen', model: chosen }, globalThis as AIGlobals)) as PromptGlobals;
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg || msg.target !== 'offscreen') return;
   const lang = cleanLang(msg.lang);
@@ -180,16 +186,25 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     const off = new Set(Array.isArray(msg.rulesOff) ? (msg.rulesOff as string[]) : []);
     void engineFor(lang)
       .then(async (engine) => {
-        const { chosen } = await fixChoice(msg);
-        const g = chosen === CHROME_AI ? globalThis : aiGlobalsFor({ engine: isGemma(chosen) ? 'gemma' : 'qwen', model: chosen }, globalThis as AIGlobals);
+        const g = await fixGlobals(msg);
         return fixParagraph(text, cleanFixMode(msg.mode), LANGS[lang].bases[0], {
-          g: g as PromptGlobals,
+          g,
           check: (t) => engine.check(t, userWords, msg.learned).filter((r) => !off.has(ruleOf(r) ?? '')).map((r) => (r.suggestions || (r.kind && r.kind !== 'spell') ? r : { ...r, suggestions: engine.suggest(r.word, userWords, msg.learned, wordsAround(t, r.start, r.end)) })),
           invented: (t) => engine.check(t, userWords).filter((r) => !r.kind || r.kind === 'spell').map((r) => r.word),
         });
       })
       .then(sendResponse)
       .catch((err: unknown) => sendResponse({ ok: false, error: String(err) }));
+    return true;
+  }
+  if (msg.type === 'coherence' && typeof msg.text === 'string') {
+    const text = msg.text;
+    // Las instrucciones y los ejemplos están pensados para el español.
+    if (LANGS[lang].bases[0] !== 'es') return void sendResponse({ ok: false, message: 'La coherencia se revisa solo en español.' });
+    void fixGlobals(msg)
+      .then((g) => checkCoherence(g, text))
+      .then((r) => sendResponse(r.ok ? { ok: true, ranges: r.value } : { ok: false, message: ASK_ERRORS[r.error] + (r.detail ? ` (${r.detail})` : '') }))
+      .catch((err: unknown) => sendResponse({ ok: false, message: String(err) }));
     return true;
   }
   if (msg.type === 'fixModels') {
