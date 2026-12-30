@@ -5,7 +5,7 @@ import { capSuggestions, findErrors, type Range } from './check';
 import { findComas, type Comas } from './comas';
 import { findContext } from './context';
 import { expandWords, fold } from './inflect';
-import { emptyLearned, MAX_SUGGESTIONS, MAX_WORD, typoChoices, type Learned } from './learned';
+import { emptyLearned, MAX_SUGGESTIONS, MAX_WORD, SENTENCE_END, SENTENCE_START, typoChoices, type Learned } from './learned';
 import type { Openers } from './openers';
 import { findOpeners } from './punct';
 import { COMUNES, PROPIOS } from './vocabulario-ar';
@@ -26,9 +26,12 @@ import { isDerived } from './derivadas';
 export const MAX_CHECK_LEN = 150_000;
 export { MAX_SUGGESTIONS };
 
+export type Around = { prev?: string; next?: string };
+
 export type SpellEngine = {
   check(text: string, userWords?: Iterable<string>, learned?: Learned): Range[];
-  suggest(word: string, userWords?: Iterable<string>, learned?: Learned): string[];
+  // around: las palabras de al lado, para poner primero la que va en esa frase («es com amigo» → «como», no «con»).
+  suggest(word: string, userWords?: Iterable<string>, learned?: Learned, around?: Around): string[];
   // El modelo de contexto llega después: hasta entonces solo hay errores comunes.
   setModel(model: Bigram): void;
   // El modelo de posición del ¿ y ¡ también llega después: hasta entonces van al inicio.
@@ -39,7 +42,7 @@ export type SpellEngine = {
 
 export type Request =
   | { type: 'check'; text: string; userWords?: string[]; learned?: Learned; lang?: Lang }
-  | { type: 'suggest'; word: string; userWords?: string[]; learned?: Learned; lang?: Lang };
+  | { type: 'suggest'; word: string; userWords?: string[]; learned?: Learned; lang?: Lang } & Around;
 
 export type Response =
   | { ok: true; type: 'check'; ranges: Range[] }
@@ -172,7 +175,7 @@ export function createEngine(aff: string, dic: string): SpellEngine {
     setComas(m) {
       comas = m;
     },
-    suggest(word, userWords = [], learned = emptyLearned()) {
+    suggest(word, userWords = [], learned = emptyLearned(), around = {}) {
       // Variantes y nspell también explotan con una palabra enorme; el tope vale para todo el pedido.
       if (fold(word).length > MAX_WORD) return [];
       const fix = voseoFix(word.toLowerCase(), known);
@@ -187,7 +190,15 @@ export function createEngine(aff: string, dic: string): SpellEngine {
       // Si solo le falta (o le sobra) la tilde, esa va primero, y con la misma mayúscula: «Ruben» → «Rubén», no «Roben».
       const upper = /^\p{Lu}/u.test(word);
       const rank = (s: string) => (fold(s) !== fold(word) ? 2 : /^\p{Lu}/u.test(s) === upper ? 0 : 1);
-      return [...new Set(all)].sort((a, b) => rank(a) - rank(b)).slice(0, MAX_SUGGESTIONS);
+      // Lo que ya eligió la persona para esta palabra va antes; el resto, según las palabras de al lado.
+      const chosen = new Set(typoChoices(learned, word));
+      const m = model;
+      const fits = (s: string) => {
+        if (!m || chosen.has(s) || (!around.prev && !around.next)) return 0;
+        const w = s.toLowerCase();
+        return m.has(w) ? m.pBi(around.prev ?? SENTENCE_START, w) * m.pBi(w, around.next ?? SENTENCE_END) : 0;
+      };
+      return [...new Set(all)].sort((a, b) => rank(a) - rank(b) || Number(chosen.has(b)) - Number(chosen.has(a)) || fits(b) - fits(a)).slice(0, MAX_SUGGESTIONS);
     },
   };
 }
@@ -212,7 +223,7 @@ export function handleRequest(engine: SpellEngine, req: Request): Response {
     return { ok: true, type: 'check', ranges: engine.check(req.text, req.userWords, req.learned) };
   }
   if (req.type === 'suggest') {
-    return { ok: true, type: 'suggest', suggestions: engine.suggest(req.word, req.userWords, req.learned) };
+    return { ok: true, type: 'suggest', suggestions: engine.suggest(req.word, req.userWords, req.learned, { prev: req.prev, next: req.next }) };
   }
   return { ok: false, error: 'unknown' };
 }

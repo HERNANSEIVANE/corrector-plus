@@ -2,6 +2,7 @@ import { startCorrector, type Ports } from './controller';
 import { startTemplates } from './plantillas-ui';
 import type { Response } from './engine';
 import type { RewriteResult } from './ia';
+import type { FixOne } from './corregir';
 import { isOff, pageHost, parseActive, parseMode, parseSites, runsHere, SITES_MODE_KEY, SITES_OFF_KEY, SITES_ON_KEY } from './sitios';
 import { collectThread, progressBox, readPost, statusOf, threadText, visibleText } from './hilos';
 import { TRANSLATE_ERRORS, type TranslateError, type TranslateResult } from './textos';
@@ -20,8 +21,8 @@ const ports: Ports = {
     const res = await ask({ type: 'check', text });
     return res.ok && 'type' in res && res.type === 'check' ? res.ranges : [];
   },
-  async suggest(word) {
-    const res = await ask({ type: 'suggest', word });
+  async suggest(word, around) {
+    const res = await ask({ type: 'suggest', word, ...around });
     return res.ok && 'type' in res && res.type === 'suggest' ? res.suggestions : [];
   },
   async addWord(word) {
@@ -49,6 +50,14 @@ const ports: Ports = {
     const known = ['sin-ia', 'descargar', 'inventa'] as const;
     const error = !res.ok && (known as readonly string[]).includes(res.error) ? (res.error as (typeof known)[number]) : 'fallo';
     return { ok: false, error, detail: 'detail' in res ? res.detail : undefined };
+  },
+  async fix(text, mode) {
+    const res = (await ask({ type: 'fix', text, mode })) as FixOne | undefined;
+    return res ?? { ok: false, error: 'Navaja Suiza no respondió. Recargá la página y probá de nuevo.' };
+  },
+  async fixModels(model) {
+    const res = (await ask({ type: 'fixModels', ...(model ? { model } : {}) })) as { models?: string[]; chosen?: string } | undefined;
+    return { models: res?.models ?? [], chosen: res?.chosen ?? 'chrome' };
   },
   async proofread(text) {
     const res = await ask({ type: 'proofread', text });

@@ -71,7 +71,7 @@ const CARGOS = [
 const INGLES = [
   'sommelier', 'sommeliers', 'barista', 'baristas', 'bartender', 'bartenders', 'telemarketer', 'telemarketers', 'coach',
   'coaches', 'coaching', 'tester', 'testers', 'devops', 'sysadmin', 'community', 'influencer', 'influencers', 'youtuber',
-  'youtubers', 'streamer', 'streamers', 'controller', 'compliance', 'payroll', 'key', 'account', 'manager', 'managers',
+  'youtubers', 'streamer', 'streamers', 'troll', 'trolls', 'controller', 'compliance', 'payroll', 'key', 'account', 'manager', 'managers',
   'founder', 'founders', 'cofounder', 'headhunter', 'headhunters', 'trainee',
   'trainees', 'junior', 'juniors', 'semisenior', 'senior', 'seniors', 'durlock', 'freelance', 'freelancer', 'freelancers',
 ];

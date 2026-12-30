@@ -26,6 +26,14 @@ export function prevWord(text: string, start: number): string {
   return i < 0 ? SENTENCE_START : prevOf(text, toks, i);
 }
 
+/** Las palabras pegadas (solo separadas por espacios) antes y después de un tramo, en minúscula. */
+export function wordsAround(text: string, start: number, end: number): { prev?: string; next?: string } {
+  return {
+    prev: /([\p{L}\p{M}]+)[ \t\u00a0]+$/u.exec(text.slice(Math.max(0, start - 60), start))?.[1]?.toLowerCase(),
+    next: /^[ \t\u00a0]+([\p{L}\p{M}]+)/u.exec(text.slice(end, end + 60))?.[1]?.toLowerCase(),
+  };
+}
+
 export function findContext(text: string, { model, known, learned, threshold = THRESHOLD }: ContextOpts): ContextRange[] {
   const toks = tokenize(text);
   const accepted = new Set(learned.accepted);

@@ -7,7 +7,11 @@ import { loadModule } from 'hunspell-asm';
 import { parseComas } from './comas';
 import { parseOpeners } from './openers';
 import { rewriteChecked, type AIGlobals, type Tone } from './ia';
-import { aiGlobalsFor, cleanEngine, type AiChoice } from './ollama';
+import type { PromptGlobals } from './analisis';
+import { wordsAround } from './context';
+import { CHROME_AI, cleanFixMode, fixModels, fixParagraph } from './corregir';
+import { aiGlobalsFor, cleanEngine, isGemma, ollamaModels, type AiChoice } from './ollama';
+import { ruleOf } from './reglas';
 import { createProofreader } from './redaccion';
 import { parseThesaurus, synonyms, type Thesaurus } from './sinonimos';
 import { translateLong } from './textos';
@@ -124,6 +128,14 @@ const proofreaderFor = (raw: unknown) => {
   return proofreader.p;
 };
 
+// Con qué se corrige: lo elegido si está; si no, el mejor de los instalados. Sin Ollama, la IA de Chrome.
+async function fixChoice(msg: { fixModel?: unknown }): Promise<{ models: string[]; chosen: string }> {
+  const local = fixModels(await ollamaModels());
+  const models = (globalThis as { LanguageModel?: unknown }).LanguageModel ? [...local, CHROME_AI] : local;
+  const wanted = typeof msg.fixModel === 'string' ? msg.fixModel : '';
+  return { models, chosen: models.includes(wanted) ? wanted : (models[0] ?? CHROME_AI) };
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg || msg.target !== 'offscreen') return;
   const lang = cleanLang(msg.lang);
@@ -159,6 +171,29 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       })
       .then((ranges) => sendResponse({ ok: true, type: 'check', ranges }))
       .catch((err: unknown) => sendResponse({ ok: false, error: String(err) }));
+    return true;
+  }
+  // Corregir todo: un párrafo por pedido, con el modelo elegido para corregir (o el mejor instalado).
+  if (msg.type === 'fix' && typeof msg.text === 'string') {
+    const text = msg.text;
+    const userWords = Array.isArray(msg.userWords) ? (msg.userWords as string[]) : [];
+    const off = new Set(Array.isArray(msg.rulesOff) ? (msg.rulesOff as string[]) : []);
+    void engineFor(lang)
+      .then(async (engine) => {
+        const { chosen } = await fixChoice(msg);
+        const g = chosen === CHROME_AI ? globalThis : aiGlobalsFor({ engine: isGemma(chosen) ? 'gemma' : 'qwen', model: chosen }, globalThis as AIGlobals);
+        return fixParagraph(text, cleanFixMode(msg.mode), LANGS[lang].bases[0], {
+          g: g as PromptGlobals,
+          check: (t) => engine.check(t, userWords, msg.learned).filter((r) => !off.has(ruleOf(r) ?? '')).map((r) => (r.suggestions || (r.kind && r.kind !== 'spell') ? r : { ...r, suggestions: engine.suggest(r.word, userWords, msg.learned, wordsAround(t, r.start, r.end)) })),
+          invented: (t) => engine.check(t, userWords).filter((r) => !r.kind || r.kind === 'spell').map((r) => r.word),
+        });
+      })
+      .then(sendResponse)
+      .catch((err: unknown) => sendResponse({ ok: false, error: String(err) }));
+    return true;
+  }
+  if (msg.type === 'fixModels') {
+    void fixChoice(msg).then(sendResponse).catch(() => sendResponse({ models: [], chosen: CHROME_AI }));
     return true;
   }
   if (msg.type === 'invented' && typeof msg.text === 'string') {

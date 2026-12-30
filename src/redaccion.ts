@@ -8,6 +8,8 @@ import type { Range } from './check';
 export const RULE_IA = 'IA_REDACCION';
 const MAX_WORDS_PER_HUNK = 3;
 const MAX_HUNKS = 2;
+// Una oración larga puede tener más errores: uno cada diez palabras, hasta cinco.
+const hunksFor = (n: number) => Math.min(5, Math.max(MAX_HUNKS, Math.floor(n / 10)));
 const MIN_WORDS = 3;
 const MAX_SENTENCE = 1200;
 
@@ -82,7 +84,7 @@ export function correctionRanges(s: Sentence, corrected: string, invented: (word
     // La palabra corregida tal como la escribió la IA (con su tilde).
     insert: h.insert.map((w) => fixed.find((f) => fold(f) === w) ?? w),
   }));
-  if (!hunks.length || hunks.length > MAX_HUNKS) return [];
+  if (!hunks.length || hunks.length > hunksFor(orig.length)) return [];
   if (hunks.some((h) => h.to - h.from > MAX_WORDS_PER_HUNK || h.insert.length > MAX_WORDS_PER_HUNK)) return [];
   const added = hunks.flatMap((h) => h.insert);
   if (invented(added).length) return [];

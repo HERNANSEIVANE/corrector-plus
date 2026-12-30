@@ -195,9 +195,13 @@ export type CardApi = {
   heading(text: string): void;
   clear(): void;
   close(): void;
+  // Después de cambiar el contenido: que entre entera en la pantalla.
+  place(): void;
 };
 
-export type CardOpts = { doc: Document; x: number; y: number; color: string; label: string; message?: string; build(card: CardApi): void };
+export type CardOpts = { doc: Document; x: number; y: number; color: string; label: string; message?: string; build(card: CardApi): void;
+  // Un clic afuera no la cierra (mientras la IA trabaja): solo Escape o su botón.
+  sticky?: boolean };
 
 export function openCard(o: CardOpts): void {
   closeMenu();
@@ -264,6 +268,12 @@ export function openCard(o: CardOpts): void {
     },
     clear: () => body.replaceChildren(),
     close: () => closeMenu(),
+    place() {
+      const high = doc.defaultView?.innerHeight ?? 0;
+      el.style.top = `${o.y + 14}px`;
+      const r = el.getBoundingClientRect();
+      if (high && r.bottom > high - 8) el.style.top = `${Math.max(8, high - r.height - 8)}px`;
+    },
   };
   if (o.message) api.note(o.message);
   o.build(api);
@@ -274,7 +284,7 @@ export function openCard(o: CardOpts): void {
     if ((e as KeyboardEvent).key === 'Escape') closeMenu();
   };
   const onDown = (e: Event) => {
-    if (el.contains(e.target as Node)) return;
+    if (o.sticky || el.contains(e.target as Node)) return;
     closeMenu();
   };
   doc.addEventListener('keydown', onKey, true);

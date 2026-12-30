@@ -649,3 +649,36 @@ describe('redacción con IA', () => {
     c.stop();
   });
 });
+
+describe('corregir todo desde el campo', () => {
+  it('muestra cómo queda y reemplaza cada párrafo por separado, del último al primero', async () => {
+    document.body.innerHTML = '<textarea id="t"></textarea>';
+    const el = document.getElementById('t') as HTMLTextAreaElement;
+    el.value = 'uno mal\n\ndos mal';
+    const done: string[] = [];
+    document.execCommand = ((_c: string, _u: boolean, v: string) => {
+      done.push(v);
+      el.setRangeText(v, el.selectionStart, el.selectionEnd, 'end');
+      return true;
+    }) as typeof document.execCommand;
+    const p = { ...ports(), fix: vi.fn(async (t: string) => ({ ok: true as const, text: t.replace('mal', 'bien'), ai: true })), fixModels: vi.fn(async () => ({ models: ['qwen2.5:14b-instruct', 'gemma3:4b'], chosen: 'qwen2.5:14b-instruct' })) };
+    const c = startCorrector(document, p, painted(), true);
+    el.focus();
+    el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    const wait = async (ok: () => unknown) => {
+      for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 20));
+    };
+    await wait(() => document.querySelector('.correctorcillo-badge'));
+    document.querySelector<HTMLElement>('.correctorcillo-badge')!.click();
+    document.querySelector<HTMLElement>('.correctorcillo-corregir-entendible')!.click();
+    await wait(() => document.querySelector('.correctorcillo-corregido'));
+    expect(p.fix).toHaveBeenCalledWith('uno mal', 'entendible');
+    expect(document.querySelector('.correctorcillo-corregido')!.textContent).toBe('uno bien\n\ndos bien');
+    expect(el.value).toBe('uno mal\n\ndos mal');
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Reemplazar')!.click();
+    await wait(() => el.value === 'uno bien\n\ndos bien');
+    expect(el.value).toBe('uno bien\n\ndos bien');
+    expect(done).toEqual(['dos bien', 'uno bien']);
+    c.stop();
+  });
+});

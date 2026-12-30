@@ -1,5 +1,6 @@
 import { wireBack } from './volver';
 import type { Range } from './check';
+import type { FixOne } from './corregir';
 import { readImageText } from './ocr';
 import { startTools } from './herramientas';
 import { offerUpdate } from './version-nueva';
@@ -38,6 +39,14 @@ void startTools(document, {
   async suggest(word) {
     const res = (await chrome.runtime.sendMessage({ type: 'suggest', word }).catch(() => null)) as { ok?: boolean; suggestions?: string[] } | null;
     return res?.ok && Array.isArray(res.suggestions) ? res.suggestions : [];
+  },
+  async fix(text, mode) {
+    const res = (await chrome.runtime.sendMessage({ type: 'fix', text, mode }).catch(() => null)) as FixOne | null;
+    return res ?? { ok: false, error: 'Navaja Suiza no respondió' };
+  },
+  async fixModels(model) {
+    const res = (await chrome.runtime.sendMessage({ type: 'fixModels', ...(model ? { model } : {}) }).catch(() => null)) as { models?: string[]; chosen?: string } | null;
+    return { models: res?.models ?? [], chosen: res?.chosen ?? 'chrome' };
   },
   async proofread(text) {
     const res = (await chrome.runtime.sendMessage({ type: 'proofread', text }).catch(() => null)) as { ok?: boolean; ranges?: Range[] } | null;

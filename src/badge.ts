@@ -1,6 +1,7 @@
 // Contador en la esquina del campo (como LanguageTool): cuántos problemas hay y,
 // al hacer clic, un panel con todos, su explicación y las correcciones a un clic.
 import type { Range } from './check';
+import { FIX_MODES, type FixMode } from './corregir';
 import { category, COLORS, explain, suggestionLabel } from './menu';
 import { CORNER_SIZE, cornerSpot, visibleRect } from './corner';
 import { porCuadro } from './cuadro';
@@ -18,6 +19,8 @@ export type BadgeDeps = {
   // Ortografía: agregar la palabra al diccionario. Cualquier hallazgo: ignorar este caso.
   addWord?(r: Range): void;
   ignore?(r: Range): void;
+  // Corregir todo el campo de una vez (abre su tarjeta en ese lugar).
+  fix?(mode: FixMode, x: number, y: number): void;
 };
 
 const BADGE = 'correctorcillo-badge';
@@ -138,6 +141,21 @@ export function createBadge(doc: Document, deps: BadgeDeps): Badge {
       if (acts.childElementCount) item.append(acts);
       return item;
     });
+    if (deps.fix) {
+      const row = h('div', { display: 'flex', flexWrap: 'wrap', gap: '6px', padding: '8px 12px', borderBottom: '1px solid #e8eaed', background: '#f8f9fa' });
+      for (const [mode, label] of FIX_MODES) {
+        const b = h('button', { border: '0', borderRadius: '4px', background: '#188038', color: '#fff', padding: '5px 10px', cursor: 'pointer', font: 'inherit', fontWeight: '600' }, `✓ ${label}`) as HTMLButtonElement;
+        b.type = 'button';
+        b.className = `correctorcillo-corregir-${mode}`;
+        b.addEventListener('click', () => {
+          const at = panel!.getBoundingClientRect();
+          closePanel();
+          deps.fix!(mode, at.left, at.top - 14);
+        });
+        row.append(b);
+      }
+      items.unshift(row);
+    }
     panel.replaceChildren(top, ...items);
   };
 
