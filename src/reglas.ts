@@ -487,12 +487,10 @@ export function atSentenceStart(text: string, start: number): boolean {
   return !(before.trimEnd().endsWith('.') && ABBR.has(last));
 }
 
-// Corrección suave: sin exigir mayúscula al empezar (ni en las sugerencias) y sin las marcas de estilo.
+// Corrección suave: sin las marcas de estilo. La mayúscula al empezar y después del punto se exige siempre.
 export function applyLevel<T extends Range>(ranges: T[], level: 'estricto' | 'suave'): T[] {
   if (level === 'estricto') return ranges;
-  return ranges
-    .filter((r) => r.rule !== 'MAYUSCULA_INICIO' && r.kind !== 'style')
-    .map((r) => (r.cap ? { ...r, cap: false, suggestions: r.suggestions?.map((s) => s.charAt(0).toLocaleLowerCase() + s.slice(1)) } : r));
+  return ranges.filter((r) => r.kind !== 'style');
 }
 
 /** known: el diccionario, para las reglas que necesitan saber si una forma existe (sin él, esas reglas no marcan). */

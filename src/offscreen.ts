@@ -1,6 +1,7 @@
 import { readBytes, readModel } from './bigram';
 import { createEngine, handleRequest, type Request, type SpellEngine } from './engine';
 import { createForeignEngine } from './foreign';
+import type { Range } from './check';
 import { combine } from './combo';
 import { cleanLang, DICTS, LANGS, type Base, type Lang } from './idioma';
 import { loadModule } from 'hunspell-asm';
@@ -8,14 +9,15 @@ import { parseComas } from './comas';
 import { parseOpeners } from './openers';
 import { rewriteChecked, type AIGlobals, type Tone } from './ia';
 import { ASK_ERRORS, type PromptGlobals } from './analisis';
-import { checkCoherence } from './coherencia';
+import { checkCoherence, coherenceHistory } from './coherencia';
 import { wordsAround } from './context';
 import { CHROME_AI, cleanFixMode, fixModels, fixParagraph } from './corregir';
-import { aiGlobalsFor, cleanEngine, isGemma, ollamaModels, type AiChoice } from './ollama';
+import { aiGlobalsFor, cleanEngine, isGemma, ollamaModels, warmModel, type AiChoice } from './ollama';
 import { ruleOf } from './reglas';
 import { createProofreader } from './redaccion';
 import { parseThesaurus, synonyms, type Thesaurus } from './sinonimos';
 import { translateLong } from './textos';
+import { createTurn } from './turno';
 
 async function load(): Promise<SpellEngine> {
   const [aff, dic] = await Promise.all([
@@ -121,11 +123,13 @@ const choiceOf = (raw: unknown): AiChoice => {
   return { engine: cleanEngine(o.engine), model: typeof o.model === 'string' ? o.model : '' };
 };
 const globalsFor = (raw: unknown) => aiGlobalsFor(choiceOf(raw), globalThis as AIGlobals);
-let proofreader = { key: '', p: createProofreader() };
+// La redacción y la coherencia van de a una; la coherencia pasa adelante de las oraciones que faltan.
+const turn = createTurn();
+let proofreader = { key: '', p: createProofreader(undefined, turn) };
 const proofreaderFor = (raw: unknown) => {
   const c = choiceOf(raw);
   const key = c.engine === 'chrome' ? 'chrome' : `${c.engine}:${c.model}`;
-  if (proofreader.key !== key) proofreader = { key, p: createProofreader(globalsFor(raw) as Parameters<typeof createProofreader>[0]) };
+  if (proofreader.key !== key) proofreader = { key, p: createProofreader(globalsFor(raw) as Parameters<typeof createProofreader>[0], turn) };
   return proofreader.p;
 };
 
@@ -141,6 +145,18 @@ async function fixGlobals(msg: { fixModel?: unknown }): Promise<PromptGlobals> {
   const { chosen } = await fixChoice(msg);
   return (chosen === CHROME_AI ? globalThis : aiGlobalsFor({ engine: isGemma(chosen) ? 'gemma' : 'qwen', model: chosen }, globalThis as AIGlobals)) as PromptGlobals;
 }
+
+// Cargar el modelo de la coherencia mientras se escribe. Si se usó hace poco, sigue cargado.
+const WARM_FOR = 10 * 60_000;
+let warm = { model: '', at: 0 };
+async function warmUp(msg: { fixModel?: unknown }): Promise<void> {
+  const { chosen } = await fixChoice(msg);
+  if (chosen === CHROME_AI || (warm.model === chosen && Date.now() - warm.at < WARM_FOR)) return;
+  warm = { model: chosen, at: Date.now() };
+  await turn(() => warmModel(chosen, coherenceHistory()), true).catch(() => (warm = { model: '', at: 0 }));
+}
+// La revisión de coherencia en curso: si llega otra (el texto cambió), la anterior ya no sirve y se corta.
+let reviewing: AbortController | undefined;
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg || msg.target !== 'offscreen') return;
@@ -201,11 +217,22 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     const text = msg.text;
     // Las instrucciones y los ejemplos están pensados para el español.
     if (LANGS[lang].bases[0] !== 'es') return void sendResponse({ ok: false, message: 'La coherencia se revisa solo en español.' });
+    reviewing?.abort();
+    const mine = (reviewing = new AbortController());
+    const onRanges = (ranges: Range[]) => void chrome.runtime.sendMessage({ type: 'coherencePart', dest: msg.dest, text, ranges }).catch(() => undefined);
     void fixGlobals(msg)
-      .then((g) => checkCoherence(g, text))
+      .then((g) => turn(async () => (mine.signal.aborted ? { ok: false as const, error: 'fallo' as const, detail: 'el texto cambió' } : checkCoherence(g, text, { signal: mine.signal, ...(msg.dest ? { onRanges } : {}) })), true))
+      .then((r) => {
+        if (r.ok) warm = { ...warm, at: Date.now() };
+        return r;
+      })
       .then((r) => sendResponse(r.ok ? { ok: true, ranges: r.value } : { ok: false, message: ASK_ERRORS[r.error] + (r.detail ? ` (${r.detail})` : '') }))
       .catch((err: unknown) => sendResponse({ ok: false, message: String(err) }));
     return true;
+  }
+  if (msg.type === 'warm') {
+    if (LANGS[lang].bases[0] === 'es') void warmUp(msg);
+    return;
   }
   if (msg.type === 'fixModels') {
     void fixChoice(msg).then(sendResponse).catch(() => sendResponse({ models: [], chosen: CHROME_AI }));

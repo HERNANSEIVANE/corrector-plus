@@ -25,7 +25,8 @@ export const cleanChoice = (r: Record<string, unknown>): AiChoice => {
 type Fetch = typeof fetch;
 type Msg = { role: string; content: string };
 type Avail = 'unavailable' | 'downloadable' | 'downloading' | 'available';
-export type LMSession = { prompt(text: string, o?: { responseConstraint?: object }): Promise<string>; clone(): Promise<LMSession>; destroy(): void };
+type PromptOpts = { responseConstraint?: object; onText?: (soFar: string) => void; signal?: AbortSignal };
+export type LMSession = { prompt(text: string, o?: PromptOpts): Promise<string>; clone(): Promise<LMSession>; destroy(): void };
 export type LMFactory = { availability(o?: object): Promise<Avail>; create(o?: object): Promise<LMSession> };
 
 /** Modelos instalados en Ollama; vacío si no está corriendo. */
@@ -113,6 +114,46 @@ export async function pullModel(model: string, onProgress: (pct: number) => void
 export const contextFor = (messages: Msg[]): number | undefined =>
   messages.reduce((n, m) => n + m.content.length, 0) > 2800 ? 8192 : undefined;
 
+type ChatPart = { message?: { content?: string }; error?: string };
+
+/** La respuesta a medida que la IA la escribe: una línea de JSON por pedacito. */
+async function readStream(body: ReadableStream<Uint8Array>, onText: (soFar: string) => void): Promise<string> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let rest = '';
+  let out = '';
+  const line = (raw: string) => {
+    if (!raw.trim()) return;
+    const part = JSON.parse(raw) as ChatPart;
+    if (part.error) throw new Error(part.error);
+    if (!part.message?.content) return;
+    out += part.message.content;
+    onText(out);
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    rest += decoder.decode(value, { stream: !done });
+    const lines = rest.split('\n');
+    rest = lines.pop() ?? '';
+    lines.forEach(line);
+    if (done) break;
+  }
+  line(rest);
+  return out;
+}
+
+/** Deja el modelo cargado y las instrucciones ya leídas: el pedido de verdad solo tiene que leer el texto. */
+export async function warmModel(model: string, history: Msg[], f: Fetch = fetch): Promise<void> {
+  const messages = [...history, { role: 'user', content: '.' }];
+  const num_ctx = contextFor(messages);
+  const r = await f(`${OLLAMA_URL}/api/chat`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model, messages, stream: false, options: { num_predict: 1, ...(num_ctx ? { num_ctx } : {}) }, keep_alive: '30m' }),
+  });
+  if (!r.ok) throw new Error(`Ollama respondió ${r.status}`);
+}
+
 type CreateOpts = { initialPrompts?: Msg[]; temperature?: number; topK?: number };
 
 /** Un modelo de Ollama con la forma de la Prompt API de Chrome. */
@@ -123,13 +164,13 @@ export function ollamaLM(model: string, f: Fetch = fetch): LMFactory {
       const r = await f(`${OLLAMA_URL}/api/chat`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
+        ...(o?.signal ? { signal: o.signal } : {}),
         // keep_alive: el modelo queda cargado un rato y la oración siguiente no espera.
         // Con responseConstraint (como en la IA de Chrome), Ollama responde con esa forma de JSON.
-        body: JSON.stringify({ model, messages, stream: false, options: { ...options, ...(contextFor(messages) ? { num_ctx: contextFor(messages) } : {}) }, keep_alive: '30m', ...(o?.responseConstraint ? { format: o.responseConstraint } : {}) }),
+        body: JSON.stringify({ model, messages, stream: !!o?.onText, options: { ...options, ...(contextFor(messages) ? { num_ctx: contextFor(messages) } : {}) }, keep_alive: '30m', ...(o?.responseConstraint ? { format: o.responseConstraint } : {}) }),
       });
       if (!r.ok) throw new Error(`Ollama respondió ${r.status}`);
-      const data = (await r.json()) as { message?: { content?: string } };
-      const out = data.message?.content ?? '';
+      const out = o?.onText && r.body ? await readStream(r.body, o.onText) : (((await r.json()) as ChatPart).message?.content ?? '');
       history.push({ role: 'user', content: text }, { role: 'assistant', content: out });
       return out;
     },
