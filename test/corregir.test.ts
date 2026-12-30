@@ -60,6 +60,11 @@ describe('el tuit que quedó mal escrito', () => {
     const s = 'Ayer la vecina de mi casa me dijo de que los chicos que juega en la plaza de la esquina no quiere volver a su casa temprano porque hace calor';
     const ok = s.replace('dijo de que', 'dijo que').replace('juega', 'juegan').replace('quiere', 'quieren');
     expect(correctionRanges({ start: 0, text: s }, ok, () => []).length).toBe(3);
+    // Hasta diez en una oración de cincuenta palabras o más; con once se descarta.
+    const long = (bad: number) => Array.from({ length: 60 }, (_, i) => (i % 5 === 0 && i / 5 < bad ? 'mal' : `palabra${i}`)).join(' ');
+    const fixed = (bad: number) => long(bad).replace(/mal/g, 'bien');
+    expect(correctionRanges({ start: 0, text: long(10) }, fixed(10), () => []).length).toBe(10);
+    expect(correctionRanges({ start: 0, text: long(11) }, fixed(11), () => [])).toEqual([]);
   });
 });
 
