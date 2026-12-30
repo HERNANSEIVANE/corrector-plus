@@ -55,8 +55,12 @@ export function createBadge(doc: Document, deps: BadgeDeps): Badge {
     if (panel) {
       const w = Math.min(340, (win?.innerWidth ?? 400) - 16);
       panel.style.width = `${w}px`;
-      panel.style.left = `${Math.max(8, Math.min(r.right - w, (win?.innerWidth ?? 0) - w - 8))}px`;
-      const below = r.bottom + 6;
+      // Si el contador quedó afuera del campo, el panel se abre pegado a él y sin taparlo.
+      const out = spot.outside && !spot.hidden;
+      const from = out && spot.right < r.right - SIZE ? spot.right - SIZE : r.right - w;
+      panel.style.left = `${Math.max(8, Math.min(from, (win?.innerWidth ?? 0) - w - 8))}px`;
+      const below = Math.max(r.bottom, out ? spot.top + SIZE : 0) + 6;
+      const above = Math.min(r.top, out ? spot.top : Infinity);
       const room = (win?.innerHeight ?? 800) - below;
       if (room >= 220) {
         panel.style.top = `${below}px`;
@@ -64,8 +68,8 @@ export function createBadge(doc: Document, deps: BadgeDeps): Badge {
         panel.style.maxHeight = `${Math.min(380, room - 8)}px`;
       } else {
         panel.style.top = '';
-        panel.style.bottom = `${(win?.innerHeight ?? 800) - r.top + 6}px`;
-        panel.style.maxHeight = `${Math.min(380, r.top - 14)}px`;
+        panel.style.bottom = `${(win?.innerHeight ?? 800) - above + 6}px`;
+        panel.style.maxHeight = `${Math.min(380, above - 14)}px`;
       }
     }
   };

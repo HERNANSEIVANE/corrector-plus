@@ -62,6 +62,40 @@ describe('contador y botón de plantillas en la esquina', () => {
     }
   });
 
+  // WhatsApp: el campo está pegado abajo y arriba están los mensajes.
+  const chat = (busyFrom: number, control = false) => {
+    const el = field(480, window.innerHeight - 30);
+    const msg = document.createElement(control ? 'button' : 'span');
+    msg.textContent = 'el último mensaje';
+    document.body.append(msg);
+    (Range.prototype as unknown as { getClientRects?: () => DOMRect[] }).getClientRects = function (this: Range) {
+      return msg.contains(this.startContainer) ? [rect(busyFrom, window.innerHeight - 70, 500, window.innerHeight - 34)] : [rect(4, window.innerHeight - 24, 480, window.innerHeight - 6)];
+    };
+    (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = (x) => (x >= busyFrom ? [msg, document.body] : [document.body]);
+    return el;
+  };
+  const done = () => delete (document as unknown as { elementsFromPoint?: unknown }).elementsFromPoint;
+
+  it('si arriba hay un mensaje, se corren al costado en vez de esconderse', () => {
+    try {
+      const s = cornerSpot(chat(300));
+      expect(s.hidden).toBeFalsy();
+      expect(s.right).toBeLessThanOrEqual(303);
+      expect(s.top).toBe(window.innerHeight - 30 - 22 - 4);
+    } finally {
+      done();
+    }
+  });
+
+  it('si todo el borde es texto, se ven igual; si son botones, no los tapan', () => {
+    try {
+      expect(cornerSpot(chat(0)).hidden).toBeFalsy();
+      expect(cornerSpot(chat(0, true)).hidden).toBe(true);
+    } finally {
+      done();
+    }
+  });
+
   it('si abajo está libre, van abajo', () => {
     const el = docsTitle();
     (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = () => [document.body];
