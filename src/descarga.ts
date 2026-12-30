@@ -32,7 +32,7 @@ export function createDownloader(chrome: AIGlobals, soon = 400) {
 }
 
 export const downloadText = (pct = 0) =>
-  pct >= 100 ? 'Ya se bajó la IA de Chrome: la está preparando…' : `Bajando la IA de Chrome (una sola vez, varios GB)… ${pct}%. Podés seguir con otra cosa: cuando termina, sigue sola.`;
+  pct >= 100 ? 'Ya se bajó la IA de Chrome: la está preparando…' : `Bajando la IA de Chrome (una sola vez, varios GB)… ${pct}%. Si dejás esto abierto, al terminar sigue solo; si lo cerrás, la descarga continúa igual.`;
 
 /** Espera a que esté. Devuelve '' si se puede seguir, o por qué no se pudo bajar. */
 export async function waitReady(ask: () => Promise<AiReady | undefined>, show: (text: string) => void, alive: () => boolean, every = 1500): Promise<string> {
