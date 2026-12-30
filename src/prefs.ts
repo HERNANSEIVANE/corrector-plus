@@ -11,7 +11,7 @@ export const LEARNED_KEY = 'learned';
 export const RULES_OFF_KEY = 'reglasApagadas';
 export const IGNORED_KEY = 'reglasIgnoradas';
 export const LANG_KEY = 'idioma';
-// Nivel de corrección: «estricto» marca todo; «suave» no exige mayúscula al empezar ni marca lo de estilo.
+// Nivel de corrección: «estricto» marca todo; «suave» no marca lo de estilo.
 export const LEVEL_KEY = 'nivel';
 export type Level = 'estricto' | 'suave';
 export const cleanLevel = (v: unknown): Level => (v === 'suave' ? 'suave' : 'estricto');

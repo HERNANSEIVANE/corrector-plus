@@ -69,6 +69,9 @@ export type MenuOpts = {
 
 let open: { el: HTMLElement; off: () => void } | null = null;
 
+/** Lo que dice la tarjeta abierta; vacío si no hay ninguna. */
+export const menuText = () => open?.el.textContent ?? '';
+
 export function closeMenu(): void {
   if (!open) return;
   open.off();

@@ -169,14 +169,30 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     })().catch((err: unknown) => sendResponse({ ok: false, error: String(err) }));
     return true;
   }
+  // Se empezó a escribir: la IA de la coherencia se va cargando (si el aviso está prendido).
+  if (msg.type === 'warm') {
+    void (async () => {
+      if ((await rulesOff).has(RULE_SENTIDO)) return;
+      await ensureOffscreen();
+      const fixModel = (await chrome.storage.local.get(FIX_MODEL_KEY))[FIX_MODEL_KEY];
+      await chrome.runtime.sendMessage({ target: 'offscreen', type: 'warm', fixModel, lang: await lang });
+    })().catch(() => undefined);
+    return;
+  }
+  // La frase señalada, antes de que la IA termine: se le pasa a la página que la pidió.
+  if (msg.type === 'coherencePart') {
+    if (msg.dest?.tab !== undefined) void chrome.tabs.sendMessage(msg.dest.tab, { type: 'coherencePart', text: msg.text, ranges: msg.ranges }, { frameId: msg.dest.frame ?? 0 }).catch(() => undefined);
+    return;
+  }
   // Coherencia: sola mientras se escribe (se apaga como cualquier regla) o cuando se la piden con el botón.
   if (msg.type === 'coherence' && typeof msg.text === 'string') {
+    const from = sender as { tab?: { id?: number }; frameId?: number };
     const awake = keepAwake();
     void (async () => {
       if (!msg.force && (await rulesOff).has(RULE_SENTIDO)) return sendResponse({ ok: true, ranges: [] });
       await ensureOffscreen();
       const fixModel = (await chrome.storage.local.get(FIX_MODEL_KEY))[FIX_MODEL_KEY];
-      sendResponse(await chrome.runtime.sendMessage({ target: 'offscreen', type: 'coherence', text: msg.text, fixModel, lang: await lang }));
+      sendResponse(await chrome.runtime.sendMessage({ target: 'offscreen', type: 'coherence', text: msg.text, fixModel, lang: await lang, dest: { tab: from.tab?.id, frame: from.frameId } }));
     })().catch((err: unknown) => sendResponse({ ok: false, message: String(err) })).finally(() => clearInterval(awake));
     return true;
   }

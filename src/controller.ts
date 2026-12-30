@@ -6,14 +6,14 @@ import { editableHost, readField } from './field';
 import { createBadge, type Badge } from './badge';
 import { canDisable, ruleOf } from './reglas';
 import { REWRITE_ERRORS, type RewriteResult, type Tone } from './ia';
-import { closeMenu, errorAt, openCard, openMenu } from './menu';
+import { closeMenu, errorAt, menuText, openCard, openMenu } from './menu';
 import { caretOffset, mapEditable } from './offsets';
 import { createPainter, type Painter } from './paint';
 import { replaceInField, selectInField } from './replaceField';
 import { createScheduler } from './scheduler';
 import { shiftRanges } from './shift';
 import { RULE_IA } from './redaccion';
-import { COHERENCE_MAX, RULE_SENTIDO, type CoherenceReply } from './coherencia';
+import { COHERENCE_MAX, RULE_SENTIDO, WAITING_REASON, type CoherenceReply } from './coherencia';
 import { porCuadro } from './cuadro';
 
 export type Ports = {
@@ -37,7 +37,10 @@ export type Ports = {
   // Redacción completa con la IA de Chrome (palabras que faltan o sobran); llega después de la revisión común.
   proofread?(text: string): Promise<Range[]>;
   // ¿Es coherente? force: lo pidió la persona con el botón (aunque el aviso automático esté apagado).
-  coherence?(text: string, force?: boolean): Promise<CoherenceReply>;
+  // early: las frases señaladas antes de que la IA termine de escribir el motivo.
+  coherence?(text: string, force?: boolean, early?: (ranges: Range[]) => void): Promise<CoherenceReply>;
+  // Se empezó a escribir: conviene ir cargando la IA de la coherencia.
+  warm?(): void;
   // Traducir lo seleccionado (IA de Chrome) y abrir la página «Traducir y parafrasear» con un texto.
   translate?(text: string, to: string): Promise<{ ok: true; text: string } | { ok: false; message: string }>;
   openTools?(text: string, mode: 'traducir' | 'parafrasear'): Promise<void>;
@@ -192,30 +195,43 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
     }
   };
 
-  // Coherencia: de a un pedido por vez, solo si el texto cambió y tiene de qué contradecirse.
+  // Coherencia: solo si el texto cambió y tiene de qué contradecirse.
   let senseDone = '';
-  let senseBusy = false;
-  const showSense = (el: Element, text: string, found: Range[]) => {
+  // El texto que la IA está revisando ahora: si cambia, el pedido nuevo corta al anterior.
+  let senseAsked = '';
+  let senseRun = 0;
+  // La tarjeta abierta sobre una frase cuyo motivo todavía no llegó.
+  let pendingCard: { me: MouseEvent; start: number } | null = null;
+  const showSense = (el: Element, text: string, found: Range[], done = true) => {
     if (host !== el || readField(el).text !== text || text !== lastText) return;
-    senseDone = text;
+    if (done) senseDone = text;
     ranges = withAi(ranges.filter((r) => r.rule !== RULE_SENTIDO), notSkipped(el, text, found));
     paint(el, ranges);
+    if (!done || !pendingCard) return;
+    // Llegó el motivo con la tarjeta abierta: se completa ahí mismo.
+    const { me, start } = pendingCard;
+    pendingCard = null;
+    const err = ranges.find((r) => r.rule === RULE_SENTIDO && r.start === start);
+    if (!menuText().includes(WAITING_REASON)) return;
+    if (err) showCard(me, err, true);
+    else closeMenu();
   };
   const reviewSense = async () => {
     const el = host;
-    if (!el || !ports.coherence || senseBusy) return;
+    if (!el || !ports.coherence) return;
     const { text } = readField(el);
-    if (text === senseDone || text.length > COHERENCE_MAX || (text.match(/[\p{L}\p{M}]+/gu) ?? []).length < 10) return;
-    senseBusy = true;
+    if (text === senseDone || text === senseAsked || text.length > COHERENCE_MAX || (text.match(/[\p{L}\p{M}]+/gu) ?? []).length < 10) return;
+    const my = ++senseRun;
+    senseAsked = text;
     try {
-      const res = await ports.coherence(text);
-      if (res.ok) showSense(el, text, res.ranges);
+      const res = await ports.coherence(text, false, (found) => {
+        if (my === senseRun) showSense(el, text, found, false);
+      });
+      if (res.ok && my === senseRun) showSense(el, text, res.ranges);
     } catch (err) {
       console.warn('[correctorcillo] revisión de coherencia fallida', err);
     } finally {
-      senseBusy = false;
-      // Se siguió escribiendo mientras la IA pensaba: se revisa lo nuevo.
-      if (host && readField(host).text !== text) senseScheduler.touch();
+      if (my === senseRun) senseAsked = '';
     }
   };
 
@@ -258,7 +274,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
     void reviewAi();
   });
 
-  const senseScheduler = createScheduler(3000, () => {
+  const senseScheduler = createScheduler(1500, () => {
     void reviewSense();
   });
 
@@ -308,6 +324,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
     if (!inHost(origin(ev))) return;
     if (ev.type === 'input') sawInput = true;
     hidePill();
+    if (!edited.has(host!)) ports.warm?.();
     edited.add(host!);
     closeMenu();
     refresh();
@@ -351,6 +368,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
     const el = host!;
     const prev = prevWord(readField(el).text, err.start);
     const known = err.suggestions ?? [];
+    pendingCard = err.rule === RULE_SENTIDO && err.message?.endsWith(WAITING_REASON) ? { me, start: err.start } : null;
     // Las de contexto, reglas y puntuación ya vienen calculadas; a las comunes se suman las del corrector.
     const plain = !err.kind || err.kind === 'spell';
     const asked = plain ? ports.suggest(err.word, wordsAround(readField(el).text, err.start, err.end)) : Promise.resolve([] as string[]);

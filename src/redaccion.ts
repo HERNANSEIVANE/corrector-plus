@@ -3,6 +3,7 @@
 // La IA devuelve la oración corregida; acá se compara con la original y cada diferencia chica se
 // marca como un hallazgo de gramática con su corrección. Si la IA reescribe de más (muchos cambios),
 // inventa palabras o toca solo tildes y mayúsculas (eso ya lo ven las otras reglas), no se marca nada.
+import type { Turn } from './turno';
 import type { Range } from './check';
 
 export const RULE_IA = 'IA_REDACCION';
@@ -174,7 +175,7 @@ type LM = { availability(o?: object): Promise<string>; create(o?: object): Promi
 
 // Una sesión base por idioma (con la consigna y los ejemplos); cada oración va en un clon, así no se
 // arrastra el historial. De a una por vez: el modelo local no atiende pedidos en paralelo.
-export function createProofreader(g: { LanguageModel?: LM } = globalThis as { LanguageModel?: LM }) {
+export function createProofreader(g: { LanguageModel?: LM } = globalThis as { LanguageModel?: LM }, turn: Turn = (run) => run()) {
   const bases = new Map<string, Promise<Session | null>>();
   const cache = new Map<string, string>();
   let queue: Promise<unknown> = Promise.resolve();
@@ -208,7 +209,7 @@ export function createProofreader(g: { LanguageModel?: LM } = globalThis as { La
     if (!base) return null;
     const s = base.clone ? await base.clone() : base;
     try {
-      const out = (await s.prompt(sentence)).trim().replace(/^["«“](.*)["»”]$/s, '$1').trim();
+      const out = (await turn(() => s.prompt(sentence))).trim().replace(/^["«“](.*)["»”]$/s, '$1').trim();
       if (cache.size > 500) cache.delete(cache.keys().next().value!);
       cache.set(key, out);
       return out;

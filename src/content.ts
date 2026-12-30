@@ -3,6 +3,7 @@ import { startTemplates } from './plantillas-ui';
 import type { Response } from './engine';
 import type { RewriteResult } from './ia';
 import type { FixOne } from './corregir';
+import type { Range } from './check';
 import type { CoherenceReply } from './coherencia';
 import { isOff, pageHost, parseActive, parseMode, parseSites, runsHere, SITES_MODE_KEY, SITES_OFF_KEY, SITES_ON_KEY } from './sitios';
 import { collectThread, progressBox, readPost, statusOf, threadText, visibleText } from './hilos';
@@ -16,6 +17,9 @@ async function ask(msg: object): Promise<Response | { ok: boolean }> {
     return { ok: false, error: 'unavailable' };
   }
 }
+
+// Quién espera las frases que la IA señala antes de terminar.
+let coherenceWaiting: { text: string; early: (ranges: Range[]) => void } | undefined;
 
 const ports: Ports = {
   async check(text) {
@@ -60,8 +64,14 @@ const ports: Ports = {
     const res = (await ask({ type: 'fixModels', ...(model ? { model } : {}) })) as { models?: string[]; chosen?: string } | undefined;
     return { models: res?.models ?? [], chosen: res?.chosen ?? 'chrome' };
   },
-  async coherence(text, force) {
+  warm() {
+    void chrome.runtime.sendMessage({ type: 'warm' }).catch(() => undefined);
+  },
+  async coherence(text, force, early) {
+    const waiting = early && { text, early };
+    if (waiting) coherenceWaiting = waiting;
     const res = (await ask({ type: 'coherence', text, force })) as CoherenceReply | undefined;
+    if (coherenceWaiting === waiting) coherenceWaiting = undefined;
     return res ?? { ok: false, message: 'Navaja Suiza no respondió. Recargá la página y probá de nuevo.' };
   },
   async proofread(text) {
@@ -98,6 +108,7 @@ document.addEventListener(
   true,
 );
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg?.type === 'coherencePart' && coherenceWaiting && coherenceWaiting.text === msg.text) coherenceWaiting.early(msg.ranges as Range[]);
   if (msg?.type === 'selection') sendResponse({ text: lastSelection });
   if (msg?.type === 'publicacion') sendResponse({ url: statusOf(lastPost)?.url });
   // Hilo de X: si esta página es la de la publicación, se lee; si no, se contesta cuál hay que abrir.

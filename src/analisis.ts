@@ -28,7 +28,10 @@ export function parseJson(out: string): unknown {
   }
 }
 
-export async function askJson<T>(g: PromptGlobals, system: string, user: string, schema: object, read: (v: unknown) => T | null, examples: ReadonlyArray<readonly [string, string]> = []): Promise<AskResult<T>> {
+// onText: lo que va escribiendo la IA, antes de terminar (solo con los modelos locales). signal: para cortar el pedido.
+export type Live = { onText?: (soFar: string) => void; signal?: AbortSignal };
+
+export async function askJson<T>(g: PromptGlobals, system: string, user: string, schema: object, read: (v: unknown) => T | null, examples: ReadonlyArray<readonly [string, string]> = [], live: Live = {}): Promise<AskResult<T>> {
   const LM = g.LanguageModel;
   if (!LM) return { ok: false, error: 'sin-ia' };
   try {
@@ -41,7 +44,10 @@ export async function askJson<T>(g: PromptGlobals, system: string, user: string,
     );
     try {
       // responseConstraint: la IA de Chrome (y Qwen por Ollama) responden con esa forma de JSON.
-      const out = await s.prompt(user, { responseConstraint: schema }).catch(() => s.prompt(user));
+      const out = await s.prompt(user, { responseConstraint: schema, ...live }).catch((err: unknown) => {
+        if (live.signal?.aborted) throw err;
+        return s.prompt(user);
+      });
       let value: T | null = null;
       try {
         value = read(parseJson(out));

@@ -208,8 +208,8 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
     void area.set({ [LANG_KEY]: next }).then(() => say(`Idioma: ${LANGS[next].label}.`));
   });
 
-  // Nivel de corrección: estricto (todo) o suave (sin mayúscula obligatoria al empezar ni estilo).
-  const levelSelect = h('select', { id: 'nivel' }, h('option', { value: 'estricto', textContent: 'Estricto: marca todo' }), h('option', { value: 'suave', textContent: 'Suave: sin mayúscula obligatoria al empezar ni detalles de estilo' }));
+  // Nivel de corrección: estricto (todo) o suave (sin lo de estilo).
+  const levelSelect = h('select', { id: 'nivel' }, h('option', { value: 'estricto', textContent: 'Estricto: marca todo' }), h('option', { value: 'suave', textContent: 'Suave: sin detalles de estilo' }));
   levelSelect.setAttribute('aria-label', 'Nivel de corrección');
   levelSelect.value = cleanLevel((await area.get(LEVEL_KEY))[LEVEL_KEY]);
   levelSelect.addEventListener('change', () => {
@@ -643,7 +643,7 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
       ),
       section('nivel-sec', h('h2', { textContent: 'Nivel de corrección' }),
         h('div', { className: 'fila' }, levelSelect),
-        h('p', { className: 'ayuda', textContent: 'Estricto marca todo, incluida la mayúscula al empezar un texto, un párrafo o después de un punto. Suave es para chats y mensajes informales: no exige esa mayúscula (ni la pone en las sugerencias) y no marca detalles de estilo como espacios dobles. La ortografía, los acentos y la gramática se revisan igual.' }),
+        h('p', { className: 'ayuda', textContent: 'Estricto marca todo. Suave es para chats y mensajes informales: no marca detalles de estilo como espacios dobles. La ortografía, los acentos, la gramática y la mayúscula al empezar y después del punto se revisan siempre.' }),
         h('div', { className: 'fila' }, h('label', {}, senseBox, ' Avisar si lo que escribo no es coherente (con IA)')),
         h('p', { className: 'ayuda', textContent: 'Marca con una línea violeta lo que se contradice, no se sigue de lo anterior o no tiene sentido. Aparece unos segundos después de dejar de escribir.' }),
       ),
