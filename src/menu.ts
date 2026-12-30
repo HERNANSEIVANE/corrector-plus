@@ -1,15 +1,20 @@
+import { RULE_SENTIDO } from './coherencia';
 import type { Range } from './check';
 
 const MENU_CLASS = 'correctorcillo-menu';
 
 export function errorAt(ranges: readonly Range[], offset: number): Range | undefined {
-  return ranges.find((r) => offset >= r.start && offset <= r.end);
+  // Una frase marcada por incoherente puede tener adentro una palabra mal escrita: gana la más corta.
+  let best: Range | undefined;
+  for (const r of ranges) if (offset >= r.start && offset <= r.end && (!best || r.end - r.start < best.end - best.start)) best = r;
+  return best;
 }
 
 // Categoría, color y explicación de cada hallazgo, como las tarjetas de LanguageTool.
-export const COLORS = { spell: '#d93025', grammar: '#e37400', style: '#1a73e8' } as const;
+export const COLORS = { spell: '#d93025', grammar: '#e37400', style: '#1a73e8', sense: '#7b1fa2' } as const;
 
 export function category(r: Range): { label: string; color: string } {
+  if (r.rule === RULE_SENTIDO) return { label: 'Coherencia', color: COLORS.sense };
   switch (r.kind) {
     case 'grammar':
       return { label: 'Gramática', color: COLORS.grammar };

@@ -21,6 +21,8 @@ export type BadgeDeps = {
   ignore?(r: Range): void;
   // Corregir todo el campo de una vez (abre su tarjeta en ese lugar).
   fix?(mode: FixMode, x: number, y: number): void;
+  // Revisar ahora si lo escrito es coherente.
+  sense?(x: number, y: number): void;
 };
 
 const BADGE = 'correctorcillo-badge';
@@ -111,7 +113,7 @@ export function createBadge(doc: Document, deps: BadgeDeps): Badge {
       item.className = 'correctorcillo-item';
       const line = h('div', { display: 'flex', gap: '6px', alignItems: 'baseline' });
       line.append(h('span', { fontSize: '10px', fontWeight: '700', textTransform: 'uppercase', color }, label));
-      line.append(h('span', { fontWeight: '600', color: '#202124', whiteSpace: 'pre' }, `«${r.word}»`));
+      line.append(h('span', { fontWeight: '600', color: '#202124', whiteSpace: 'pre-wrap', minWidth: '0' }, `«${r.word}»`));
       item.append(line, h('div', { color: '#5f6368', margin: '2px 0 4px' }, explain(r)));
       const chips = h('div', { display: 'flex', flexWrap: 'wrap', gap: '4px' });
       const fill = (list: string[]) => {
@@ -143,14 +145,16 @@ export function createBadge(doc: Document, deps: BadgeDeps): Badge {
     });
     if (deps.fix) {
       const row = h('div', { display: 'flex', flexWrap: 'wrap', gap: '6px', padding: '8px 12px', borderBottom: '1px solid #e8eaed', background: '#f8f9fa' });
-      for (const [mode, label] of FIX_MODES) {
-        const b = h('button', { border: '0', borderRadius: '4px', background: '#188038', color: '#fff', padding: '5px 10px', cursor: 'pointer', font: 'inherit', fontWeight: '600' }, `✓ ${label}`) as HTMLButtonElement;
+      const jobs: Array<[string, string, (x: number, y: number) => void]> = FIX_MODES.map(([mode, label]) => [`corregir-${mode}`, `✓ ${label}`, (x, y) => deps.fix!(mode, x, y)]);
+      if (deps.sense) jobs.push(['sentido', '¿Tiene sentido?', deps.sense]);
+      for (const [id, label, run] of jobs) {
+        const b = h('button', { border: '0', borderRadius: '4px', background: id === 'sentido' ? COLORS.sense : '#188038', color: '#fff', padding: '5px 10px', cursor: 'pointer', font: 'inherit', fontWeight: '600' }, label) as HTMLButtonElement;
         b.type = 'button';
-        b.className = `correctorcillo-corregir-${mode}`;
+        b.className = `correctorcillo-${id}`;
         b.addEventListener('click', () => {
           const at = panel!.getBoundingClientRect();
           closePanel();
-          deps.fix!(mode, at.left, at.top - 14);
+          run(at.left, at.top - 14);
         });
         row.append(b);
       }

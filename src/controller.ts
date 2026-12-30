@@ -13,6 +13,7 @@ import { replaceInField, selectInField } from './replaceField';
 import { createScheduler } from './scheduler';
 import { shiftRanges } from './shift';
 import { RULE_IA } from './redaccion';
+import { COHERENCE_MAX, RULE_SENTIDO, type CoherenceReply } from './coherencia';
 import { porCuadro } from './cuadro';
 
 export type Ports = {
@@ -35,6 +36,8 @@ export type Ports = {
   rewrite?(text: string, tone: Tone): Promise<RewriteResult>;
   // Redacción completa con la IA de Chrome (palabras que faltan o sobran); llega después de la revisión común.
   proofread?(text: string): Promise<Range[]>;
+  // ¿Es coherente? force: lo pidió la persona con el botón (aunque el aviso automático esté apagado).
+  coherence?(text: string, force?: boolean): Promise<CoherenceReply>;
   // Traducir lo seleccionado (IA de Chrome) y abrir la página «Traducir y parafrasear» con un texto.
   translate?(text: string, to: string): Promise<{ ok: true; text: string } | { ok: false; message: string }>;
   openTools?(text: string, mode: 'traducir' | 'parafrasear'): Promise<void>;
@@ -125,6 +128,8 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
   const leave = () => {
     scheduler.cancel();
     aiScheduler.cancel();
+    senseScheduler.cancel();
+    senseDone = '';
     seq++;
     closeMenu();
     observer?.disconnect();
@@ -152,12 +157,13 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
       const found = notSkipped(el, text, await ports.check(text));
       if (my !== seq || host !== el) return;
       // Lo que marcó la IA en la pasada anterior se mantiene (corrido con la edición) hasta que vuelva a revisar.
-      const ai = ranges.filter((r) => r.rule === RULE_IA && text.slice(r.start, r.end) === r.word);
+      const ai = ranges.filter((r) => (r.rule === RULE_IA || r.rule === RULE_SENTIDO) && text.slice(r.start, r.end) === r.word);
       ranges = withAi(found, ai);
       lastText = text;
       paint(el, ranges);
       observeField(el, text, found);
       if (ports.proofread) aiScheduler.touch();
+      if (ports.coherence) senseScheduler.touch();
     } catch (err) {
       console.warn('[correctorcillo] revisión fallida', err);
     }
@@ -166,7 +172,8 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
   // Lo de la IA solo donde no marcó nada otra regla (esas son más precisas).
   const withAi = (found: Range[], ai: Range[]) => [
     ...found,
-    ...ai.filter((a) => !found.some((f) => f.start < a.end && a.start < f.end)),
+    // La coherencia abarca frases enteras: convive con los errores de adentro.
+    ...ai.filter((a) => a.rule === RULE_SENTIDO || !found.some((f) => f.rule !== RULE_SENTIDO && f.start < a.end && a.start < f.end)),
   ].sort((a, b) => a.start - b.start);
 
   const reviewAi = async () => {
@@ -182,6 +189,33 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
       paint(el, ranges);
     } catch (err) {
       console.warn('[correctorcillo] revisión de redacción fallida', err);
+    }
+  };
+
+  // Coherencia: de a un pedido por vez, solo si el texto cambió y tiene de qué contradecirse.
+  let senseDone = '';
+  let senseBusy = false;
+  const showSense = (el: Element, text: string, found: Range[]) => {
+    if (host !== el || readField(el).text !== text || text !== lastText) return;
+    senseDone = text;
+    ranges = withAi(ranges.filter((r) => r.rule !== RULE_SENTIDO), notSkipped(el, text, found));
+    paint(el, ranges);
+  };
+  const reviewSense = async () => {
+    const el = host;
+    if (!el || !ports.coherence || senseBusy) return;
+    const { text } = readField(el);
+    if (text === senseDone || text.length > COHERENCE_MAX || (text.match(/[\p{L}\p{M}]+/gu) ?? []).length < 10) return;
+    senseBusy = true;
+    try {
+      const res = await ports.coherence(text);
+      if (res.ok) showSense(el, text, res.ranges);
+    } catch (err) {
+      console.warn('[correctorcillo] revisión de coherencia fallida', err);
+    } finally {
+      senseBusy = false;
+      // Se siguió escribiendo mientras la IA pensaba: se revisa lo nuevo.
+      if (host && readField(host).text !== text) senseScheduler.touch();
     }
   };
 
@@ -222,6 +256,10 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
   // La IA tarda más: espera una pausa más larga en la escritura.
   const aiScheduler = createScheduler(1200, () => {
     void reviewAi();
+  });
+
+  const senseScheduler = createScheduler(3000, () => {
+    void reviewSense();
   });
 
   const inHost = (t: EventTarget | null): t is Element =>
@@ -435,6 +473,37 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
     pill = null;
   }
 
+  // «¿Tiene sentido?»: la misma revisión, pedida en el momento y con la respuesta a la vista.
+  const openSense = (el: Element, x: number, y: number) => {
+    const { text } = readField(el);
+    openCard({
+      doc: el.ownerDocument,
+      x,
+      y,
+      color: '#7b1fa2',
+      label: '¿Tiene sentido?',
+      sticky: true,
+      build(c) {
+        const say = (...lines: Array<[string, Partial<CSSStyleDeclaration>?]>) => {
+          c.clear();
+          for (const [t, css] of lines) c.note(t, css);
+          c.action('Cerrar', () => undefined);
+        };
+        if (!text.trim()) return say(['Todavía no hay nada escrito.']);
+        if (text.length > COHERENCE_MAX) return say([`Puedo revisar hasta ${COHERENCE_MAX} caracteres (este texto tiene ${text.length}).`]);
+        say(['Revisando si es coherente… (puede tardar medio minuto)', { color: '#5f6368', fontStyle: 'italic' }]);
+        void ports.coherence!(text, true).then((res) => {
+          if (!c.el.isConnected) return;
+          if (!res.ok) return say([res.message, { color: '#b3261e' }]);
+          showSense(el, text, res.ranges);
+          if (!res.ranges.length) say(['No encontré incoherencias: lo que escribiste tiene sentido. ✓', { color: '#188038' }]);
+          else say(...res.ranges.flatMap((r): Array<[string, Partial<CSSStyleDeclaration>?]> => [[`«${r.word}»`, { fontWeight: '600', padding: '6px 12px 0' }], [r.message ?? '']]));
+          c.place();
+        });
+      },
+    });
+  };
+
   // Cada párrafo cambiado se reemplaza por separado, del último al primero: así no se rompen los renglones del campo.
   const replaceParagraphs = async (el: Element, start: number, original: string, res: FixAll): Promise<boolean> => {
     if (host !== el || readField(el).text.slice(start, start + original.length) !== original) return false;
@@ -623,6 +692,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
       apply: (r, s) => {
         if (host) apply(host, r, s);
       },
+      ...(ports.coherence ? { sense: (x: number, y: number) => void (host && openSense(host, x, y)) } : {}),
       ...(ports.fix
         ? {
             fix: (mode: FixMode, x: number, y: number) => {

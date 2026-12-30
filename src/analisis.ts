@@ -28,15 +28,16 @@ export function parseJson(out: string): unknown {
   }
 }
 
-export async function askJson<T>(g: PromptGlobals, system: string, user: string, schema: object, read: (v: unknown) => T | null): Promise<AskResult<T>> {
+export async function askJson<T>(g: PromptGlobals, system: string, user: string, schema: object, read: (v: unknown) => T | null, examples: ReadonlyArray<readonly [string, string]> = []): Promise<AskResult<T>> {
   const LM = g.LanguageModel;
   if (!LM) return { ok: false, error: 'sin-ia' };
   try {
     const a = await LM.availability().catch(() => 'unavailable' as Avail);
     if (a === 'unavailable') return { ok: false, error: 'sin-ia' };
     if (a !== 'available') return { ok: false, error: 'descargar' };
-    const s = await LM.create({ initialPrompts: [{ role: 'system', content: system }], temperature: 0.3, topK: 3 }).catch(() =>
-      LM.create({ initialPrompts: [{ role: 'system', content: system }] }),
+    const shots = [{ role: 'system', content: system }, ...examples.flatMap(([user, assistant]) => [{ role: 'user', content: user }, { role: 'assistant', content: assistant }])];
+    const s = await LM.create({ initialPrompts: shots, ...(examples.length ? { temperature: 0, topK: 1 } : { temperature: 0.3, topK: 3 }) }).catch(() =>
+      LM.create({ initialPrompts: shots }),
     );
     try {
       // responseConstraint: la IA de Chrome (y Qwen por Ollama) responden con esa forma de JSON.

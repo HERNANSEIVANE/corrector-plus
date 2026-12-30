@@ -1,4 +1,5 @@
 // Página de opciones: mis palabras y lo aprendido por contexto, con exportar e importar.
+import { RULE_SENTIDO } from './coherencia';
 import { emptyLearned, parseLearned, type Learned } from './learned';
 import { ACCOUNT_KEY, SYNC_STATE_KEY, type SyncState } from './respaldo';
 import {
@@ -214,6 +215,18 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
   levelSelect.addEventListener('change', () => {
     const next = cleanLevel(levelSelect.value);
     void area.set({ [LEVEL_KEY]: next }).then(() => say(next === 'suave' ? 'Corrección suave.' : 'Corrección estricta.'));
+  });
+
+  // Aviso de coherencia: es una regla más, así que apagarlo acá o desde la tarjeta es lo mismo.
+  const senseBox = h('input', { type: 'checkbox', id: 'avisar-coherencia' });
+  senseBox.addEventListener('change', () => {
+    void (async () => {
+      const rest = (await readList(RULES_OFF_KEY)).filter((v) => v !== RULE_SENTIDO);
+      rulesOff = senseBox.checked ? rest : [...rest, RULE_SENTIDO];
+      await area.set({ [RULES_OFF_KEY]: rulesOff });
+      render();
+      say(senseBox.checked ? 'Aviso de coherencia prendido.' : 'Aviso de coherencia apagado.');
+    })();
   });
 
   // IA para reescribir: estado del modelo integrado del navegador y su descarga (necesita este clic).
@@ -631,6 +644,8 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
       section('nivel-sec', h('h2', { textContent: 'Nivel de corrección' }),
         h('div', { className: 'fila' }, levelSelect),
         h('p', { className: 'ayuda', textContent: 'Estricto marca todo, incluida la mayúscula al empezar un texto, un párrafo o después de un punto. Suave es para chats y mensajes informales: no exige esa mayúscula (ni la pone en las sugerencias) y no marca detalles de estilo como espacios dobles. La ortografía, los acentos y la gramática se revisan igual.' }),
+        h('div', { className: 'fila' }, h('label', {}, senseBox, ' Avisar si lo que escribo no es coherente (con IA)')),
+        h('p', { className: 'ayuda', textContent: 'Marca con una línea violeta lo que se contradice, no se sigue de lo anterior o no tiene sentido. Aparece unos segundos después de dejar de escribir.' }),
       ),
       section('ia', h('h2', { textContent: 'Reescribir con IA' }), aiState, h('div', { className: 'fila' }, aiBtn),
         h('p', { className: 'ayuda', textContent: 'Usa la IA que trae el navegador y corre en tu compu: el texto no se manda a ningún servidor. Sinónimos: doble clic sobre una palabra.' }),
@@ -685,6 +700,7 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
     fixes.draw();
     typoCount.textContent = `Typos frecuentes: ${Object.keys(learned.typos ?? {}).length}`;
     bigramCount.textContent = `Bigramas locales: ${Object.keys(learned.bigrams ?? {}).length}`;
+    senseBox.checked = !rulesOff.includes(RULE_SENTIDO);
     rulesOffList.replaceChildren(...[...rulesOff].sort().map((r) => item(`${r}: ${ruleMessage(r) ?? ''}`, () => void saveList(RULES_OFF_KEY, r))));
   }
   render();

@@ -3,6 +3,7 @@ import { startTemplates } from './plantillas-ui';
 import type { Response } from './engine';
 import type { RewriteResult } from './ia';
 import type { FixOne } from './corregir';
+import type { CoherenceReply } from './coherencia';
 import { isOff, pageHost, parseActive, parseMode, parseSites, runsHere, SITES_MODE_KEY, SITES_OFF_KEY, SITES_ON_KEY } from './sitios';
 import { collectThread, progressBox, readPost, statusOf, threadText, visibleText } from './hilos';
 import { TRANSLATE_ERRORS, type TranslateError, type TranslateResult } from './textos';
@@ -58,6 +59,10 @@ const ports: Ports = {
   async fixModels(model) {
     const res = (await ask({ type: 'fixModels', ...(model ? { model } : {}) })) as { models?: string[]; chosen?: string } | undefined;
     return { models: res?.models ?? [], chosen: res?.chosen ?? 'chrome' };
+  },
+  async coherence(text, force) {
+    const res = (await ask({ type: 'coherence', text, force })) as CoherenceReply | undefined;
+    return res ?? { ok: false, message: 'Navaja Suiza no respondió. Recargá la página y probá de nuevo.' };
   },
   async proofread(text) {
     const res = await ask({ type: 'proofread', text });
