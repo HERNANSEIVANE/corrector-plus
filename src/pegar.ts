@@ -1,16 +1,18 @@
 // Pegar un link o un texto en la configuración y elegir ahí qué hacer: «Traducir y revisar» se abre con todo
 // elegido y arranca. Acá están también las funciones y opciones que comparten las dos páginas.
+import { FIX_MODES } from './corregir';
 import { statusOf } from './hilos';
 import type { Tone } from './ia';
 import { asUrl, TRANSLATE_LANGS } from './textos';
 
-export type Mode = 'traducir' | 'resumir' | 'parafrasear' | 'reformular' | 'errores' | 'sentido';
+export type Mode = 'traducir' | 'resumir' | 'parafrasear' | 'reformular' | 'corregir' | 'errores' | 'sentido';
 /** Función, nombre en la lista y texto del botón. */
 export const MODES: Array<[Mode, string, string]> = [
   ['traducir', 'Traducir', 'Traducir'],
   ['resumir', 'Resumir', 'Resumir'],
   ['parafrasear', 'Parafrasear', 'Parafrasear'],
   ['reformular', 'Reformular', 'Reformular'],
+  ['corregir', 'Corregir todo', 'Corregir todo'],
   ['errores', 'Revisar errores', 'Revisar errores'],
   ['sentido', 'Revisar sentido', 'Revisar el sentido'],
 ];
@@ -20,10 +22,11 @@ export const TONES: Array<[Tone, string]> = [
   ['formal', 'Más formal'],
   ['claro', 'Más claro y simple'],
 ];
+export const FIX_CHOICES: Array<[string, string]> = FIX_MODES.map(([m]) => [m, m === 'corregir' ? 'Solo corregir los errores' : 'Corregir y que se entienda']);
 export const LENGTHS: Array<[string, string]> = [['breve', 'Breve'], ['detallado', 'Detallado']];
 export const THREAD_PARTS: Array<[string, string]> = [['autor', 'Solo el autor'], ['respuestas', 'El autor y las respuestas']];
 
-export type Choices = { hilo?: string; idioma?: string; largo?: string; tono?: string; ia?: boolean; imagenes?: boolean };
+export type Choices = { hilo?: string; idioma?: string; largo?: string; tono?: string; ia?: boolean; imagenes?: boolean; correccion?: string };
 export type ToolRequest = { texto: string; modo: Mode; opciones: Choices; ejecutar: true };
 
 /** El link de una publicación de X, si lo pegado es solo eso. */
@@ -52,6 +55,7 @@ export function pasteSection(doc: Document, deps: { open(r: ToolRequest): Promis
   lang.value = 'es';
   const length = select(doc, 'pegar-largo', 'Largo del resumen', LENGTHS);
   const tone = select(doc, 'pegar-tono', 'Tono', TONES);
+  const fix = select(doc, 'pegar-correccion', 'Cómo corregir', FIX_CHOICES);
   const ai = make('input', { type: 'checkbox', id: 'pegar-ia' });
   const images = make('input', { type: 'checkbox', id: 'pegar-imagenes', checked: true });
   const only = (el: HTMLElement, label: string) => make('label', {}, label, el);
@@ -60,6 +64,7 @@ export function pasteSection(doc: Document, deps: { open(r: ToolRequest): Promis
   const langBox = only(lang, 'En: ');
   const lengthBox = only(length, 'Largo: ');
   const toneBox = only(tone, 'Tono: ');
+  const fixBox = only(fix, 'Cómo: ');
   const aiBox = make('label', {}, ai, ' También la redacción con IA (más lento)');
   const go = make('button', { type: 'button', id: 'pegar-aplicar', className: 'principal', textContent: 'Aplicar' });
   const note = make('p', { className: 'ayuda error', id: 'pegar-aviso' });
@@ -72,6 +77,7 @@ export function pasteSection(doc: Document, deps: { open(r: ToolRequest): Promis
     langBox.hidden = mode.value !== 'traducir' && mode.value !== 'resumir';
     lengthBox.hidden = mode.value !== 'resumir';
     toneBox.hidden = mode.value !== 'parafrasear';
+    fixBox.hidden = mode.value !== 'corregir';
     aiBox.hidden = mode.value !== 'errores';
   };
   input.addEventListener('input', refresh);
@@ -86,7 +92,7 @@ export function pasteSection(doc: Document, deps: { open(r: ToolRequest): Promis
       await deps.open({
         texto,
         modo: mode.value as Mode,
-        opciones: { hilo: part.value, idioma: lang.value, largo: length.value, tono: tone.value, ia: ai.checked, imagenes: images.checked },
+        opciones: { hilo: part.value, idioma: lang.value, largo: length.value, tono: tone.value, ia: ai.checked, imagenes: images.checked, correccion: fix.value },
         ejecutar: true,
       });
     })().catch((err: unknown) => void (note.textContent = `No se pudo abrir: ${err instanceof Error ? err.message : String(err)}.`));
@@ -95,7 +101,7 @@ export function pasteSection(doc: Document, deps: { open(r: ToolRequest): Promis
   return make('section', { id: 'pegar' },
     make('h2', { textContent: 'Pegar un link o un texto' }),
     input,
-    make('div', { className: 'fila' }, mode, partBox, imagesBox, langBox, lengthBox, toneBox, aiBox, go),
+    make('div', { className: 'fila' }, mode, partBox, imagesBox, langBox, lengthBox, toneBox, fixBox, aiBox, go),
     note,
   );
 }

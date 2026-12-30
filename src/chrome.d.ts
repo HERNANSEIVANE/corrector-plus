@@ -11,7 +11,7 @@ declare const chrome: {
       addListener(
         cb: (
           message: {
-            type?: string; target?: string; text?: string; word?: string; prev?: string; choice?: string; kind?: string; additions?: unknown;
+            type?: string; target?: string; text?: string; word?: string; prev?: string; next?: string; choice?: string; model?: string; fixModel?: unknown; rulesOff?: unknown; learned?: import('./learned').Learned; kind?: string; additions?: unknown;
             rule?: string; lang?: string; tone?: string; userWords?: unknown; ai?: unknown; base?: string; to?: string; mode?: string; email?: string; interactive?: boolean; replies?: boolean; fresh?: boolean;
           },
           sender: unknown,

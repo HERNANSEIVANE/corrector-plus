@@ -8,9 +8,10 @@ import { TOOL_KEY } from './prefs';
 import type { Range } from './check';
 import { ASK_ERRORS, checkSense, rephrase, REPHRASE_MAX, type PromptGlobals } from './analisis';
 import { ACCEPT } from './archivos';
+import { cleanFixMode, fixAll, fixNotice, modelLabel, type FixMode, type FixOne } from './corregir';
 import { isHeading, isThreadText } from './hilos';
 import { describeImage, imagesIn, readImages, withoutImages, type OcrLine } from './imagenes';
-import { isMode, LENGTHS, MODES, select, THREAD_PARTS, threadLink, TONES, type Mode, type ToolRequest } from './pegar';
+import { FIX_CHOICES, isMode, LENGTHS, MODES, select, THREAD_PARTS, threadLink, TONES, type Mode, type ToolRequest } from './pegar';
 import { summarize, type Length } from './resumen';
 
 export type ToolDeps = {
@@ -33,6 +34,9 @@ export type ToolDeps = {
   check(text: string): Promise<Range[]>;
   suggest(word: string): Promise<string[]>;
   proofread?(text: string): Promise<Range[]>;
+  // Corregir todo: un párrafo por vez, y con qué modelo.
+  fix?(paragraph: string, mode: FixMode): Promise<FixOne>;
+  fixModels?(choose?: string): Promise<{ models: string[]; chosen: string }>;
   g?: AIGlobals & TranslatorGlobals;
   hash?: string;
 };
@@ -81,6 +85,10 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   const sumLang = select(doc, 'resumen-idioma', 'Idioma del resumen', TRANSLATE_LANGS);
   const sumLength = select(doc, 'resumen-largo', 'Largo del resumen', LENGTHS);
   const sumRow = H('div', { className: 'fila', id: 'fila-resumir' }, 'Resumen en ', sumLang, ' Largo: ', sumLength);
+  const fixHow = select(doc, 'correccion', 'Cómo corregir', FIX_CHOICES);
+  const fixWith = select(doc, 'corregir-con', 'Con qué IA corregir', []);
+  const fixWithBox = H('span', { hidden: true }, ' Con: ', fixWith);
+  const fixRow = H('div', { className: 'fila', id: 'fila-corregir' }, 'Cómo: ', fixHow, fixWithBox);
   const withAi = H('input', { type: 'checkbox', id: 'con-ia' });
   const errRow = H('div', { className: 'fila', id: 'fila-errores' }, H('label', {}, withAi, ' Revisar también la redacción con IA (palabras que faltan o sobran; más lento)'));
   // Resultados de revisar y reformular: lista para elegir qué aplicar; el texto final queda en «Resultado».
@@ -116,6 +124,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     paraRow.hidden = mode !== 'parafrasear';
     sumRow.hidden = mode !== 'resumir';
     errRow.hidden = mode !== 'errores';
+    fixRow.hidden = mode !== 'corregir';
     run.textContent = MODES.find(([m]) => m === mode)![2];
     for (const [m, b] of sendBtns) b.hidden = m === mode;
   };
@@ -500,6 +509,40 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     setStatus(`${whole.length} ${whole.length === 1 ? 'versión' : 'versiones'}: elegí la que más te guste con «Usar esta».${same ? ` ${same} ${same === 1 ? 'parte quedó' : 'partes quedaron'} como estaban porque la IA no dio una versión que sirviera.` : ''}`);
   }
 
+  // Corregir todo: el texto entero, párrafo por párrafo; el resultado queda listo para copiar.
+  async function fixText(text: string) {
+    if (!deps.fix) return;
+    const mine = signal;
+    const how = cleanFixMode(fixHow.value);
+    const by = fixWith.value ? ` con ${modelLabel(fixWith.value)}` : '';
+    let poll: ReturnType<typeof setInterval> | undefined;
+    const stopped = new Promise<null>((done) => {
+      poll = setInterval(() => mine.aborted && done(null), 200);
+    });
+    try {
+      const job = fixAll(text, (p) => deps.fix!(p, how), {
+        stopped: () => mine.aborted,
+        onProgress: (n, total) => !mine.aborted && setStatus(`Corrigiendo${by}…${total > 1 ? ` párrafo ${n} de ${total}` : ''} (con una IA local puede tardar medio minuto por párrafo)`),
+      });
+      const res = await Promise.race([job, stopped]);
+      if (!res) return setStatus('Corrección detenida.');
+      output.value = res.text;
+      const n = res.paragraphs.length;
+      setStatus([n ? `Listo: cambié ${n} ${n === 1 ? 'párrafo' : 'párrafos'}. Leelo antes de usarlo.` : 'No encontré nada para corregir.', fixNotice(res)].filter(Boolean).join(' '));
+    } finally {
+      clearInterval(poll);
+    }
+  }
+  const showFixModels = async (choose?: string) => {
+    const r = await deps.fixModels?.(choose);
+    if (!r?.models.length) return;
+    fixWith.replaceChildren(...r.models.map((m) => H('option', { value: m, textContent: modelLabel(m) })));
+    fixWith.value = r.chosen;
+    fixWithBox.hidden = false;
+  };
+  fixWith.addEventListener('change', () => void showFixModels(fixWith.value).catch(() => undefined));
+  void showFixModels().catch(() => undefined);
+
   // Las imágenes del hilo pasan a ser texto, y queda en el cuadro para poder compararlo.
   async function images(text: string): Promise<string> {
     if (!isThreadText(text) || !imagesIn(text)) return text;
@@ -540,7 +583,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
         findings.hidden = true;
         const text = await images(input.value);
         if (signal.aborted) return setStatus('Detenido.');
-        const job = { traducir: translate, resumir: summary, parafrasear: paraphrase, reformular: reformulate, errores: reviewErrors, sentido: reviewSense }[mode];
+        const job = { traducir: translate, resumir: summary, parafrasear: paraphrase, reformular: reformulate, corregir: fixText, errores: reviewErrors, sentido: reviewSense }[mode];
         await job(text);
       } catch (err) {
         const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
@@ -587,7 +630,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   pdfBtn.addEventListener('click', () => {
     if (!output.value.trim()) return setStatus('Todavía no hay resultado para exportar.', true);
     const base = (sourceName.replace(/\.[^.]+$/, '') || 'corrector-plus').replace(/[\\/:*?"<>|]+/g, '-');
-    const suffix = { traducir: `traducido-${to.value}`, parafrasear: 'parafraseado', resumir: 'resumido', reformular: 'reformulado', errores: 'corregido', sentido: 'revisado' }[mode];
+    const suffix = { traducir: `traducido-${to.value}`, parafrasear: 'parafraseado', resumir: 'resumido', reformular: 'reformulado', corregir: 'corregido', errores: 'corregido', sentido: 'revisado' }[mode];
     const name = `${base}-${suffix}.pdf`;
     void deps
       .exportPdf(output.value, name)
@@ -613,6 +656,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     traducir: { row: transRow, first: to, ask: 'Elegí el idioma' },
     resumir: { row: sumRow, first: sumLang, ask: 'Elegí el idioma y el largo del resumen' },
     parafrasear: { row: paraRow, first: tone, ask: 'Elegí el tono' },
+    corregir: { row: fixRow, first: fixHow, ask: 'Elegí cómo corregir' },
     errores: { row: errRow, first: withAi, ask: 'Elegí si querés revisar también con IA' },
   };
   for (const [m, b] of sendBtns) {
@@ -655,6 +699,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
         transRow,
         sumRow,
         paraRow,
+        fixRow,
         errRow,
         H('div', { className: 'fila' }, run, stop),
         status,
@@ -683,6 +728,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     set(sumLang, o.idioma);
     set(sumLength, o.largo);
     set(tone, o.tono);
+    set(fixHow, o.correccion);
     withAi.checked = o.ia === true;
     withImages.checked = o.imagenes !== false;
     refreshMode();

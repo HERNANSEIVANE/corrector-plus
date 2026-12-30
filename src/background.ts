@@ -5,6 +5,7 @@ import { applyLevel, ruleOf } from './reglas';
 import { handleGoogle, startSync } from './sync-bg';
 import type { Range } from './check';
 import { RULE_IA } from './redaccion';
+import { FIX_MODEL_KEY } from './corregir';
 import { addNewDefaults, cleanHost, parseActive, parseSites, SITES_ADDED_KEY, SITES_OFF_KEY, SITES_ON_KEY, TEMPLATE_SITES_OFF_KEY } from './sitios';
 import { openUserDict, type Storage } from './userDict';
 import { statusOf, X_HOSTS, X_PAGES } from './hilos';
@@ -146,6 +147,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           target: 'offscreen',
           type: 'suggest',
           word: msg.word,
+          prev: msg.prev,
+          next: msg.next,
           userWords: await userWords,
           learned: await learned,
           lang: await lang,
@@ -161,6 +164,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await ensureOffscreen();
       sendResponse(await visible(await chrome.runtime.sendMessage({ target: 'offscreen', type: 'proofread', text: msg.text, lang: await lang, userWords: await userWords, ai: await ai })));
     })().catch((err: unknown) => sendResponse({ ok: false, error: String(err) }));
+    return true;
+  }
+  // Corregir todo: el modelo elegido se guarda aparte del de «Reescribir con IA».
+  if ((msg.type === 'fix' && typeof msg.text === 'string') || msg.type === 'fixModels') {
+    const awake = keepAwake();
+    void (async () => {
+      if (typeof msg.model === 'string') await chrome.storage.local.set({ [FIX_MODEL_KEY]: msg.model });
+      await ensureOffscreen();
+      const fixModel = (await chrome.storage.local.get(FIX_MODEL_KEY))[FIX_MODEL_KEY];
+      sendResponse(await chrome.runtime.sendMessage({ target: 'offscreen', type: msg.type, text: msg.text, mode: msg.mode, fixModel, lang: await lang, userWords: await userWords, learned: await learned, rulesOff: [...(await rulesOff)] }));
+    })().catch((err: unknown) => sendResponse({ ok: false, error: String(err) })).finally(() => clearInterval(awake));
     return true;
   }
   // Sinónimos y reescritura: van directo al offscreen con el idioma elegido.

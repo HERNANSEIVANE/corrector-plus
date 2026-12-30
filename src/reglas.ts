@@ -239,6 +239,29 @@ const RULES: Rule[] = [
       return vos ? [queTilde(`${s.split(/\s+/)[0]} ${vos}`), queTilde(s)] : [queTilde(s)];
     },
   },
+  // «Hay gente al lado de ella, qué es amigo de esos» → «que es». Si hay una pregunta o un verbo de saber o decir, no se toca.
+  {
+    id: 'QUE_RELATIVO', kind: 'grammar', message: 'Acá «que» no pregunta: se refiere a lo anterior y va sin tilde.',
+    re: re('\\b(?:gente|personas?|tipos?|alguien|ella|él|ellos|ellas|amig[oa]s?|abogad[oa]s?|clientes?|empresas?|cosas?),? (?<x>qué) (?:es|son|era|eran|fue|fueron|está|están|estaba|estaban|tiene|tienen|hace|hacen|dice|dicen|quiere|quieren|puede|pueden)\\b', ''),
+    fix: to('que'),
+    keep: (t, start) => {
+      const before = t.slice(0, start).split(/[.\n]/).pop()!;
+      const after = t.slice(start).split(/[.\n]/)[0]!;
+      return !/[¿?¡!]/.test(before + after) && !/(?:sab|sé|sep|supo|supe|pregunt|dec|dij|dig|dice|explic|entend|entiend|mir|ver|ves|viste|averigu|import|idea|cont|cuent|duda|pens|piens|discut|defin)/iu.test(before);
+    },
+  },
+  // «Dijo que Lilia que era…»: el segundo «que» sobra.
+  {
+    id: 'QUE_DE_MAS', kind: 'grammar', message: 'El segundo «que» sobra.',
+    re: re('\\b(?:dij|dic|dec|dig|cont|cuent|asegur|afirm|sostuv|sostien|cre|pens|piens)\\p{L}*(?: \\p{L}+){0,3} que (?:\\p{Lu}\\p{L}+ ){1,2}(?<x>que (?:es|son|era|eran|fue|fueron|está|están|estaba|estaban|tiene|tienen|tenía|tenían))\\b', ''),
+    fix: (s) => [s.split(/\s+/)[1]!],
+  },
+  // «Es con amigo de esos»: en singular y sin artículo, es «como».
+  {
+    id: 'ES_CON', kind: 'grammar', message: 'Probablemente quisiste decir «como».',
+    re: re('\\b(?:es|era|fue|sos|soy) (?<x>con) +(?:amig[oa]|herman[oa]|hij[oa]|padre|madre|soci[oa]|enemig[oa]|compañer[oa]) +(?:de|del|mío|mía|tuyo|tuya|suyo|suya)\\b'),
+    fix: to('como'),
+  },
   {
     id: 'EL_PORQUE', kind: 'grammar', message: 'Como sustantivo («el motivo») se escribe «porqué», junto y con tilde.',
     re: re('\\b(?:el|un|su|sus|los) (?<x>porque|por qué|por que)\\b'), fix: to('porqué'),

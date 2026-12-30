@@ -1,5 +1,6 @@
 import { capSuggestions, lowerFirst, type Range } from './check';
-import { prevWord, textPairs } from './context';
+import { prevWord, textPairs, wordsAround } from './context';
+import { FIX_MODES, fixAll, fixNotice, highlight, modelLabel, type FixAll, type FixMode, type FixOne } from './corregir';
 import { deltaCounts, peakCounts } from './learned';
 import { editableHost, readField } from './field';
 import { createBadge, type Badge } from './badge';
@@ -8,7 +9,7 @@ import { REWRITE_ERRORS, type RewriteResult, type Tone } from './ia';
 import { closeMenu, errorAt, openCard, openMenu } from './menu';
 import { caretOffset, mapEditable } from './offsets';
 import { createPainter, type Painter } from './paint';
-import { replaceInField } from './replaceField';
+import { replaceInField, selectInField } from './replaceField';
 import { createScheduler } from './scheduler';
 import { shiftRanges } from './shift';
 import { RULE_IA } from './redaccion';
@@ -16,7 +17,10 @@ import { porCuadro } from './cuadro';
 
 export type Ports = {
   check(text: string): Promise<Range[]>;
-  suggest(word: string): Promise<string[]>;
+  suggest(word: string, around?: { prev?: string; next?: string }): Promise<string[]>;
+  // Corregir todo: un párrafo por vez, y con qué modelo (al pasar uno, queda elegido).
+  fix?(paragraph: string, mode: FixMode): Promise<FixOne>;
+  fixModels?(choose?: string): Promise<{ models: string[]; chosen: string }>;
   addWord(word: string): Promise<void>;
   // Aprendizaje por par (palabra anterior, palabra); opcional para no exigirlo en cada puerto.
   // kind 'context' = corrección de contexto (no se cuenta como error de tipeo).
@@ -311,7 +315,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
     const known = err.suggestions ?? [];
     // Las de contexto, reglas y puntuación ya vienen calculadas; a las comunes se suman las del corrector.
     const plain = !err.kind || err.kind === 'spell';
-    const asked = plain ? ports.suggest(err.word) : Promise.resolve([] as string[]);
+    const asked = plain ? ports.suggest(err.word, wordsAround(readField(el).text, err.start, err.end)) : Promise.resolve([] as string[]);
     void asked
       .catch((e) => {
         console.warn('[correctorcillo] sugerencias fallidas', e);
@@ -431,6 +435,93 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
     pill = null;
   }
 
+  // Cada párrafo cambiado se reemplaza por separado, del último al primero: así no se rompen los renglones del campo.
+  const replaceParagraphs = async (el: Element, start: number, original: string, res: FixAll): Promise<boolean> => {
+    if (host !== el || readField(el).text.slice(start, start + original.length) !== original) return false;
+    for (const p of [...res.paragraphs].reverse()) {
+      const at = start + p.start;
+      // El editor de WhatsApp y Facebook (Lexical) se entera de lo seleccionado un instante después: sin esta espera no cambia nada.
+      if (!selectInField(el, at, at + p.before.length)) return false;
+      await new Promise((done) => setTimeout(done, 60));
+      if (!replaceInField(el, at, p.before, p.after)) return false;
+      // Y rearma su contenido después de cada cambio: se comprueba que haya quedado.
+      await new Promise((done) => setTimeout(done, 60));
+      if (!readField(el).text.startsWith(p.after.slice(0, 40), at)) return false;
+    }
+    scheduler.touch();
+    return true;
+  };
+
+  // Corregir todo (el campo entero o lo seleccionado): muestra cómo queda, con lo cambiado resaltado, y se reemplaza con un clic.
+  const openFix = (el: Element, x: number, y: number, start: number, original: string, first: FixMode) => {
+    let run = 0;
+    openCard({
+      doc: el.ownerDocument,
+      x,
+      y,
+      color: '#188038',
+      label: 'Corregir todo',
+      sticky: true,
+      build(c) {
+        const go = async (mode: FixMode, choose?: string) => {
+          const my = ++run;
+          const live = () => my === run && c.el.isConnected;
+          c.clear();
+          const status = c.note('Corrigiendo…', { color: '#5f6368', fontStyle: 'italic' });
+          c.action('Cancelar', () => run++);
+          const ai = await ports.fixModels?.(choose).catch(() => undefined);
+          if (!live()) return;
+          const by = ai?.models.length ? ` con ${modelLabel(ai.chosen)}` : '';
+          let res: FixAll | null = null;
+          let failed = '';
+          try {
+            res = await fixAll(original, (p) => ports.fix!(p, mode), {
+              stopped: () => !live(),
+              onProgress: (n, total) => (status.textContent = `Corrigiendo${by}…${total > 1 ? ` párrafo ${n} de ${total}` : ''}${ai && ai.chosen !== 'chrome' ? ' (puede tardar medio minuto por párrafo)' : ''}`),
+            });
+          } catch (err) {
+            failed = err instanceof Error ? err.message : String(err);
+          }
+          if (!live()) return;
+          c.clear();
+          if (!res) c.note(`No se pudo corregir: ${failed}.`, { color: '#b3261e' });
+          else {
+            const done = res;
+            const why = fixNotice(done);
+            if (why) c.note(why, { color: '#b06000' });
+            if (!done.paragraphs.length) c.note('No encontré nada para corregir.');
+            else {
+              const box = c.note('', { background: '#f8f9fa', borderLeft: '3px solid #188038', margin: '4px 12px', padding: '6px 8px' });
+              box.className = 'correctorcillo-corregido';
+              for (const part of highlight(original, done.text)) {
+                const s = el.ownerDocument.createElement('span');
+                s.textContent = part.text;
+                if (part.changed) Object.assign(s.style, { background: '#ceead6', borderRadius: '2px' });
+                box.append(s);
+              }
+              c.chip('Reemplazar', () => {
+                void replaceParagraphs(el, start, original, done).then((ok) => {
+                  if (ok) return c.close();
+                  c.note('No pude cambiar todo el texto en este campo (puede que lo hayas modificado mientras tanto). Fijate cómo quedó y probá de nuevo.', { color: '#b3261e' });
+                });
+              }, true);
+            }
+          }
+          for (const [m, label] of FIX_MODES) if (m !== mode || !res) c.chip(label, () => void go(m), true);
+          const others = ai?.models.filter((m) => m !== ai.chosen) ?? [];
+          if (others.length) {
+            c.heading(`Lo hizo ${modelLabel(ai!.chosen)}. Probar con:`);
+            for (const m of others) c.chip(modelLabel(m), () => void go(mode, m), true);
+          }
+          c.action('Cerrar', () => run++);
+          c.place();
+        };
+        // La tarjeta todavía no está en la página: se arranca apenas se muestra.
+        void Promise.resolve().then(() => go(first));
+      },
+    });
+  };
+
   const openRewrite = (el: Element, x: number, y: number, start: number, original: string) => {
     const tones: Array<[Tone, string]> = [['formal', 'Más formal'], ['natural', 'Más natural'], ['claro', 'Más claro']];
     openCard({
@@ -482,6 +573,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
           }
           if (ports.openTools) c.chip('Abrir en «Traducir y revisar»', () => void ports.openTools!(original, 'parafrasear'), true);
         }
+        if (ports.fix) for (const [m, label] of FIX_MODES) c.chip(label, () => openFix(el, x, y, start, original, m));
         for (const [t, label] of tones) c.chip(label, () => run(t), true);
         extras();
       },
@@ -504,8 +596,8 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
       const b = doc.createElement('button');
       b.type = 'button';
       b.className = 'correctorcillo-reescribir';
-      b.textContent = '✎ Reescribir';
-      b.title = 'Corrector Plus: reescribir con IA';
+      b.textContent = ports.fix ? '✎ Corregir o reescribir' : '✎ Reescribir';
+      b.title = 'Corrector Plus: corregir o reescribir con IA';
       Object.assign(b.style, {
         position: 'fixed', left: `${me.clientX + 8}px`, top: `${me.clientY + 12}px`, zIndex: '2147483646', border: '0', borderRadius: '14px',
         background: '#7b1fa2', color: '#fff', font: '600 12px/1 system-ui,sans-serif', padding: '6px 10px', cursor: 'pointer', boxShadow: '0 2px 6px rgba(0,0,0,.25)',
@@ -527,10 +619,17 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
 
   if (withBadge) {
     badge = createBadge(doc, {
-      suggest: (r) => ports.suggest(r.word).then((list) => capSuggestions(r, list)),
+      suggest: (r) => ports.suggest(r.word, host ? wordsAround(readField(host).text, r.start, r.end) : {}).then((list) => capSuggestions(r, list)),
       apply: (r, s) => {
         if (host) apply(host, r, s);
       },
+      ...(ports.fix
+        ? {
+            fix: (mode: FixMode, x: number, y: number) => {
+              if (host) openFix(host, x, y, 0, readField(host).text, mode);
+            },
+          }
+        : {}),
       // Igual que en la tarjeta: la palabra al diccionario, o ignorar este caso.
       addWord: (r) => {
         void Promise.resolve(ports.addWord(r.word)).then(() => scheduler.touch());

@@ -29,9 +29,9 @@ export function combine(primary: SpellEngine, extra: SpellEngine): SpellEngine {
     },
     // Primero el idioma principal; las del segundo solo si el principal no tiene ninguna
     // (así un typo en español no se llena de palabras inglesas parecidas).
-    suggest(word, userWords, learned) {
-      const own = primary.suggest(word, userWords, learned);
-      return own.length ? own : extra.suggest(word, userWords, learned);
+    suggest(word, userWords, learned, around) {
+      const own = primary.suggest(word, userWords, learned, around);
+      return own.length ? own : extra.suggest(word, userWords, learned, around);
     },
     setModel: (m) => primary.setModel(m),
     setOpeners: (m) => primary.setOpeners(m),
