@@ -7,6 +7,7 @@ type Noun = { fem: boolean; plural: boolean; one: string; many: string };
 const DETS = [
   ['el', 'la', 'los', 'las'], ['un', 'una', 'unos', 'unas'], ['este', 'esta', 'estos', 'estas'], ['ese', 'esa', 'esos', 'esas'],
   ['aquel', 'aquella', 'aquellos', 'aquellas'], ['nuestro', 'nuestra', 'nuestros', 'nuestras'],
+  ['cuyo', 'cuya', 'cuyos', 'cuyas'], ['otro', 'otra', 'otros', 'otras'], ['mucho', 'mucha', 'muchos', 'muchas'],
   ['del', 'de la', 'de los', 'de las'], ['al', 'a la', 'a los', 'a las'],
 ];
 const FEM = ['persona', 'empresa', 'semana', 'mujer', 'noche', 'deuda', 'gente', 'ley'];
