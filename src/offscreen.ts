@@ -14,6 +14,7 @@ import { wordsAround } from './context';
 import { CHROME_AI, cleanFixMode, fixModels, fixParagraph } from './corregir';
 import { aiGlobalsFor, cleanEngine, isGemma, ollamaModels, warmModel, type AiChoice } from './ollama';
 import { ruleOf } from './reglas';
+import { createDownloader } from './descarga';
 import { createProofreader } from './redaccion';
 import { parseThesaurus, synonyms, type Thesaurus } from './sinonimos';
 import { translateLong } from './textos';
@@ -146,6 +147,8 @@ async function fixGlobals(msg: { fixModel?: unknown }): Promise<PromptGlobals> {
   return (chosen === CHROME_AI ? globalThis : aiGlobalsFor({ engine: isGemma(chosen) ? 'gemma' : 'qwen', model: chosen }, globalThis as AIGlobals)) as PromptGlobals;
 }
 
+const aiReady = createDownloader(globalThis as AIGlobals);
+
 // Cargar el modelo de la coherencia mientras se escribe. Si se usó hace poco, sigue cargado.
 const WARM_FOR = 10 * 60_000;
 let warm = { model: '', at: 0 };
@@ -234,6 +237,14 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (LANGS[lang].bases[0] === 'es') void warmUp(msg);
     return;
   }
+  // Antes de usar la IA por un clic: si falta la de Chrome, empieza a bajarla.
+  if (msg.type === 'aiReady') {
+    void (msg.use === 'fix' ? fixGlobals(msg) : Promise.resolve(globalsFor(msg.ai)))
+      .then((g) => aiReady(g as AIGlobals))
+      .then(sendResponse)
+      .catch((err: unknown) => sendResponse({ state: 'fallo', detail: String(err) }));
+    return true;
+  }
   if (msg.type === 'fixModels') {
     void fixChoice(msg).then(sendResponse).catch(() => sendResponse({ models: [], chosen: CHROME_AI }));
     return true;
@@ -248,7 +259,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
   if (msg.type === 'translate' && typeof msg.text === 'string' && typeof msg.to === 'string') {
-    void translateLong(msg.text, { from: 'auto', to: msg.to, fallbackFrom: LANGS[lang].bases[0] }).then(sendResponse);
+    // Con el clic recién hecho, Chrome deja bajar el idioma que falte.
+    const allowDownload = navigator.userActivation?.isActive === true;
+    void translateLong(msg.text, { from: 'auto', to: msg.to, fallbackFrom: LANGS[lang].bases[0], allowDownload }).then(sendResponse);
     return true;
   }
   if (msg.type !== 'check' && msg.type !== 'suggest') return;

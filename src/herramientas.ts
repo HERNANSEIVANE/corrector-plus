@@ -1,5 +1,6 @@
 // Página «Traducir y revisar»: textos largos o links. Traducir, parafrasear y reformular con IA, revisar
 // errores con el corrector y revisar el sentido con IA (la de Chrome o Qwen local).
+import { downloadText } from './descarga';
 import { aiStatus, downloadModel, REWRITE_ERRORS, rewriteChecked, type AIGlobals, type Tone } from './ia';
 import { AI_ENGINE_KEY, aiGlobalsFor, cleanChoice, QWEN_MODEL_KEY } from './ollama';
 import { asUrl, decodeHtml, detectLanguage, extractReadable, joinPieces, langName, splitChunks, translateLong, TRANSLATE_ERRORS, TRANSLATE_LANGS, type TranslateResult, type TranslatorGlobals } from './textos';
@@ -8,7 +9,7 @@ import { TOOL_KEY } from './prefs';
 import type { Range } from './check';
 import { ASK_ERRORS, checkSense, rephrase, REPHRASE_MAX, type PromptGlobals } from './analisis';
 import { ACCEPT } from './archivos';
-import { cleanFixMode, fixAll, fixNotice, modelLabel, type FixMode, type FixOne } from './corregir';
+import { CHROME_AI, cleanFixMode, fixAll, fixNotice, modelLabel, type FixMode, type FixOne } from './corregir';
 import { isHeading, isThreadText } from './hilos';
 import { describeImage, imagesIn, readImages, withoutImages, type OcrLine } from './imagenes';
 import { FIX_CHOICES, isMode, LENGTHS, MODES, select, THREAD_PARTS, threadLink, TONES, type Mode, type ToolRequest } from './pegar';
@@ -275,14 +276,26 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   // Qwen o Gemma locales si se eligió en las opciones (con la IA de Chrome de respaldo).
   const aiFor = async () => aiGlobalsFor(cleanChoice({ ...(await deps.storage.get(AI_ENGINE_KEY)), ...(await deps.storage.get(QWEN_MODEL_KEY)) }), g);
 
+  // La IA de Chrome se baja sola la primera vez, con el clic que pidió la tarea. false: se tocó «Detener».
+  async function modelReady(ai: AIGlobals): Promise<boolean> {
+    const st = await aiStatus(ai);
+    if (st === 'available' || st === 'sin-ia' || st === 'unavailable') return true;
+    const mine = signal;
+    setStatus(downloadText());
+    let poll: ReturnType<typeof setInterval> | undefined;
+    const stopped = new Promise<false>((done) => {
+      poll = setInterval(() => mine.aborted && done(false), 200);
+    });
+    const job = downloadModel((pct) => !mine.aborted && setStatus(downloadText(pct)), g).then(() => true);
+    const ok = await Promise.race([job, stopped]).finally(() => clearInterval(poll));
+    if (!ok) setStatus('Detenido. Chrome puede seguir bajando la IA; la próxima vez continúa desde ahí.');
+    return ok;
+  }
+
   // Resumir: un texto, una página o un hilo de X, en el idioma elegido.
   async function summary(text: string) {
     const ai = (await aiFor()) as PromptGlobals & AIGlobals;
-    const st = await aiStatus(ai);
-    if (st !== 'available' && st !== 'sin-ia' && st !== 'unavailable') {
-      setStatus('Chrome está bajando el modelo de IA (una sola vez)…');
-      await downloadModel((pct) => setStatus(`Chrome está bajando el modelo de IA… ${pct}%`), ai);
-    }
+    if (!(await modelReady(ai))) return;
     const mine = signal;
     let poll: ReturnType<typeof setInterval> | undefined;
     const stopped = new Promise<null>((done) => {
@@ -309,10 +322,7 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     const ai = await aiFor();
     const st = await aiStatus(ai);
     if (st === 'sin-ia' || st === 'unavailable') return setStatus(REWRITE_ERRORS['sin-ia'], true);
-    if (st !== 'available') {
-      setStatus('Chrome está bajando el modelo de IA (una sola vez)…');
-      await downloadModel((pct) => setStatus(`Chrome está bajando el modelo de IA… ${pct}%`), ai);
-    }
+    if (!(await modelReady(ai))) return;
     const lang = (await detectLanguage(text, g).catch(() => null)) ?? 'es';
     const checkable = lang === 'es' || lang === 'en' || lang === 'pt';
     const pieces = splitChunks(text, 1200);
@@ -405,7 +415,8 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
 
   // Revisar el sentido: la IA marca ambigüedades, contradicciones y palabras con otro significado.
   async function reviewSense(text: string) {
-    const ai = (await aiFor()) as PromptGlobals;
+    const ai = (await aiFor()) as PromptGlobals & AIGlobals;
+    if (!(await modelReady(ai))) return;
     const pieces = splitChunks(text, 2500);
     output.value = text;
     const list = H('ol', { className: 'lista-hallazgos' });
@@ -455,7 +466,8 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
     if (text.length > REPHRASE_MAX) {
       return setStatus(`Reformular trabaja con textos de hasta ${REPHRASE_MAX} caracteres (este tiene ${text.length}). Pegá una parte, o usá «Parafrasear» para el texto completo.`, true);
     }
-    const ai = (await aiFor()) as PromptGlobals;
+    const ai = (await aiFor()) as PromptGlobals & AIGlobals;
+    if (!(await modelReady(ai))) return;
     const lang = (await detectLanguage(text, g).catch(() => null)) ?? 'es';
     const checkable = lang === 'es' || lang === 'en' || lang === 'pt';
     // Por partes (párrafos): con un texto largo entero, los modelos locales devuelven una sola versión, pierden los
@@ -512,6 +524,8 @@ export async function startTools(doc: Document, deps: ToolDeps): Promise<void> {
   // Corregir todo: el texto entero, párrafo por párrafo; el resultado queda listo para copiar.
   async function fixText(text: string) {
     if (!deps.fix) return;
+    // Con la IA de Chrome (sin un modelo local elegido), si falta se baja.
+    if ((fixWith.value || CHROME_AI) === CHROME_AI && !(await modelReady(g as AIGlobals))) return;
     const mine = signal;
     const how = cleanFixMode(fixHow.value);
     const by = fixWith.value ? ` con ${modelLabel(fixWith.value)}` : '';

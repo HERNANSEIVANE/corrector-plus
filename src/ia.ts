@@ -50,9 +50,13 @@ async function promptApi(LM: Factory, text: string, tone: Tone, lang: string, st
   const typed = { expectedInputs: [{ type: 'text', languages: [lang] }], expectedOutputs: [{ type: 'text', languages: [lang] }] };
   let opts: object = typed;
   let a = await LM.availability(typed).catch(() => 'unavailable' as Avail);
-  if (a === 'unavailable') {
-    opts = {};
-    a = await LM.availability().catch(() => 'unavailable' as Avail);
+  if (a !== 'available') {
+    // Con el idioma declarado puede decir que falta bajar algo aunque el modelo ya esté.
+    const plain = await LM.availability().catch(() => 'unavailable' as Avail);
+    if (a === 'unavailable' || plain === 'available') {
+      opts = {};
+      a = plain;
+    }
   }
   if (a === 'unavailable') return null;
   if (a !== 'available') return { ok: false, error: 'descargar' };
@@ -111,7 +115,7 @@ export async function aiStatus(g: AIGlobals = globalThis as AIGlobals): Promise<
   return f.availability().catch(() => 'unavailable' as Avail);
 }
 
-// Descarga el modelo (necesita un clic del usuario: se llama desde la página de opciones).
+// Descarga el modelo (Chrome exige un clic del usuario para empezar).
 export async function downloadModel(onProgress: (pct: number) => void, g: AIGlobals = globalThis as AIGlobals): Promise<boolean> {
   const f = g.LanguageModel ?? g.Rewriter;
   if (!f) return false;
@@ -149,6 +153,6 @@ export async function rewriteChecked(
 export const REWRITE_ERRORS: Record<RewriteError, string> = {
   inventa: 'La IA propuso palabras que no existen, así que no la muestro. Probá con otro tono.',
   'sin-ia': 'Este navegador no trae IA integrada. Reescribir funciona en Google Chrome 138 o más nuevo (Brave no la incluye).',
-  descargar: 'Falta descargar el modelo de IA: abrí las opciones de Corrector Plus y tocá «Descargar modelo».',
+  descargar: 'La IA de Chrome todavía no terminó de bajar. Probá de nuevo en un rato.',
   fallo: 'No se pudo reescribir el texto.',
 };

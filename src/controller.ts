@@ -34,6 +34,8 @@ export type Ports = {
   // Sinónimos agrupados por sentido y reescritura con la IA del navegador.
   synonyms?(word: string): Promise<string[][]>;
   rewrite?(text: string, tone: Tone): Promise<RewriteResult>;
+  // Antes de usar la IA por un clic: si falta la de Chrome, la baja y muestra el avance. Devuelve por qué no se pudo, o ''.
+  aiReady?(use: 'rewrite' | 'fix', show: (text: string) => void, alive: () => boolean): Promise<string>;
   // Redacción completa con la IA de Chrome (palabras que faltan o sobran); llega después de la revisión común.
   proofread?(text: string): Promise<Range[]>;
   // ¿Es coherente? force: lo pidió la persona con el botón (aunque el aviso automático esté apagado).
@@ -510,14 +512,18 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
         if (!text.trim()) return say(['Todavía no hay nada escrito.']);
         if (text.length > COHERENCE_MAX) return say([`Puedo revisar hasta ${COHERENCE_MAX} caracteres (este texto tiene ${text.length}).`]);
         say(['Revisando si es coherente… (puede tardar medio minuto)', { color: '#5f6368', fontStyle: 'italic' }]);
-        void ports.coherence!(text, true).then((res) => {
+        void (async () => {
+          const wait = await ports.aiReady?.('fix', (t) => c.el.isConnected && say([t, { color: '#5f6368' }]), () => c.el.isConnected);
+          if (!c.el.isConnected) return;
+          if (wait) return say([wait, { color: '#b3261e' }]);
+          const res = await ports.coherence!(text, true);
           if (!c.el.isConnected) return;
           if (!res.ok) return say([res.message, { color: '#b3261e' }]);
           showSense(el, text, res.ranges);
           if (!res.ranges.length) say(['No encontré incoherencias: lo que escribiste tiene sentido. ✓', { color: '#188038' }]);
           else say(...res.ranges.flatMap((r): Array<[string, Partial<CSSStyleDeclaration>?]> => [[`«${r.word}»`, { fontWeight: '600', padding: '6px 12px 0' }], [r.message ?? '']]));
           c.place();
-        });
+        })();
       },
     });
   };
@@ -558,6 +564,8 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
           c.action('Cancelar', () => run++);
           const ai = await ports.fixModels?.(choose).catch(() => undefined);
           if (!live()) return;
+          const wait = await ports.aiReady?.('fix', (t) => (status.textContent = t), live);
+          if (!live()) return;
           const by = ai?.models.length ? ` con ${modelLabel(ai.chosen)}` : '';
           let res: FixAll | null = null;
           let failed = '';
@@ -575,7 +583,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
           else {
             const done = res;
             const why = fixNotice(done);
-            if (why) c.note(why, { color: '#b06000' });
+            if (wait || why) c.note(wait || why, { color: '#b06000' });
             if (!done.paragraphs.length) c.note('No encontré nada para corregir.');
             else {
               const box = c.note('', { background: '#f8f9fa', borderLeft: '3px solid #188038', margin: '4px 12px', padding: '6px 8px' });
@@ -621,8 +629,19 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
       build(c) {
         const run = (tone: Tone) => {
           c.clear();
-          c.note('Reescribiendo…', { color: '#80868b', fontStyle: 'italic' });
-          void ports.rewrite!(original, tone).then((res) => {
+          const status = c.note('Reescribiendo…', { color: '#80868b', fontStyle: 'italic' });
+          void (async () => {
+            const live = () => status.isConnected;
+            const wait = await ports.aiReady?.('rewrite', (t) => (status.textContent = t), live);
+            if (ports.aiReady && !live()) return;
+            if (wait) {
+              c.clear();
+              c.note(wait, { color: '#b3261e' });
+              for (const [t, label] of tones) c.chip(label, () => run(t), true);
+              return extras();
+            }
+            status.textContent = 'Reescribiendo…';
+            const res = await ports.rewrite!(original, tone);
             c.clear();
             if (!res.ok) {
               const why = res.error === 'inventa' && res.detail ? ` (inventó: ${res.detail})` : '';
@@ -636,7 +655,7 @@ export function startCorrector(doc: Document, ports: Ports, painter: Painter = c
             c.chip('Otra versión', () => run(tone), true);
             for (const [t, label] of tones) if (t !== tone) c.chip(label, () => run(t), true);
             extras();
-          });
+          })();
         };
         const translate = (to: string) => {
           c.clear();
