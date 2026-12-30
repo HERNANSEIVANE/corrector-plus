@@ -46,6 +46,10 @@ const VERBOS = [
   'saborizar', 'scrollear', 'sesionar', 'señar', 'sociabilizar', 'suplementar', 'surfear', 'telonear', 'tercerizar',
   'tipear', 'traccionar', 'transicionar', 'tuitear', 'twittear', 'vacacionar', 'vapear', 'vehiculizar', 'verbalizar',
   'viabilizar', 'vinificar', 'viralizar', 'virtualizar', 'vivenciar', 'volantear', 'whatsappear',
+  // De la lista de verbos de «Conjugar es fácil» (Edelsa) que es_AR no trae.
+  'arracimar', 'arrellanar', 'arrobar', 'computarizar', 'contristar', 'desnuclearizar', 'encabezonar', 'engolar', 'engominar', 'estocar',
+  'explicotear', 'guisotear', 'herniar', 'mangar', 'matasellar', 'monoptongar', 'narcofinanciar', 'optimar', 'prosternar', 'rembolsar',
+  'repanchingar', 'restructurar', 'subjetivar', 'sumariar', 'tarjetear', 'torrefactar', 'xilografiar',
 ];
 
 function plural(w: string): string {
@@ -70,6 +74,7 @@ function conjugar(v: string): string[] {
 export const PALABRAS_AR = [
   // Sin tilde desde 2010 (son de una sílaba). Sin plural: «crios» es «críos» mal escrito.
   'crio', 'guio',
+  'nieva', 'nievan',
   ...SUSTANTIVOS.flatMap((w) => [w, plural(w)]),
   ...ADJETIVOS.flatMap((w) => [w, plural(w)]),
   ...[...VERBOS, ...VERBOS_EXTRA].flatMap(conjugar),

@@ -1,3 +1,4 @@
+import { conDiptongo, irregular, pluralDoble } from './irregulares';
 import nspell from 'nspell';
 import { wordCount, type Bigram } from './bigram';
 import type { Lang } from './idioma';
@@ -179,8 +180,13 @@ export function createEngine(aff: string, dic: string): SpellEngine {
       // Variantes y nspell también explotan con una palabra enorme; el tope vale para todo el pedido.
       if (fold(word).length > MAX_WORD) return [];
       const fix = voseoFix(word.toLowerCase(), known);
+      const sameCase = (s: string) => (/^\p{Lu}/u.test(word) ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+      const sure = [...irregular(word), ...pluralDoble(word, known)].map(sameCase);
+      const verbs = conDiptongo(word).map(sameCase);
       const all = [
         ...typoChoices(learned, word),
+        ...sure,
+        ...verbs,
         ...nearUserWords(word, userWords),
         ...(fix ? [fix] : []),
         ...rioplatense(spanishVariants(word, dict.correct), spell.suggest(word), model),
@@ -189,7 +195,7 @@ export function createEngine(aff: string, dic: string): SpellEngine {
       if (!all.length) all.push(...rioplatense([], farSuggestions(word, dict.correct), model));
       // Si solo le falta (o le sobra) la tilde, esa va primero, y con la misma mayúscula: «Ruben» → «Rubén», no «Roben».
       const upper = /^\p{Lu}/u.test(word);
-      const rank = (s: string) => (fold(s) !== fold(word) ? 2 : /^\p{Lu}/u.test(s) === upper ? 0 : 1);
+      const rank = (s: string) => (sure.includes(s) ? -1 : verbs.includes(s) ? 0 : fold(s) !== fold(word) ? 2 : /^\p{Lu}/u.test(s) === upper ? 0 : 1);
       // Lo que ya eligió la persona para esta palabra va antes; el resto, según las palabras de al lado.
       const chosen = new Set(typoChoices(learned, word));
       const m = model;

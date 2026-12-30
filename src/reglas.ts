@@ -19,6 +19,8 @@ const L = '[\\p{L}\\p{M}\\p{N}_]';
 const B = `(?:(?<!${L})(?=${L})|(?<=${L})(?!${L}))`;
 const re = (src: string, flags = 'i') => new RegExp(src.replace(/\\b/g, B), `gdu${flags}`);
 const to = (...out: string[]): Fix => () => out;
+/** Como to, pero con mayúscula si lo marcado la tiene. */
+const toCase = (out: string): Fix => (s) => [/^\p{Lu}/u.test(s) ? out.charAt(0).toUpperCase() + out.slice(1) : out];
 const lowerMap = (map: Record<string, string>): Fix => (s) => {
   const hit = map[s.toLowerCase()];
   return hit ? [hit] : [];
@@ -54,6 +56,14 @@ const voseoDe = (word: string) => {
 const queTilde = (s: string) => s.replace(/^(q)ue/i, '$1ué').replace(/^(Q)UÉ/, '$1UÉ');
 const PART = 'sido|habido|tenido|estado|hecho|dicho|visto|ido|comido|leído|escrito|pensado|querido|podido|tratado|llegado|venido|pasado|dado|puesto|vuelto|abierto|roto|terminado|trabajado|hablado|encontrado|perdido|ganado|salido|vivido|conocido|recibido|mandado|enviado|olvidado|pedido';
 const QUANT = 'muchos|muchas|varios|varias|algunos|algunas|pocos|pocas|unos|unas|demasiados|demasiadas|tantos|tantas|bastantes|más|menos|\\p{N}+';
+// Femeninos con «a» tónica (Manual de Gramática del Español, UdelaR). Sin «arma», «habla», «ancla» y «ama» sueltas:
+// también son verbos («la arma», «la habla»).
+const A_TONICA = 'agua|águila|alma|área|aula|hambre|hacha|ala|arca|acta|hada|alga|ánfora|aspa|áncora|alba|ánima|arpa|arma de fuego|arma blanca|ama de casa|haba|asa';
+const ADJ_AGUA = 'frío|sucio|limpio|claro|contaminado|estancado|tibio|salado|negro|blanco|rojo|verdoso|público|privado|técnico|administrativo|económico|geográfico|metropolitano|urbano|protegido|afectado|jurídico|educativo|académico|temático|gemelo|lleno|vacío|roto|cerrado|abierto|firmado|dañado|quebrado|magno|costero|turístico';
+// Sustantivos en plural que siguen a «haber» cuando significa «existir» (no «habían dicho»).
+const PLURAL_COSA = 'cosas|problemas|personas|chicos|chicas|niños|niñas|hombres|mujeres|casos|cambios|errores|demoras|dudas|consultas|reuniones|clases|elecciones|manifestaciones|protestas|heridos|muertos|víctimas|testigos|novedades|quejas|reclamos|facturas|clientes|lugares|días|momentos|veces|gritos|golpes|tiros|incidentes|accidentes|inconvenientes|dificultades|diferencias|discusiones|peleas|paros|cortes|lluvias|tormentas|inundaciones|autos|libros|mesas|sillas|entradas|opciones|posibilidades|razones|motivos|pruebas|documentos|empresas|productos|precios|descuentos|aumentos|despidos|negociaciones|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|cien|miles|cientos|otros|otras|muchísimos|muchísimas|ciertos|ciertas|diferentes|distintos|distintas|nuevos|nuevas|grandes|serios|serias|graves';
+// Verbos que casi siempre llevan «a alguien»: decirle, avisarle, pedirle…
+const VERBO_LE = 'dije|dijiste|dijo|dijimos|dijeron|digo|decís|dice|decimos|dicen|decía|avisé|avisaste|avisó|avisamos|avisaron|aviso|avisá|pedí|pediste|pidió|pedimos|pidieron|pido|pide|piden|di|diste|dio|dimos|dieron|doy|da|damos|dan|mandé|mandaste|mandó|mandamos|mandaron|mando|pregunté|preguntaste|preguntó|preguntaron|pregunto|conté|contaste|contó|contaron|cuento|expliqué|explicaste|explicó|explicaron|explico|explica|contesté|contestó|contestaron|respondí|respondió|respondieron|escribí|escribió|escribieron|regalé|regaló|compré|compró|enseñé|enseñó|prometí|prometió|prometieron|robó|robaron|cobró|cobran|cobraron|cobra|pagó|pagaron|paga|pagan|pagué|agradezco|agradeció|agradecemos|gusta|gustó|interesa|importa|conviene|molesta|preocupa|duele|falta|recuerdo|recordó|exigió|exigen|exige|ofreció|ofrecieron|ofrece|ofrecen';
 const REPEAT_OK = new Set(['had', 'that', 'ha', 'very', 'so', 'bye', 'não', 'sim', 'muito', 'né', 'kk', 'rs', 'tchau', 'no', 'sí', 'si', 'ya', 'ja', 'je', 'ji', 'jo', 'dale', 'chau', 'muy', 'tan', 'bla', 'pum', 'toc', 'tic', 'ta', 'mmm', 'pero', 'nada', 'bueno', 'vamos', 'cada', 'poco']);
 const ABBR = new Set(['etc', 'ej', 'pág', 'págs', 'pag', 'nro', 'núm', 'num', 'aprox', 'tel', 'av', 'dr', 'dra', 'sr', 'sra', 'srta', 'ud', 'uds', 'vs', 'art', 'arts', 'inc', 'cap', 'lic', 'ing', 'prof', 'cía', 'cia', 'depto', 'dto', 'gral', 'p', 'pp', 'vol', 'fig', 'aa', 'ee', 'uu', 'e', 'i', 'a', 'm', 'p.ej', 'e.g', 'i.e', 'mr', 'mrs', 'ms', 'jr', 'st', 'no', 'approx', 'vs']);
 
@@ -124,6 +134,8 @@ const RULES: Rule[] = [
     fix: agreement,
     keep: (t, start, span, known) => {
       const before = t.slice(Math.max(0, start - 12), start);
+      // «Unos ven problemas y otros oportunidades»: ahí «otros» no acompaña al sustantivo.
+      if (/^otr[oa]s? /i.test(span) && /(?<!\p{L})(?:algun|un)[oa]s?(?!\p{L})/iu.test(t.slice(Math.max(0, start - 80), start))) return false;
       return !isCliticVerb(before, span, known) && !isCompoundNumber(before, span);
     },
   },
@@ -397,13 +409,127 @@ const RULES: Rule[] = [
   },
   {
     id: 'DEQUEISMO', kind: 'grammar', message: 'Dequeísmo: este verbo no lleva «de» antes de «que».',
-    re: re('\\b(?:pienso|piensa|piensan|pensás|piensas|pensé|creo|cree|creen|creés|crees|creemos|creía|opino|opina|considero|supongo|imagino|parece|dijo|dije|dijeron|dicen|resulta|es posible|es probable|espero|esperamos|me contó|me contaron|afirmó|aseguró) (?<x>de que)\\b'),
+    re: re('\\b(?:pienso|piensa|piensan|pensás|piensas|pensé|creo|cree|creen|creés|crees|creemos|creía|opino|opina|considero|supongo|imagino|parece|dijo|dije|dijeron|dicen|resulta|es posible|es probable|espero|esperamos|me contó|me contaron|afirmó|aseguró|dice|digo|decía|decían|dijiste|decís|me dijo|afirma|afirman|asegura|aseguran|sostiene|sostuvo|comentó|comentaron|manifestó|expresó|declaró|pensaba|creemos|negó|confirmó|confirmaron) (?<x>de que)\\b'),
     fix: to('que'),
+    // «Se aseguró de que», «me convencí de que» están bien.
+    keep: (t, start) => !/(?<!\p{L})(?:me|te|se|nos) (?:asegur|neg|confirm|afirm)\p{L}*\s+$/iu.test(t.slice(Math.max(0, start - 30), start)),
   },
   {
     id: 'QUEISMO', kind: 'grammar', message: 'Queísmo: esta expresión lleva «de» antes de «que».',
-    re: re('\\b(?:me acuerdo|te acordás|te acuerdas|se acuerda|nos acordamos|me olvidé|te olvidaste|se olvidó|me di cuenta|te diste cuenta|se dio cuenta|nos dimos cuenta|darse cuenta|estoy seguro|estoy segura|estás seguro|estás segura|está seguro|está segura|estamos seguros|a pesar|en caso|con tal|me alegro|me enteré|te enteraste|se enteró|no cabe duda|me olvido|tengo ganas|tenés ganas) (?<x>que)\\b'),
+    re: re('\\b(?:me acuerdo|te acordás|te acuerdas|se acuerda|nos acordamos|me olvidé|te olvidaste|se olvidó|me di cuenta|te diste cuenta|se dio cuenta|nos dimos cuenta|darse cuenta|estoy seguro|estoy segura|estás seguro|estás segura|está seguro|está segura|estamos seguros|a pesar|en caso|con tal|me alegro|me enteré|te enteraste|se enteró|no cabe duda|me olvido|tengo ganas|tenés ganas|me arrepiento|me arrepentí|se arrepintió|me convencí|me convenció|se convenció|estoy convencido|estoy convencida|me percaté|se percató|te percataste|se jacta|se jactó|se queja|se quejan|se quejó|se quejaron|me quejo|me encargo|se encargó|te aseguraste|me aseguré|no me acuerdo|depende|a condición|a pesar) (?<x>que)\\b'),
     fix: to('de que'),
+  },
+  // Régimen de «Conjugar es fácil»: insistir, confiar, consistir y coincidir llevan «en».
+  {
+    id: 'QUEISMO_EN', kind: 'grammar', message: 'Este verbo lleva «en» antes de «que».',
+    re: re('\\b(?:insisto|insistís|insiste|insisten|insistió|insistieron|insistía|insistimos|confío|confiás|confía|confían|confiamos|coincido|coinciden|coincidimos|coincidieron|coincidió) (?<x>que)\\b'),
+    fix: to('en que'),
+  },
+  {
+    id: 'CONSISTIR_DE', kind: 'grammar', message: '«Consistir» lleva la preposición «en».',
+    re: re('\\b(?:consiste|consisten|consistía|consistían|consistió|consistieron|consistirá|consistir) (?<x>de)\\b(?!\\s+(?:hecho|por sí|todas|todos|alguna|algún|esta|este|manera|forma)\\b)'),
+    fix: to('en'),
+  },
+
+  // --- Pronombres (El pronombre, Álvarez Martínez) ---
+  {
+    id: 'ME_SE', kind: 'grammar', message: 'El orden es «se me», «se te»: el «se» va primero.',
+    re: re('\\b(?<x>(?:me|te) se)(?= \\p{Ll}{3,})'),
+    fix: (s) => [`${/^\p{Lu}/u.test(s) ? 'Se' : 'se'} ${s.slice(0, 2).toLowerCase()}`],
+  },
+  {
+    id: 'PARA_YO', kind: 'grammar', message: 'Después de una preposición va «mí» o «vos» («ti»), no «yo» ni «tú».',
+    re: re(`\\b(?:para|por|sin|contra|hacia|sobre|ante) (?<x>yo|tú)${END}`),
+    fix: (s) => (s.toLowerCase() === 'yo' ? ['mí'] : ['vos', 'ti']),
+  },
+  {
+    id: 'CON_MIGO', kind: 'grammar', message: 'Se escribe en una sola palabra: «conmigo», «contigo», «consigo».',
+    re: re('\\b(?<x>con (?:migo|tigo|sigo|mí|ti|yo))(?=\\s*(?:[.,;:!?)]|$))'),
+    fix: (s) => {
+      const w = s.split(/\s+/)[1]!.toLowerCase();
+      const c = /^\p{Lu}/u.test(s) ? 'C' : 'c';
+      return w === 'sigo' ? [`${c}onsigo`] : w === 'tigo' || w === 'ti' ? [`${c}on vos`, `${c}ontigo`] : [`${c}onmigo`];
+    },
+  },
+  {
+    id: 'LE_LES', kind: 'grammar', message: '«Le» se refiere a varios: va en plural, «les».',
+    re: re(`\\b(?<x>le) (?:${VERBO_LE}) (?:(?!\\p{L}+(?:[aeiáéí]r(?:l[aeo]s?|se|me|te)?) )\\p{L}+ )?a (?:los|las|mis|tus|sus|nuestros|nuestras|estos|estas|esos|esas|todos|todas|ellos|ellas|ustedes)\\b(?!\\s+(?:\\p{N}|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|veinte|treinta|cuarenta|cincuenta|sesenta|noventa|cien|pocos|pocas|apuradas|corridas|trompadas|piñas|patadas|gritos|golpes|tiros|horas|días|meses|luces|efectos|fines))`),
+    fix: toCase('les'),
+  },
+  {
+    id: 'ADVERBIO_POSESIVO', kind: 'style', message: 'En un texto formal se prefiere «de mí», «de vos», «de él»… Es de uso coloquial con el posesivo.',
+    re: re('\\b(?:delante|detrás|encima|debajo|enfrente|cerca|lejos|arriba|abajo|atrás|adelante|adentro) (?<x>(?:mí[oa]|tuy[oa]|suy[oa]|nuestr[oa]))\\b(?!\\s+\\p{Ll}+(?:ción|dad)\\b)'),
+    fix: (s) => ({ m: ['de mí'], t: ['de vos'], s: ['de él', 'de ella', 'de usted'], n: ['de nosotros'] })[s[0]!.toLowerCase()] ?? [],
+  },
+
+  // --- Género y número ---
+  {
+    id: 'EL_AGUA', kind: 'grammar', message: 'Los femeninos que empiezan con «a» tónica llevan «el» en singular («el agua fría»).',
+    re: re(`\\b(?<x>[Ll]a (?:${A_TONICA}))\\b(?!\\s+(?:mater|máter)\\b)`, ''),
+    fix: (s) => [s.replace(/^la/, 'el').replace(/^La/, 'El')],
+  },
+  {
+    id: 'ESTA_AGUA', kind: 'grammar', message: 'Es un sustantivo femenino: solo «el» y «un» van en masculino; el resto, en femenino («esta agua», «toda el agua»).',
+    re: re(`\\b(?<x>(?:[Ee]ste|[Ee]se|[Aa]quel|[Oo]tro|[Mm]ucho|[Pp]oco|[Nn]uestro|[Tt]odo|[Tt]odo el|el mismo|del mismo|al mismo) (?:${A_TONICA}))\\b`, ''),
+    fix: (s) => [
+      s.replace(/^([Ee]st|[Ee]s)e(?= )/, '$1a').replace(/^([Aa]quel)(?= )/, '$1la').replace(/^([Oo]tr|[Mm]uch|[Pp]oc|[Nn]uestr|[Tt]od)o(?= )/, '$1a')
+        .replace(/^el mismo/, 'la misma').replace(/^del mismo/, 'de la misma').replace(/^al mismo/, 'a la misma'),
+    ],
+  },
+  {
+    id: 'AGUA_FRIA', kind: 'grammar', message: 'Aunque lleve «el», es un sustantivo femenino: el adjetivo va en femenino («el agua fría»).',
+    re: re(`\\b(?:el|un|del|al) (?:${A_TONICA})(?: (?:está|es|estaba|era|quedó|sigue|salió)(?: muy)?)? (?<x>${ADJ_AGUA})\\b`),
+    fix: (s) => [s.replace(/o$/, 'a')],
+  },
+  {
+    id: 'PRIMER_FEM', kind: 'grammar', message: '«Primer» y «tercer» van solo delante de masculinos: «la primera vez».',
+    re: re('\\b(?:la|una|mi|tu|su|esta|esa|en|por) (?<x>primer|tercer) (?=(?:vez|parte|etapa|semana|hora|fecha|persona|cosa|mujer|dama|ministra|reunión|versión|edición|audiencia|instancia|cuota|clase|noche|página|impresión|línea|vuelta|temporada|prueba|empresa|casa|novia|nota|entrega|sesión|jornada|visita|oportunidad|opción)\\b)'),
+    fix: (s) => [`${s}a`],
+  },
+  {
+    id: 'APOCOPE', kind: 'grammar', message: 'Delante de un sustantivo masculino se acorta: «primer día», «buen hombre», «algún problema».',
+    re: re('\\b(?<x>primero|tercero|bueno|malo|alguno|ninguno|veintiuno|treinta y uno|cuarenta y uno|cincuenta y uno) (?=(?:día|mes|año|días|meses|años|piso|puesto|lugar|paso|capítulo|grado|problema|hombre|hijo|amigo|momento|modo|motivo|caso|pesos|trabajo|error|inconveniente|cliente|producto)\\b)'),
+    fix: (s) => [s.endsWith('uno') ? s.replace(/uno$/, 'ún').replace(/( y )ún$/, '$1un') : s.slice(0, -1)],
+    // «Es bueno día por medio», «lo primero días después»: solo si no hay un verbo o un «lo» justo antes.
+    keep: (t, start) => !/(?<!\p{L})(?:lo|es|era|fue|más|muy|el|del|al)\s+$/iu.test(t.slice(Math.max(0, start - 6), start)) || /^(?:primero|tercero)/i.test(t.slice(start)) && /(?<!\p{L})(?:el|del|al)\s+$/iu.test(t.slice(Math.max(0, start - 6), start)),
+  },
+  {
+    id: 'UNA_FEMENINO', kind: 'grammar', message: 'Delante de un femenino el número termina en «una»: «veintiuna personas».',
+    re: re('\\b(?<x>veintiún|(?:treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa) y un) (?:personas|mujeres|horas|semanas|empresas|cuotas|páginas|causas|cosas|veces|localidades|provincias|unidades|facturas|escuelas|familias|víctimas|toneladas)\\b'),
+    fix: (s) => [s.replace(/ún$/, 'una').replace(/un$/, 'una')],
+  },
+  {
+    id: 'CUALQUIER', kind: 'grammar', message: 'Delante de un sustantivo es «cualquier».',
+    re: re('\\b(?<x>cualquiera) (?:persona|cosa|día|momento|lugar|hora|tipo|manera|forma|otro|otra|caso|problema|duda|consulta|cliente|empresa|parte|motivo)\\b'),
+    fix: toCase('cualquier'),
+  },
+
+  // --- Verbos (Conjugar es fácil: «Habían muchos niños», «Hacen meses que vine») ---
+  {
+    id: 'HABER_PLURAL', kind: 'grammar', message: 'Con el sentido de «existir», «haber» es impersonal y va en singular: «había cosas», «hubo problemas».',
+    re: re(`\\b(?<x>habían|hubieron|habrán|habrían|hayan|(?:van|iban) a haber|(?:pueden|podrían|podían|deben|deberían|suelen) haber) (?:${PLURAL_COSA})\\b`),
+    fix: (s) => {
+      const w = s.toLowerCase();
+      const uno = { 'habían': 'había', hubieron: 'hubo', 'habrán': 'habrá', 'habrían': 'habría', hayan: 'haya' }[w] ?? w.replace(/^van/, 'va').replace(/^iban/, 'iba').replace(/^(\S+)n haber/, '$1 haber');
+      return [/^\p{Lu}/u.test(s) ? uno.charAt(0).toUpperCase() + uno.slice(1) : uno];
+    },
+  },
+  {
+    id: 'HACE_TIEMPO', kind: 'grammar', message: 'Para el tiempo transcurrido, «hacer» va en singular: «hace dos años».',
+    re: re('\\b(?<x>hacen|hacían) (?=(?:como |casi |ya |más de )?(?:\\p{N}+|unos|unas|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|treinta|varios|varias|muchos|muchas|pocos|pocas|algunos|algunas)? ?(?:días|semanas|meses|años|horas|minutos|siglos|décadas) (?:que|atrás)\\b)'),
+    fix: (s) => [s.slice(0, -1)],
+    // «Los que hacen dos horas que…» no: ahí hay un sujeto en plural.
+    keep: (t, start) => !/(?:que|los|las|ellos|ellas|ustedes)\s+$/iu.test(t.slice(Math.max(0, start - 9), start)),
+  },
+  {
+    id: 'YO_IRREGULAR', kind: 'grammar', message: 'Es un verbo irregular: «yo conduje», «yo traduje», «yo quepo».',
+    re: re('\\byo (?:no )?(?:me |te |lo |la |los |las |le |les )?(?<x>(?:con|pro|tra|re|in|de|se|intro|repro)ducí|cabo)\\b'),
+    fix: (s) => [s === 'cabo' ? 'quepo' : s.replace(/ducí$/, 'duje')],
+  },
+  {
+    id: 'CONTRA_MAS', kind: 'grammar', message: 'Lo correcto es «cuanto más…, más…».',
+    re: re('(?<=^|[.,;:!?¿¡\\n(]\\s*|\\b(?:que|y|porque|pero) )(?<x>contra|entre) (?=(?:más|menos|mejor|peor) (?:\\p{L}+ ?){1,8}, ?(?:más|menos|mejor|peor)\\b)'),
+    fix: toCase('cuanto'),
   },
 
   // «Es medica», «el numero», «una practica»: sin tilde son formas de verbo (él medica, numero, practica),
