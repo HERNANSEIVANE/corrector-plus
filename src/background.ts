@@ -207,6 +207,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     })().catch((err: unknown) => sendResponse({ ok: false, error: String(err) })).finally(() => clearInterval(awake));
     return true;
   }
+  // ¿Está la IA? Si falta la de Chrome, el clic que llegó hasta acá alcanza para empezar a bajarla.
+  if (msg.type === 'aiReady') {
+    void (async () => {
+      await ensureOffscreen();
+      const fixModel = (await chrome.storage.local.get(FIX_MODEL_KEY))[FIX_MODEL_KEY];
+      sendResponse(await chrome.runtime.sendMessage({ target: 'offscreen', type: 'aiReady', use: msg.use, fixModel, ai: await ai }));
+    })().catch((err: unknown) => sendResponse({ state: 'fallo', detail: String(err) }));
+    return true;
+  }
   // Sinónimos y reescritura: van directo al offscreen con el idioma elegido.
   if ((msg.type === 'synonyms' && typeof msg.word === 'string') || (msg.type === 'rewrite' && typeof msg.text === 'string')) {
     void (async () => {
@@ -219,10 +228,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   // Palabras inventadas (parafraseo de la página de herramientas) y traducción desde un campo.
   if ((msg.type === 'invented' && typeof msg.text === 'string') || (msg.type === 'translate' && typeof msg.text === 'string')) {
+    const awake = keepAwake();
     void (async () => {
       await ensureOffscreen();
       sendResponse(await chrome.runtime.sendMessage({ target: 'offscreen', type: msg.type, text: msg.text, base: msg.base, to: msg.to, lang: await lang, userWords: await userWords }));
-    })().catch((err: unknown) => sendResponse({ ok: false, error: 'fallo', detail: String(err) }));
+    })().catch((err: unknown) => sendResponse({ ok: false, error: 'fallo', detail: String(err) })).finally(() => clearInterval(awake));
     return true;
   }
   if (handleGoogle(msg, sendResponse)) return true;

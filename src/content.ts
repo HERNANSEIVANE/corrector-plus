@@ -3,6 +3,7 @@ import { startTemplates } from './plantillas-ui';
 import type { Response } from './engine';
 import type { RewriteResult } from './ia';
 import type { FixOne } from './corregir';
+import { waitReady, type AiReady } from './descarga';
 import type { Range } from './check';
 import type { CoherenceReply } from './coherencia';
 import { isOff, pageHost, parseActive, parseMode, parseSites, runsHere, SITES_MODE_KEY, SITES_OFF_KEY, SITES_ON_KEY } from './sitios';
@@ -49,6 +50,10 @@ const ports: Ports = {
     const res = (await ask({ type: 'synonyms', word })) as { ok: boolean; synonyms?: string[][] };
     return res.ok && Array.isArray(res.synonyms) ? res.synonyms : [];
   },
+  aiReady: (use, show, alive) => waitReady(async () => {
+    const r = (await ask({ type: 'aiReady', use })) as unknown as AiReady | undefined;
+    return r?.state ? r : undefined;
+  }, show, alive),
   async rewrite(text, tone) {
     const res = (await ask({ type: 'rewrite', text, tone })) as RewriteResult | { ok: false; error: string; detail?: string };
     if (res.ok && 'text' in res) return res;

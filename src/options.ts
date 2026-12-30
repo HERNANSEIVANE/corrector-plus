@@ -237,7 +237,7 @@ export async function startOptions(doc: Document, area: Area, deps: Deps = brows
     aiBtn.hidden = st !== 'downloadable';
     aiState.textContent =
       st === 'available' ? 'Lista: seleccioná una frase en cualquier campo y tocá «✎ Reescribir».'
-      : st === 'downloadable' ? 'Tu navegador tiene IA integrada, pero falta descargar el modelo (una sola vez, varios GB).'
+      : st === 'downloadable' ? 'Tu navegador tiene IA integrada, pero falta bajar el modelo (varios GB). Se baja solo la primera vez que uses una función con IA; si querés, bajalo ahora.'
       : st === 'downloading' ? 'Descargando el modelo…'
       : 'Este navegador no trae IA integrada. Reescribir funciona en Google Chrome 138 o más nuevo; Brave no la incluye. Lo demás (corrector y sinónimos) anda igual.';
   };

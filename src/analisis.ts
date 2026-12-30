@@ -10,7 +10,7 @@ export type AskResult<T> = { ok: true; value: T } | { ok: false; error: AskError
 
 export const ASK_ERRORS: Record<AskError, string> = {
   'sin-ia': 'Esto necesita IA: la de Google Chrome (138 o más nuevo) o una local (Qwen o Gemma), que se elige en la configuración, en «Reescribir con IA».',
-  descargar: 'Falta descargar el modelo de IA de Chrome: abrí la configuración y tocá «Descargar modelo».',
+  descargar: 'La IA de Chrome todavía no terminó de bajar. Probá de nuevo en un rato.',
   fallo: 'La IA no pudo responder.',
   formato: 'La IA respondió algo que no se pudo leer. Probá de nuevo.',
 };
