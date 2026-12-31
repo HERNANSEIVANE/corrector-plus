@@ -110,3 +110,66 @@ export function isLooseAdjective(before: string, adj: string, after: string, kno
   if (adj.endsWith('s') && /(?<!\p{L})(?:y|e|o|u|ni)\s/iu.test(before)) return true;
   return !!m[1] && LINKS.test(m[1]) || /(?<!\p{L})(?:del|al)\s+\p{L}+\s+$/iu.test(before);
 }
+
+// «Las payasadas que hicieron ya están hecha» → «hechas»: el participio o adjetivo que sigue a «estar» o a la voz
+// pasiva concuerda con el verbo en número y con el sujeto en género.
+const ESTAR_PL = 'est[aá]n|estaban|estuvieron|estar[aá]n|estar[ií]an|est[eé]n|estuvieran|estuviesen|estamos|est[aá]bamos|estuvimos|estaremos|quedaron|quedar[aá]n|quedaban';
+const ESTAR_SG = 'est[aá]|estaba|estuvo|estar[aá]|estar[ií]a|est[eé]|estuviera|estuviese|qued[oó]';
+const SER_PL = 'fueron|ser[aá]n|(?:han|hab[ií]an|hayan|hubieran|habr[aá]n) sido';
+const SER_SG = 'fue|ser[aá]|(?:ha|hab[ií]a|haya|hubiera|habr[aá]) sido';
+const ENTRE = '(?: (?:ya|muy|tan|bien|mal|todav[ií]a|a[uú]n|siempre|casi|bastante|totalmente|completamente|realmente|mejor|peor))?';
+const PARTIC = 'hech|dich|escrit|abiert|cubiert|descubiert|rot|vuelt|devuelt|resuelt|envuelt|disuelt|puest|expuest|propuest|dispuest|impuest|compuest|muert|vist|previst|revist|impres|inscript|descript|frit';
+const ADJ_ESTAR = 'list|llen|vací|content|enferm|limpi|suci|borrach|desnud|tranquil|quiet|flac|viv|loc|intact|complet|incomplet|correct|incorrect';
+const COP_PL = `${ESTAR_PL}|${SER_PL}`;
+const COP_SG = `${ESTAR_SG}|${SER_SG}`;
+export const PREDICATE = `(?:${COP_PL}|${COP_SG})${ENTRE} (?<x>\\p{Ll}{2,}(?:ad|id|íd)[oa]s?|(?:${PARTIC}|${ADJ_ESTAR})[oa]s?)`;
+
+// Terminan como un participio pero ahí son sustantivos, adverbios o un trato («¿cómo están querida?»).
+const NOT_PART = new Set((
+  'demasiado demasiada nada cada lado estado querido querida pasado debido dado cuidado sonido sentido vida comida bebida medida salida entrada llegada ' +
+  'jornada temporada mirada década partida partido marido soldado abogado abogada diputado diputada senador resultado mercado grado ruido ' +
+  'vestido pescado helado pecado pedido contenido significado líquido sólido rápido ácido válido cuñado cuñada criado empleado empleada delegado ' +
+  'delegada jurado apartado tratado certificado dictado enviado candidato encargado encargada invitado invitada refugiado aliado aliada acusado portada mañana ' +
+  'manada parada llamada posada fachada pomada ensalada granada almohada espada nómada seguida corrida movida subida caída bajada nevada herida'
+).split(' '));
+// «Fueron invitado…», «quedó empleado»: con «estar» estas sí son participios.
+const PART_WITH_ESTAR = new Set('vestido pedido herida invitado invitada encargado encargada acusado jurado delegado delegada empleado empleada'.split(' '));
+const ONLY_ESTAR = new RegExp(`^(?:${ADJ_ESTAR})[oa]s?$`, 'u');
+const IS_ESTAR = new RegExp(`^(?:${ESTAR_PL}|${ESTAR_SG})$`, 'iu');
+const VERB_END = new RegExp(`(?<!\\p{L})(${COP_PL}|${COP_SG})${ENTRE}\\s+$`, 'iu');
+const IS_PL = new RegExp(`^(?:${COP_PL})$`, 'iu');
+
+const SUBJ_DETS = 'el|la|los|las|un|una|unos|unas|este|esta|estos|estas|ese|esa|esos|esas|aquel|aquella|aquellos|aquellas|nuestro|nuestra|nuestros|nuestras|todos los|todas las';
+const NOT_HEAD = '(?!(?:que|de|del|al|a|en|con|por|para|y|e|o|u|ni|se|no|me|te|le|les|nos|lo|la|los|las|mayoría|mayor|mitad|resto|una?|cual|cuales|vez|mañana|tarde|noche|día|semana|mes|año|fin|veces|días|meses|años|semanas)(?!\\p{L}))';
+const ADV = '(?: (?:ya|no|todav[ií]a|a[uú]n|tambi[eé]n|siempre|nunca|hoy|ahora|ayer))*';
+// El sujeto tiene que empezar la oración y ser simple: «las payasadas (jurídicas) (que hicieron) ya».
+const SUBJECT = new RegExp(
+  `(?:^|[.!?¿¡;:,\\n(«"“]|(?<!\\p{L})(?:porque|pero|si|cuando|aunque)(?= ))\\s*(${SUBJ_DETS}) ${NOT_HEAD}(\\p{L}+)( ${NOT_HEAD}\\p{L}+)?` +
+  `( que(?: (?:me|te|le|les|nos|se|no|ya))* ${NOT_HEAD}\\p{L}+)?${ADV} ?$`, 'iu');
+const A_TONICA = /^(?:agua|águila|alma|área|aula|hambre|hacha|ala|arca|acta|hada|alga|arma|ancla|áncora|alba|arpa|ama|haba|asa|ave|aspa|habla|aura|ánfora)$/i;
+
+/** La forma correcta del participio después de «están», «fue», «han sido»…, o ninguna si concuerda o no hay seguridad. */
+export function predicateAgreement(before: string, part: string): string[] {
+  const m = VERB_END.exec(before);
+  if (!m) return [];
+  const verb = m[1]!;
+  const estar = IS_ESTAR.test(verb);
+  const plural = part.endsWith('s');
+  const one = plural ? part.slice(0, -1) : part;
+  if (NOT_PART.has(one) && !(estar && PART_WITH_ESTAR.has(one))) return [];
+  if (!estar && ONLY_ESTAR.test(part)) return [];
+  const verbPl = IS_PL.test(verb);
+  const s = SUBJECT.exec(before.slice(0, m.index));
+  let fem = one.endsWith('a');
+  // «La policía cree que ayer fue asesinado»: «cree» no es un adjetivo, y el sujeto es otro.
+  const otherClause = s?.[3] && (s[4] || verbPl) && !(verbPl && s[3].endsWith('s'));
+  if (s && !otherClause && !A_TONICA.test(s[2]!)) {
+    const det = s[1]!.toLowerCase();
+    // «La mayoría están cansados»: si el sujeto no va con el verbo, del género no se sabe nada.
+    if (det.endsWith('s') === verbPl) fem = /as?$/.test(det);
+  }
+  const right = `${one.slice(0, -1)}${fem ? 'a' : 'o'}${verbPl ? 's' : ''}`;
+  if (right === part) return [];
+  // «Están intentado sacarlo»: también puede faltar la ene de «intentando».
+  return estar && verbPl && part.endsWith('ado') ? [right, part.replace(/ado$/, 'ando')] : [right];
+}

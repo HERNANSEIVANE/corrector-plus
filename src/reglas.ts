@@ -3,7 +3,7 @@
 // Son patrones conservadores: mejor callar que marcar algo que está bien.
 import type { Range } from './check';
 import type { Base } from './idioma';
-import { adjAgreement, ADJ_END, agreement, DET_WORDS, isCliticVerb, isCompoundNumber, isLooseAdjective, NOUN_END } from './concordancia';
+import { adjAgreement, ADJ_END, agreement, DET_WORDS, isCliticVerb, isCompoundNumber, isLooseAdjective, NOUN_END, PREDICATE, predicateAgreement } from './concordancia';
 import { mask } from './punct';
 import { NOMBRE_CON_TILDE, TILDE_SIEMPRE, TILDE_TRAS_ARTICULO } from './tildes';
 
@@ -144,6 +144,11 @@ const RULES: Rule[] = [
     re: re(`(?<![\\p{L}\\p{M}\\p{N}_-])(?:${NOUN_END}) (?<x>${ADJ_END})(?![\\p{L}\\p{M}\\p{N}_-])`, ''),
     fix: (s, before) => adjAgreement(before, s),
     keep: (t, start, span, known) => !isLooseAdjective(t.slice(Math.max(0, start - 60), start), span, t.slice(start + span.length, start + span.length + 3), known),
+  },
+  {
+    id: 'CONCORDANCIA_PREDICADO', kind: 'grammar', message: 'No concuerda en género o número con aquello de lo que se habla («las tareas ya están hechas»).',
+    re: re(`(?<![\\p{L}\\p{M}\\p{N}_-])${PREDICATE}(?![\\p{L}\\p{M}\\p{N}_-])`),
+    fix: (s, before) => predicateAgreement(before, s),
   },
   {
     id: 'BUENOS_AIRES', kind: 'grammar', message: 'La abreviatura de Buenos Aires va con mayúsculas y con puntos.',
@@ -634,7 +639,7 @@ export function findRules(text: string, lang: Base = 'es', known?: Known): RuleR
       if (span.includes('\u0001') || prose.slice(start, end).includes('\u0001')) continue;
       if (rule.keep && !rule.keep(prose, start, span, known)) continue;
       if (taken.some(([s, e]) => start < e && end > s)) continue;
-      const suggestions = rule.fix(span, prose.slice(Math.max(0, start - 40), start)).filter((s) => s !== span);
+      const suggestions = rule.fix(span, prose.slice(Math.max(0, start - 120), start)).filter((s) => s !== span);
       if (!suggestions.length) continue;
       taken.push([start, end]);
       out.push({ word: span, start, end, kind: rule.kind, rule: rule.id, message: rule.message, suggestions });

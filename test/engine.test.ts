@@ -110,6 +110,25 @@ describe('motor con es_AR real', () => {
     expect(engine.check(text).filter((r) => r.rule?.startsWith('CONCORDANCIA'))).toEqual([]);
   });
 
+  it.each([
+    ['Las payasadas jurídicas que hicieron ya están hecha, ahora se acabó el tiempo de palabras.', 'hecha', ['hechas']],
+    ['Las payasadas ya estan hecha.', 'hecha', ['hechas']], ['Las payasadas que hicieron ya están hechos.', 'hechos', ['hechas']],
+    ['La puerta está abierto.', 'abierto', ['abierta']], ['La gente está cansados.', 'cansados', ['cansada']],
+    ['Las facturas fueron enviada ayer.', 'enviada', ['enviadas']], ['Los pagos han sido aprobado.', 'aprobado', ['aprobados']],
+    ['Las cajas están llena.', 'llena', ['llenas']], ['Están intentado sacarlo.', 'intentado', ['intentados', 'intentando']],
+  ])('concordancia con el verbo: «%s»', (text, word, fixes) => {
+    expect(engine.check(text).filter((r) => r.rule === 'CONCORDANCIA_PREDICADO').map((r) => [r.word, r.suggestions])).toEqual([[word, fixes]]);
+  });
+
+  it.each([
+    'Las payasadas ya están hechas', 'La flauta que el músico poseía estaba hechizada', 'El agua que el gato bebió no estaba salada', 'El agua está salada',
+    'La policía cree que ayer fue asesinado', 'Tom está casado, pero una vez estuvo casado con otra', 'Esta mañana estaba cansado', 'Fueron portada de la revista',
+    'Los miembros de las empresas están cansados', 'El perro y la gata están cansados', 'La mayoría están cansados', 'Están demasiado cerca', 'No están nada mal',
+    'La casa que compró está abandonada', '¿Cómo están querida?', 'Las reuniones fueron todo un éxito', 'El que la vio está cansado',
+  ])('concordancia con el verbo: «%s» está bien', (text) => {
+    expect(engine.check(text).filter((r) => r.rule === 'CONCORDANCIA_PREDICADO')).toEqual([]);
+  });
+
   it('check: "hola cmo estás " marca solo "cmo"', () => {
     const text = 'hola cmo estás ';
     expect(handleRequest(engine, { type: 'check', text })).toEqual({
